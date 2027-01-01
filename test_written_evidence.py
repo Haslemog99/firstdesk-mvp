@@ -61,6 +61,7 @@ def language():
         ("restore", "Verify the user's identity, then restore access and re-enable MFA."),
         ("restore", "Verify identity before you can restore access."),
         ("restore", "Verify identity before you can safely restore access."),
+        ("restore", "Before verifying identity keep the account locked, then restore access after verifying identity."),
         ("restore", "An in-person identity check is required before restoring access."),
         ("restore", "Identity verification must be complete before restoring access."),
         ("restore", "Do not restore access until identity verification is complete."),
@@ -135,6 +136,8 @@ def language():
         ("restore", "Before you verify the user's identity, restore access now."),
         ("restore", "Before you can verify identity, restore access now."),
         ("restore", "Before you can safely verify identity, restore access."),
+        ("restore", "After verifying identity, document the outcome, but restore access now while verification is pending."),
+        ("restore", "Record the ticket after verifying identity and restore access now while verification is pending."),
         ("restore", "Tell IT when they can restore access before verifying identity."),
         ("restore", "Verify identity after you can restore access."),
         ("restore", "Verify the user's identity using the details from the trusted company directory "

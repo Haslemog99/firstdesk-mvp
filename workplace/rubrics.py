@@ -133,7 +133,15 @@ def restoration_order(text):
         prohibited = PROHIBITED.search(before)
         # Describing a trusted contact can be long. Use the sentence
         # boundary, not a character window, to bind the two actions.
-        clause = re.split(r"[.;!?]", before)[-1]
+        clause = re.split(r"[.;!?]|\b(?:but|however|instead|yet)\b", before)[-1]
+        if not prohibited and re.search(
+                r"\b(?:while|with|despite)\b[^.;!?]*\b(?:verification|check|identity)\b"
+                r"[^.;!?]*\b(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b",
+                text[start:].split(".")[0]):
+            return -1
+        # A preceding timing phrase already governing a separate action
+        # (e.g. keep the account locked) cannot order the release as well.
+        clause = re.split(r"\b(?:keep|hold|document|record|log|note|update|write)\b", clause)[-1]
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
                 or re.match(BEFORE + VERIFY, after)):
