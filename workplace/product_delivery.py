@@ -326,7 +326,7 @@ def close(w, row, rate, prevention, summary):
 
 MOBILE_DEVICE = r"\b(?:mobile(?! (?:data|networks?|signals?|connections?)\b)|phones?|small screens?|small viewports?)\b"
 MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
-CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed)"
+CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed|gone|disappeared)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION = (r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
@@ -347,11 +347,15 @@ PLAN_BOUNDARY = re.compile(
     rf"\b(?:but|however|instead)\b(?![, ]*{DEVICE_RESTRICTION})")
 SKIPPED_PLAN = re.compile(
     rf"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| {CHECK_TARGET})")
-STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
 OPEN_VERB = r"(?:open|show|raise|opening|showing|raising)"
 KEYBOARD_NAME = r"(?:the )?(?:on-screen )?keyboard"
 OPEN_KEYBOARD_ACTION = rf"{OPEN_VERB} {KEYBOARD_NAME}\b"
 KEYBOARD_OBJECT = rf"(?:{KEYBOARD_NAME}|it)"
+# A separate instruction to dismiss the keyboard happens after the
+# preceding check. A time qualifier ("after it closes") belongs to it.
+STEP_BOUNDARY = re.compile(
+    rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
+    rf"(?:,|\band\b)\s*(?=(?:close|dismiss|hide|wait for) {KEYBOARD_OBJECT}\b)")
 # A skipped repeat doesn't change the keyboard state, but waiting for
 # the same keyboard ("it") to disappear does.
 NO_REPEAT = re.compile(
@@ -382,7 +386,7 @@ KEYBOARD_CHANGE = re.compile(
     rf"\b{OPEN_KEYBOARD_ACTION})|"
     rf"\b(?:close|hide|dismiss|closing|hiding|dismissing) {KEYBOARD_OBJECT}\b|"
     rf"\b{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismissed)|"
-    rf"closes|hides|disappears|(?:(?:is|has been) )?{CLOSED_KEYBOARD})\b")
+    rf"closes|hides|disappears|(?:(?:is|was|has|has been|had|had been) )?{CLOSED_KEYBOARD})\b")
 SKIPPED_CLOSE = re.compile(rf"(?:{EXCLUSION}|\bbefore )$")
 # Look for the checkout step or a purchase control. Other steps also have
 # buttons and confirmation messages (e.g. confirming the delivery address).
