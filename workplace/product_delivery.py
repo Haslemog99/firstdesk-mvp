@@ -437,7 +437,7 @@ def payment_steps(plan):
         # "Before it closes, verify payment" starts a new instruction.
         # In "enter the address before it closes, verify payment", the
         # closure belongs to address entry and precedes payment.
-        if not step.strip() or re.search(r"(?:,|\band)\s*$", step):
+        if not step.strip() or re.search(r"(?:[,:—–-]|\band)\s*$", step):
             deferred = BEFORE_CHECK.match(plan, start)
             if deferred:
                 start = deferred.end()
