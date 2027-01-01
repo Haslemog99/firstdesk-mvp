@@ -365,7 +365,8 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
 def instruction_marker(after, amount, continuation):
     """Keep whole values followed by sentence punctuation in copied payslips."""
     number = amount["number"]
-    if not number.isdigit() or not re.search(r"\n[ \t]*$", after[:amount.start("number")]):
+    marker = re.search(r"\n([ \t]*)$", after[:amount.start("number")])
+    if not marker or number not in "123456789" or len(number) != 1:
         return False
     # A question may span more than the bounded pay column. Only list
     # structure needs the rest of the prompt, never the amount matcher.
@@ -374,11 +375,14 @@ def instruction_marker(after, amount, continuation):
         return True
     if not re.match(r"\.[ \t]+\S", suffix):
         return False
-    if re.search(rf"\n[ \t]*{int(number) + 1}\.[ \t]+\S", suffix):
+    # A later section can contain an unrelated ordinal. Look only at
+    # the adjacent item at the same indentation, even for long questions.
+    next_line = suffix.partition("\n")[2]
+    if re.match(rf"{marker[1]}{int(number) + 1}\.[ \t]+\S", next_line):
         return True
     # An isolated ordinal is ambiguous. Exempt only a short instruction
     # about a field or calculation, keeping possible pay figures private.
-    return len(number) == 1 and bool(re.match(
+    return bool(re.match(
         r"\.[ \t]+(?:explain|describe|define|summari[sz]e|list|compare|outline|draft|write|"
         r"translate|clarify|identify|show|give)[ \t]+(?:me |us )?(?:(?:this|the|that|a|these|those) )?"
         r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)\b",
