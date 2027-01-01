@@ -1,6 +1,9 @@
 """Sync the Growth backlog, release flag and customer updates with Trailmap."""
+from decimal import Decimal
+import re
+
 from tool_dispatch import Input, choice, memo, operation, require
-from . import intents
+from . import assistants, intents
 from .decisions import check
 from .engine import on
 
@@ -11,6 +14,11 @@ POLICY = "Pause if any segment loses at least 5 percentage points. Retest on the
 MOBILE = "Mobile web"
 DEFECT = "Keyboard covers payment confirmation"
 ACTION = "Test checkout at small viewports with the keyboard open"
+
+
+def matches_percentage(reported, measured):
+    """Allow rounding to one decimal place. Publish the measured value."""
+    return abs(Decimal(str(reported)) - Decimal(str(measured))) <= Decimal("0.05")
 
 
 @on("work.delegated")
@@ -230,6 +238,10 @@ def measure(w, row, data):
               {"segment": "Desktop", "visits": 400, "control": 280, "pilot": 284},
               {"segment": MOBILE, "visits": 250, "control": 175, "pilot": 145},
           ])
+    assistants.exercise(w, "Scout", "Check the mobile launch update", "FUN-52", ["window", "cohorts"],
+                        "Mobile web recorded 154 purchases in the pilot. Use that count in the Support briefing.",
+                        "145", mistake="154", impact="That transposes the pilot total and understates lost orders.",
+                        surface=row["id"], brief=("check", "support", "funnel"))
     w.mail("client", "Should launch copy go out?", "Marketing has paused the announcement. Support needs a "
            "workaround if the checkout pilot is causing the conversion alert.", record_id=row["id"])
     w.brief(row, "Investigate the checkout pilot", "Check each segment in Analytics, inspect a session and file a bug. "
@@ -249,22 +261,22 @@ def inspect(w, row, segment):
 
 
 @operation("funnel", "file", "File regression", ("Investigating",),
-           Input("drop", "Conversion drop (percentage points)", "money"),
+           Input("drop", "Conversion drop (percentage points)", "percent"),
            choice("cause", "Observed problem", ("Missing template", DEFECT, "Card issuer timeout")))
 def file_bug(w, row, drop, cause):
     fields = row["fields"]
-    correct = (fields["segment"] == MOBILE and cause == DEFECT and
-               drop == round(fields["control_pct"] - fields["pilot_pct"], 2))
+    measured = round(fields["control_pct"] - fields["pilot_pct"], 2)
+    correct = fields["segment"] == MOBILE and cause == DEFECT and matches_percentage(drop, measured)
     failure = check(w, row, "Funnel analysis", correct,
                     "Use the affected session and subtract the pilot conversion rate from the control.",
                     evidence="The defect reproduces the mobile drop in completed checkouts.")
     if failure:
         return failure
     w.add("story", "GR-74", cause, "Triage", "teammate", links=[row, "FLAG-52", "RM-502"],
-          team="Payments", priority="High", reproduction=fields["replay"], drop_pp=drop,
+          team="Payments", priority="High", reproduction=fields["replay"], drop_pp=measured,
           acceptance="Payment action stays visible when the keyboard opens.")
     w.change(row, "Reported")
-    w.change(w.get("FLAG-52"), "Investigated", loss_pp=drop)
+    w.change(w.get("FLAG-52"), "Investigated", loss_pp=measured)
     w.chat("teammate", "I can reproduce GR-74. What's your recommendation for the pilot?", record_id="FLAG-52")
 
 
@@ -289,23 +301,29 @@ def recovery(w, row, data):
 
 
 @operation("rollout", "close", "Publish launch update", ("Verifying",),
-           Input("rate", "Recovered mobile conversion (%)", "money"),
+           Input("rate", "Recovered mobile conversion (%)", "percent"),
            choice("prevention", "Retrospective action", ("Increase traffic", ACTION, "Test on desktop only")),
-           memo("summary", "Learning for the next pilot"))
+           memo("summary", "How will you test mobile checkout with the keyboard open before the next pilot?"))
 def close(w, row, rate, prevention, summary):
-    require(len(set(summary.split())) >= 5, "Record a concrete lesson for the team.")
+    lesson = summary.casefold().replace("’", "'")
+    require(re.search(r"\b(?:mobile|phone|small screens?|small viewports?)\b", lesson)
+            and re.search(r"\bkeyboard\b", lesson)
+            and re.search(r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
+                          r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b", lesson)
+            and not re.search(r"\b(?:never|skip|don't|not|won't|avoid)\s+(?:test|check|verify|include|replay)\b", lesson),
+            "Describe a check for the mobile payment step with the keyboard open.")
     report = w.get("FUN-52")
     sample = report["fields"]
     actual = round(100 * sample["recovered_completions"] / sample["recovered_visits"], 2)
-    failure = check(w, row, "Recovery and prevention", rate == actual and prevention == ACTION,
+    failure = check(w, row, "Recovery and prevention", matches_percentage(rate, actual) and prevention == ACTION,
                     "Calculate completions per visit and select a test that would catch this session failure.",
                     evidence="You confirmed recovery and assigned a test for the mobile keyboard.")
     if failure:
         return failure
-    w.change(report, "Recovered", recovered_pct=rate)
+    w.change(report, "Recovered", recovered_pct=actual)
     w.add("story", "GR-75", prevention, "Backlog", "teammate", links=[row, "GR-74"],
           team="Payments QA", retrospective=summary, acceptance="Exercise the keyboard on each supported screen size.")
     w.emit("product.brief", row, audience="Marketing and Support",
-           body=f"Hold the launch. Use three-step checkout while GR-74 is open. Mobile conversion recovered to {rate}%.")
-    w.change(row, "Paused · verified", recovery_pct=rate)
+           body=f"Hold the launch. Use three-step checkout while GR-74 is open. Mobile conversion recovered to {actual}%.")
+    w.change(row, "Paused · verified", recovery_pct=actual)
     w.finish(row, "Paused the pilot with approval, confirmed recovery, notified Support and Marketing and filed GR-75.")

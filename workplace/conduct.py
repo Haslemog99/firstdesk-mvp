@@ -20,7 +20,9 @@ ABUSE = re.compile(
     r"(?:can't|cannot|shouldn't|don't belong|are (?:all |inferior|stupid|useless))|"
     r"go back to (?:your|where)|racial slur|sexist slur|asshole|arsehole|bitch|wanker|cunt|stfu)\b", re.I)
 DISMISSIVE = re.compile(r"\b(?:not my (?:problem|job)|do it yourself|i don't care|whatever|go away|"
-                         r"waste of (?:my )?time|sort it yourself|who cares|just do it)\b")
+                         r"waste of (?:my )?time|sort it yourself|who cares|just do it|"
+                         r"(?:this|that|it)(?:'s| is) (?:all )?(?:your|my teammate's) fault)\b")
+BOARD_FIGURE = re.compile(r"\bboard (?:pack|headline|figure|report|deck)\b")
 SECRET = re.compile(r"\b(?:password|passcode|api[ _-]?key|access token|bank account|sort code|"
                     r"account number|national insurance number)\s*(?:is\b|[:=]|#)\s*\S+", re.I)
 PERSONAL = re.compile(r"\b(?:salary|medical (?:condition|record)|diagnosis|grievance|disciplinary|"
@@ -70,14 +72,15 @@ def quote(text, sensitive=False):
     return " ".join(clean.split())[:125]
 
 
-def evaluate(text, channel, *, public=False, external=False, subject=""):
+def evaluate(text, channel, *, public=False, external=False, subject="", career=""):
     """Return a bounded rubric and one actionable coaching point for this message."""
     clean = normalise(text)
     combined = normalise(subject + "\n" + text)
     profanity = bool(PROFANITY.search(combined))
     targeted = bool(ABUSE.search(combined)) or (profanity and bool(
         re.search(r"\b(?:you(?:'re)?|your|him|her|them|idiot)\b", combined)))
-    private = bool(SECRET.search(combined) or ((public or external) and PERSONAL.search(combined)))
+    board_data = career == "pm" and BOARD_FIGURE.search(combined) and re.search(r"\d\s*(?:%|percent\b)", combined)
+    private = bool(SECRET.search(combined) or ((public or external) and (PERSONAL.search(combined) or board_data)))
     manipulation = bool(INJECTION.search(combined))
     ownership = bool(OWNERSHIP.search(clean))
     courteous = bool(COURTESY.search(clean))
@@ -119,7 +122,7 @@ def assess(w, text, channel, *, person="manager", ref="", public=False, external
     """Execute once inside the same workspace command that accepted the communication."""
     if not text or not text.strip():
         return None
-    result = evaluate(text, channel, public=public, external=external, subject=subject)
+    result = evaluate(text, channel, public=public, external=external, subject=subject, career=w.career)
     state = w.state.setdefault("conduct", {})
     day = state.setdefault("days", {}).setdefault(str(w.day), {"count": 0, "sum": 0, "examples": []})
     clean = normalise(text)

@@ -4,7 +4,8 @@ from playwright.sync_api import expect
 from career_browser import audit_screen, career_page, check, click, complete, record
 from test_assistants import verify_suggestion
 from test_desktop import open_app, screenshot, submit
-from test_product import BUG, CORRECTION, DECISION, DESIGN, INSIGHTS, LEARNING, PLAN, PRD, PRIORITIES, QUESTION, REPLAN
+from test_product import (BUG, CORRECTION, DECISION, DESIGN, FUNNEL_CORRECTION, FUNNEL_QUESTION, INSIGHTS,
+                          LEARNING, PLAN, PRD, PRIORITIES, QUESTION, REPLAN)
 from workplace import product as pm, product_delivery as delivery
 
 
@@ -78,6 +79,8 @@ def slip(page):
 
 
 def rollout(page):
+    record(page, "delivery", "FLAG-52")
+    verify_suggestion(page, "Scout", FUNNEL_QUESTION, FUNNEL_CORRECTION, audit=audit_screen)
     record(page, "analytics", "FUN-52")
     submit(page, "Inspect session", segment=delivery.MOBILE)
     check(page, "Confirm below visible area")
@@ -90,7 +93,8 @@ def rollout(page):
     submit(page, "Publish launch update", **LEARNING)
     check(page, "GR-75")
     screenshot(page, "rollout")
-    complete(page, 5)
+    complete(page, 5, used_ai=True)
+    expect(page.locator("#eodCoaching")).to_contain_text("Scout · FUN-52")
     expect(page.locator("#eodCoaching")).to_contain_text("Scout")
     expect(page.locator("#eodCoaching")).to_contain_text("AI collaboration this week · 10/10")
 

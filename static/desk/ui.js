@@ -136,7 +136,12 @@ export function control(spec) {
   } else {
     node = el(spec.kind === 'textarea' ? 'textarea' : 'input');
     if (node.tagName === 'INPUT') {
-      node.type = spec.kind === 'money' ? 'number' : spec.kind || 'text';
+      if (spec.kind === 'percent') {
+        node.type = 'text';
+        node.inputMode = 'decimal';
+      } else {
+        node.type = spec.kind === 'money' ? 'number' : spec.kind || 'text';
+      }
       if (node.type === 'number') {
         node.min = 0;
         node.step = spec.kind === 'money' ? '0.01' : '1';

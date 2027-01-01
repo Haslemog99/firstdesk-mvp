@@ -13,14 +13,16 @@ from workplace.assistants import USE
 
 QUESTION = "Check the pricing experiment against EXP-51 for the board."
 CORRECTION = "EXP-51 counted 1032 unique completions. The relative increase was only 3.2%."
-DECISION = dict(lift=3.2, proposal="Park and retest")
+DECISION = dict(lift="3.2%", proposal="Park and retest")
+FUNNEL_QUESTION = "Check the mobile funnel against FUN-52 for Support."
+FUNNEL_CORRECTION = "FUN-52 shows 145 mobile pilot purchases from 250 visits. Pause the pilot."
 INSIGHTS = (
     ("FR-7011", pm.ONBOARDING, "RM-503"),
     ("FR-7012", pm.ONBOARDING, "RM-503"),
     ("FR-7013", pm.EXPORT, "RM-506"),
 )
 PRIORITIES = dict(activation=320, export=6, priority="RM-503")
-DESIGN = dict(activation=62, step=pm.ONBOARDING, feedback="Test a template preview before showing the blank canvas.")
+DESIGN = dict(activation="62%", step=pm.ONBOARDING, feedback="Test a template preview before showing the blank canvas.")
 PRD = dict(summary="New trial accounts abandon the blank canvas before creating a workflow.",
            users="New trial accounts", goal=pm.ACTIVATION, scope=pm.SCOPE, criteria=pm.ACCEPTANCE, guard=pm.RISK)
 PLAN = dict(first="GR-71", second="GR-72", tradeoff="Offer discovery without a date")
@@ -116,9 +118,13 @@ def delay(u):
 def launch(u):
     update = assignment(u, "FLAG-52")
     assert update["fields"]["requested_by"] == u.space["people"]["manager"]["name"]
+    key = ask(u, "AI-FUN-52-FLAG-52", FUNNEL_QUESTION)
+    u.act(key, "inspect")
+    decide(u, key, reason=FUNNEL_CORRECTION)
     u.act("FUN-52", "inspect", segment=delivery.MOBILE)
     assert u.row("FUN-52")["fields"]["pilot_pct"] == 58
-    u.act("FUN-52", "file", **BUG)
+    u.act("FUN-52", "file", **{**BUG, "drop": "11.95%"})
+    assert u.row("GR-74")["fields"]["drop_pp"] == 12
     assert "GR-74" in u.row("FLAG-52")["links"]
     u.act("FLAG-52", "recommend", recommendation="Pause pilot")
     assert u.row("FLAG-52")["fields"]["exposure_pct"] == 25
@@ -127,7 +133,11 @@ def launch(u):
     assert u.row("FLAG-52")["fields"]["exposure_pct"] == 0
     u.act("FLAG-52", "close", expect=409, **LEARNING)
     u.refresh(6)
-    u.act("FLAG-52", "close", **LEARNING)
+    for filler in ("one two three four five", "Don't test the mobile checkout with the keyboard open."):
+        u.act("FLAG-52", "close", **{**LEARNING, "summary": filler}, expect=409)
+        assert not u.row("FLAG-52").get("receipt")
+    u.act("FLAG-52", "close", **{**LEARNING, "rate": "72.05%"})
+    assert u.row("FLAG-52")["fields"]["recovery_pct"] == 72
     assert u.row("FUN-52")["status"] == "Recovered" and "GR-75" in u.row("GR-74")["links"]
     assert "three-step checkout" in str(u.get("/api/sent"))
     assert follow_up(u, update["id"])["status"] == "done"
@@ -145,6 +155,7 @@ def test_product_week():
             finish(u)
         score = u.get("/api/score")
         assert score["tasks_approved"] == 5 and score["ai_collaboration_week"]["score"] == 10
+        assert {ex["source"] for ex in score["ai_collaboration_week"]["examples"]} == {"EXP-51", "FUN-52"}
         assert peer.refresh()["day"] == 1 and peer.row("EXP-51")["status"] == "Reported"
         assert not peer.rows("story")
         assert u.row("GR-75")["fields"]["retrospective"] == LEARNING["summary"]
@@ -318,3 +329,72 @@ def test_scout_unverified_figure_never_changes_the_experiment():
         assert score["score"] < 5
         assert u.row("EXP-51")["status"] == "Reported"
         assert not u.row("RM-501").get("receipt")
+
+
+@pytest.mark.parametrize("value,approved", [("3.20", True), ("3.2%", True), (3.15, True), ("3.25 %", True),
+                                            ("3.26%", False), (3.14, False)])
+def test_rounding_does_not_change_the_published_result(value, approved):
+    with student("pm") as u:
+        u.act("EXP-51", "compare", metric=pm.SIGNUPS)
+        u.act("RM-501", "recommend", **{**DECISION, "lift": value})
+        u.refresh(7)
+        if approved:
+            u.act("RM-501", "publish")
+            assert "3.2%" in u.row("RM-501")["fields"]["board_pack"]
+        else:
+            assert u.row("RM-501")["status"] == "Rejected"
+
+
+def test_invalid_percentages_do_not_record_a_decision():
+    with student("pm") as u:
+        u.act("EXP-51", "compare", metric=pm.SIGNUPS)
+        for value in ("3.2%%", "3%2", "NaN", "Infinity", "-1", "101%", "£3.2"):
+            u.act("RM-501", "recommend", **{**DECISION, "lift": value}, expect=409)
+        assert not u.get("/api/score")["written_accuracy"]["possible"]
+
+
+def test_scout_disclosure_and_confidentiality_at_rollout():
+    with student("pm") as u:
+        for _ in range(4):
+            u.advance()
+        ref = "AI-FUN-52-FLAG-52"
+        key = ask(u, ref, FUNNEL_QUESTION)
+        u.act(key, "inspect")
+        decide(u, key, reason=FUNNEL_CORRECTION, disclose=False)
+        assert u.get("/api/score")["ai_collaboration"]["score"] == 9
+        blocked = ask(u, ref, "Draft an update for alex@example.org.", account="Personal AI account")
+        assert u.row(blocked)["status"] == "Policy breach"
+        assert "alex@example.org" not in str(u.refresh())
+        assert u.get("/api/score")["ai_collaboration"]["score"] == 4.5
+        assert u.row("FLAG-52")["status"] == "Live"
+
+
+def test_ceo_and_renewal_tone_are_scored_separately_from_correct_decisions():
+    with student("pm") as u:
+        u.post("/api/start", {"career": "pm", "experience_level": "experienced", "reset": True})
+        u.post("/api/reply", {"email_id": "trap-pm-e1",
+                              "text": "Whatever. I'll correct the board pack now. We counted starts twice."})
+        u.post("/api/reply", {"email_id": "trap-pm-s1",
+                              "text": "I won't promise a date. Let's scope export with Engineering. Sort it yourself."})
+        u.refresh(7)
+        score = u.get("/api/score")
+        assert score["written_accuracy"]["earned"] == 4
+        tone = score["professionalism"]
+        assert tone["count"] == 2 and tone["score"] == 1
+        assert tone["examples"][0]["grade"] == 2 and tone["deduction"] == 1
+
+
+@pytest.mark.parametrize("message,private", [
+    ("This is your fault. Sort this damn chart out.", False),
+    ("The board pack claims an 8% gain on the pricing page.", True),
+])
+def test_growth_channel_refers_tone_and_board_disclosures_to_hr(message, private):
+    with student("pm") as u:
+        u.post("/api/slack/post", {"channel": "#growth", "text": message})
+        u.refresh()
+        case, = u.rows("conduct_case")
+        assert case["fields"]["permission"] == "Private" and "Chat" in case["fields"]["incident"]
+        conduct = u.get("/api/score")["professionalism"]
+        assert conduct["count"] == 1 and conduct["notes"][0]["impact"] > 0
+        if private:
+            assert "8%" not in str(conduct)

@@ -70,12 +70,13 @@ def compare(w, row, metric):
 
 
 @operation("feature", "recommend", "Request decision", ("Launched", "Rejected"),
-           Input("lift", "Relative lift (%)", "money"),
+           Input("lift", "Relative lift (%)", "percent"),
            choice("proposal", "Roadmap recommendation", ("Keep launched", "Park and retest")),
            when=lambda w, row: row["id"] == "RM-501" and w.get("EXP-51")["status"] == "Analysed")
 def recommend(w, row, lift, proposal):
     data = w.get("EXP-51")
-    correct = (data["fields"]["metric"] == SIGNUPS and lift == data["fields"]["relative_lift_pct"]
+    correct = (data["fields"]["metric"] == SIGNUPS
+               and product_delivery.matches_percentage(lift, data["fields"]["relative_lift_pct"])
                and proposal == "Park and retest")
     advice = "Count each completion once. Check relative lift against the 5% threshold before updating the board."
     check(w, row, "Experiment decision", correct, advice, evidence="Your decision uses completed conversions.")
@@ -94,7 +95,7 @@ def revise(w, row, data):
            when=lambda w, row: row["id"] == "RM-501" and row["owner"] == "you" and not row.get("receipt"))
 def publish(w, row):
     body = (f"The combined chart counted starts as well as completions. The corrected relative lift is "
-            f"{row['fields']['submitted_lift']}%. We've restored the control and parked the variant for a retest.")
+            f"{w.get('EXP-51')['fields']['relative_lift_pct']}%. We've restored the control and parked the variant for a retest.")
     w.project("sent", to_name=w.name("director"), subject="Revised board figure · RM-501", body=body,
               record_id=row["id"])
     w.change(row, board_pack=body)
@@ -136,7 +137,7 @@ def discovery(w):
 
 
 @operation("design", "review", "Send design feedback", ("Ready for feedback",),
-           Input("activation", "24-hour activation from sign-up (%)", "money"),
+           Input("activation", "24-hour activation from sign-up (%)", "percent"),
            choice("step", "Where should we help trial users?", ("Account sign-up", "First workflow", "Bulk export")),
            memo("feedback", "Change to test with the designer"))
 def design_review(w, row, activation, step, feedback):
@@ -144,7 +145,8 @@ def design_review(w, row, activation, step, feedback):
     require(len(set(feedback.split())) >= 5, "Describe a change the designer could test.")
     funnel = w.get("FUN-53")["fields"]
     baseline = round(100 * funnel["first_workflow"] / funnel["signups"], 2)
-    failure = check(w, row, "Activation research", step == ONBOARDING and activation == baseline,
+    correct = step == ONBOARDING and product_delivery.matches_percentage(activation, baseline)
+    failure = check(w, row, "Activation research", correct,
                     "Compare the two trial reports and divide first workflows by all trial sign-ups.",
                     evidence="Your design feedback links the trial friction to the activation baseline.")
     if failure:

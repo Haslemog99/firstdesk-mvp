@@ -92,6 +92,13 @@ class Input:
                 f"Enter {self.label} (up to {self.limit} characters).")
         if self.kind == "select":
             require(value in self.describe(workspace, row)["options"], f"Choose a valid {self.label}.")
+        if self.kind == "percent":
+            numeric = value.removesuffix("%").strip()
+            require(re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)", numeric),
+                    f"Enter a percentage for {self.label}.")
+            number = Decimal(numeric)
+            require(0 <= number <= 100, f"Check the range for {self.label}.")
+            return float(number)
         if self.kind in ("money", "number"):
             try:
                 number = Decimal(value)
