@@ -53,8 +53,10 @@ ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchase
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 PAY_COMPONENT = r"(?:pay|wages|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)"
 PERSONAL_TAX = re.compile(
-    rf"\b(?:from me|my (?:deductions?|income tax|{PAY_COMPONENT})|take[ -]home|"
-    rf"(?:deducted|withheld|taken) (?:from|on) (?:the |this )?{PAY_COMPONENT})\b")
+    rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
+    rf"take[ -]home|(?:from|on|against) (?:the |this |a )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
+SALES_TAX = re.compile(r"\b(?:sales|purchase|goods and services|value added|transaction|use|excise)[ -]tax\b")
+COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
 TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
 TAX_PAYER = re.compile(
     r"\b(?:my tax|(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged))\b")
@@ -75,12 +77,16 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label == "tax" and PERSONAL_TAX.search(source):
-        return True
+    if label == "tax":
+        if SALES_TAX.search(source):
+            return False
+        if PERSONAL_TAX.search(source):
+            return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
-        source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b|"
-                        r"\bpayroll (?:team|dept|department|office)\b", r"\1sender", source)
+        source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b", r"\1sender", source)
+        if not COMPARE.search(source):
+            source = re.sub(r"\bpayroll (?:team|dept|department|office)\b", "sender", source)
     if PAYROLL_HEADING.search(source) or re.search(r"\bmy payroll\b", source):
         return True
     if TRANSACTION.search(source):
