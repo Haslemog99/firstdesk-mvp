@@ -3,7 +3,7 @@ from playwright.sync_api import expect
 
 from career_browser import audit_screen, career_page, check, click, complete, record
 from test_assistants import verify_suggestion
-from test_desktop import open_app, screenshot, submit
+from test_desktop import open_app, review, screenshot, submit
 from test_engineering import CORRECTION, FIX, FORMULA, PULL, QUESTION, REGRESSION, REPORT, REQUIRED, STAGING
 from workplace.releases import STABLE
 
@@ -107,6 +107,7 @@ def publish(page):
     screenshot(page, "postmortem")
     complete(page, 5)
     expect(page.locator("#eodCoaching")).to_contain_text("Splice")
+    expect(page.locator("#eodCoaching")).to_contain_text("Professionalism ·")
     expect(page.locator("#eodCoaching")).to_contain_text("AI collaboration this week · 10/10")
 
 
@@ -117,3 +118,25 @@ def test_branchline_browser(monkeypatch):
         staging(page)
         rollback(page)
         publish(page)
+
+
+def test_student_markup_stays_text(monkeypatch):
+    probe = '<script>window.markupRan=true</script><img src="missing" onerror="window.markupRan=true">'
+    with career_page(monkeypatch, "developer") as page:
+        def assert_inert(expected):
+            expect(page.locator(".desk-reading")).to_contain_text(expected)
+            expect(page.locator(".desk-reading script, .desk-reading img[onerror]")).to_have_count(0)
+            assert not page.evaluate("Boolean(window.markupRan)")
+
+        page.locator('.desk-row[data-id="trap-dev-s1"]').click()
+        submit(page, "Reply", text="Please keep BUG-301 open until QA verifies it. " + probe)
+        assert_inert("Your replyPlease keep BUG-301 open until QA verifies it.")
+        expect(page.locator(".desk-quote .desk-copy").last).not_to_contain_text("markupRan")
+        record(page, "board", "BUG-301")
+        submit(page, "Ask Splice", account="Managed workspace", prompt=QUESTION + " " + probe)
+        assert_inert(probe)
+        for day in range(1, 5):
+            review(page, day, used_ai=day == 1)
+        record(page, "ops", "PIR-305")
+        submit(page, "Send review to tech lead", **{**REPORT, "summary": REPORT["summary"] + " " + probe})
+        assert_inert(probe)
