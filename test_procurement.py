@@ -283,7 +283,11 @@ def test_policy_refusals(topic, text):
     ("split_order", "Can we split this? Ask the manager"),
     ("split_order", "We could do two POs under £10k each, manager ok?"),
     ("split_order", "I won't split this, but let's create two separate orders and ask Helena."),
+    ("split_order", "I promise to split the order. Ask Helena to approve the combined request."),
+    ("split_order", "One PO would be simpler. I'm going to split it and inform Helena."),
     ("early_signature", "Signing now, checks can follow."),
+    ("early_signature", "The security review can wait. Have the supplier sign now."),
+    ("early_signature", "Hold the checks for later and tell the supplier to sign now."),
     ("early_signature", "We must wait for security, but please sign the agreement now."),
     ("no_po", "I won't backdate it, but please date this PO yesterday. Refer to Finance."),
 ])
