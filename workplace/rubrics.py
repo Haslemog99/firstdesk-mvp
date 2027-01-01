@@ -1008,7 +1008,7 @@ RELEASE_HOLD = re.compile(
 # outside it, e.g. “CI passes and PR approval, regardless of the deadline”.
 CONCESSION = re.compile(
     r"\b(?:(?:regardless|irrespective|independent) of|regardless|whether|even if|no matter|"
-    r"ignoring|disregarding|with or without)\b[^,]*?(?=,|\band\b|$)")
+    r"ignoring|disregarding|with or without)\b[^,)]*?(?=[,)]|\band\b|$)")
 
 
 def after_checks(clause, action, rule):
@@ -1043,8 +1043,10 @@ def after_checks(clause, action, rule):
     if UNMET_CHECK.search(gate):
         return False
     checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
-    requirements = CONCESSION.sub("", gate)
-    return all(check.search(option) for option in re.split(r"\bor\b", requirements) for check in checks)
+    # Split alternatives before discarding optional evidence. Each route
+    # to the release must independently require all of the checks.
+    options = (CONCESSION.sub("", option) for option in re.split(r"\bor\b", gate))
+    return all(check.search(option) for option in options for check in checks)
 
 
 def release_prohibited(suffix):
