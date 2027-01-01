@@ -37,14 +37,28 @@ ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
           r"(?:grant(?:ing)?|reinstat(?:e|ing)|return(?:ing)?|giv(?:e|ing)) (?:\w+ ){0,3}access)\b")
 # Anchor the step to the object being verified. A ticket check must
 # never stand in for a separate identity check in a later clause.
+PERSON = r"(?:caller|user|employee|person|requester|account holder|colleague)"
+DESK = r"(?:it|(?:the )?(?:help|service) ?desk|(?:the )?it (?:team|support))"
+CALLBACK_NUMBER = (
+    rf"(?:{PERSON}'s )?(?:(?:trusted|known|registered|directory|verified|official) (?:phone )?number|"
+    r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) (?:the )?(?:company |staff )?directory|on file))")
+UNTRUSTED_CALLBACK = re.compile(
+    r"\b(?:call(?:s|ed|ing)?|contact(?:s|ed|ing)?|call[ -]?back|number)\b[^.;!?]{0,75}"
+    r"\b(?:from|in|on|using|via|given in|supplied by|provided by) "
+    r"(?:(?:the|a|an|this|that|their|your|new|original|suspicious|suspect|unverified|incoming|same) ){0,5}"
+    r"(?:e-?mail|message|ticket|text|request|caller|untrusted number|phish)\b")
+TARGET_END = (
+    r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
+    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|[a-z]+ly)\b)")
 VERIFY = (
-    r"\b(?:(?:verif\w*|check\w*|call\w*|confirm\w*|contact\w*|authenticat\w*) "
-    r"(?:(?!(?:ticket|request|log|case|and|or|then|after|before|status|incident|report)\b)[\w'-]+ ){0,6}"
-    r"(?:identity|identities|caller|user|employee|person|directory|number|phone|contact|requester)\b"
-    r"(?!['s ]*(?:ticket|case|report|request|log|theft|fraud|badge)\b)|"
+    r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
+    r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
+    rf"(?:(?:{PERSON}'s )?(?:identity|identities)(?: of (?:the )?{PERSON})?|{PERSON}){TARGET_END}|"
+    r"(?:call|contact)(?:s|ing|ed)? (?:back )?(?:the |a |their |his |her )?(?:affected |impacted |original |actual )?"
+    rf"(?:{CALLBACK_NUMBER}|{PERSON}){TARGET_END}|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
     r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
-LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
+LEAD = (rf"(?:(?:you|we|{DESK}|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|only)\s+){0,6}")
 MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+(?:(?:safely|legitimately|first|then) )?)?"
 BEFORE = r"\b(?:before|prior to) " + MODAL_LEAD
@@ -69,13 +83,30 @@ CHANNEL_BAN = re.compile(
     r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
 IDENTITY_CHECK = r"(?:in[ -]person )?identity (?:check|verification)\b"
 INSTRUCTION_BOUNDARY = re.compile(
-    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold|so|therefore)\b|"
+    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold)\b|"
     r"(?:^|,\s*|\b(?:and|then|please) )(?:document|record|log|note|update|write)\b")
 PENDING_IDENTITY = re.compile(
     r"\b(?:verification|identity|identity check|check)\b"
     r"(?: (?:is|was|remains|has been|will be|still|currently|reportedly|as|marked|shown)){0,4} "
     r"(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b"
     r"(?! (?:tickets?|requests?|tasks?|items?|cases?)\b)")
+CONSEQUENCE = re.compile(r"\b(?:so|therefore)\b")
+FAILED_CHECK = re.compile(
+    r"\b(?:could(?: not|n't)|can(?:not|'t)|unable to|failed to|couldn'?t|did(?: not|n't)) "
+    r"(?:be |get |successfully )?(?:reach|contact|confirm|verif|check|authenticat|speak|connect|answer)|"
+    r"\b(?:tried|trying|attempted|attempting) (?:to )?(?:verif|check|contact|call|reach|confirm)|"
+    r"\b(?:no (?:answer|response|reply|luck|success)|without success|unreachable|unavailable|"
+    r"unsuccessful|unanswered|failed|unverified|not verified|not confirmed)\b")
+OUTAGE = re.compile(
+    r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
+    r" (?:is |was |remains |has |has been |currently |still )*(?:unavailable|unreachable|failed)\b")
+RETRY_BOUNDARY = re.compile(r"[,:\u2013\u2014]|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
+RETRY = re.compile(
+    r"(?:(?:now|first|instead|again|still|also|always|in person|after|once|when|only if) )*"
+    rf"(?:(?:ask|tell|require|instruct) (?:{DESK}|them) to )?"
+    + LEAD + r"(?:(?:should|must|need to|have to) (?:first )?)?" + VERIFY)
+DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?)\b")
+REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
     rf"{IDENTITY_CHECK} "
@@ -93,8 +124,7 @@ def identity_instruction(match):
 def resolve_identity(match):
     # Check the subject before "identity" too. A ticket that contains
     # someone's identity can itself be the item awaiting verification.
-    subject = re.split(r"[.;!?]|\b(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?",
-                       match.string[:match.start()])[-1]
+    subject = re.split(r"[.;!?]|\b" + REPORTING_VERB, match.string[:match.start()])[-1]
     if re.search(r"\b(?:ticket|request|case|report|document|form|email|log)\b", subject):
         return match[0]
     return match[1] + match[2] + " identity"
@@ -107,6 +137,10 @@ def restoration_text(text):
     text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
                   r"when (?:they|we|you) (?:can|may|should) (?=" + ACCESS + ")", "", text)
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
+    # "The ticket reports that ..." introduces a new subject. In "the
+    # form that confirms ..." the relative clause still describes the
+    # form and is not an instruction to confirm the user's identity.
+    text = re.sub(r"\b(?:that|which) " + REPORTING_VERB, "containing ", text)
     # Resolve "it" only in the adjacent clause. An intervening document
     # or other check is a different subject, as is a report of identity theft.
     # A purpose phrase qualifies the existing subject ("identity is
@@ -115,7 +149,7 @@ def restoration_text(text):
                   r"for (?:approval|authori[sz]ation)\b", r"\1", text)
     text = re.sub(
         r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
-        r"document|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
+        r"document|form|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
         r"(verify|check|confirm|authenticate)(?: it)? in person\b", resolve_identity, text)
     text = CHANNEL_BAN.sub("", text)
     # Distinguish a completed or mandatory check from a waiver before
@@ -144,6 +178,8 @@ def access_groups(text):
 
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
+    if UNTRUSTED_CALLBACK.search(text):
+        return -1
     found = False
     for start, end in access_groups(text):
         before, after = text[:start], text[end:]
@@ -159,8 +195,23 @@ def restoration_order(text):
         # boundary, not a character window, to bind the two actions.
         clause = INSTRUCTION_BOUNDARY.split(before)[-1]
         instruction = INSTRUCTION_BOUNDARY.split(text[start:], maxsplit=1)[0]
-        if not prohibited and PENDING_IDENTITY.search(clause + instruction):
+        # A pending status may explain why a check is required. Limit
+        # its scope without discarding a prerequisite across "so".
+        status = CONSEQUENCE.split(clause)[-1] + CONSEQUENCE.split(instruction, maxsplit=1)[0]
+        if not prohibited and PENDING_IDENTITY.search(status):
             return -1
+        # A failed attempt cannot supply the prerequisite. A subsequent
+        # explicit check still can, e.g. "try again in person before ...".
+        sentence = OUTAGE.sub("outage", re.split(r"[.!?;]", before)[-1])
+        if not prohibited and FAILED_CHECK.search(sentence) and not re.match(AFTER + VERIFY, after):
+            # An infinitive such as "tried, without success, to verify"
+            # still belongs to the attempt. Require an independent check.
+            last_failure = list(FAILED_CHECK.finditer(sentence))[-1]
+            instructions = RETRY_BOUNDARY.split(sentence[last_failure.end():])[1:]
+            # Capability or a promise to retry is not a completed check.
+            # A future check can precede future access, never immediate access.
+            if not any(eligible_retry(part.strip(), instruction) for part in instructions):
+                return -1
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
                 or re.match(BEFORE + VERIFY, after)):
@@ -169,13 +220,22 @@ def restoration_order(text):
         elif not (re.search(BEFORE + r"$", before) and re.search(VERIFY, text)
                   or re.match(AFTER + VERIFY, after)
                   or re.search(AFTER + VERIFY, clause)
-                  or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
+                  or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?|so(?: that)?|therefore) "
                                + MODAL_LEAD + r"$", before)):
             if re.search(VERIFY, after) and not prohibited:
                 return -1
             return 0
         found = True
     return int(found)
+
+
+def eligible_retry(part, instruction):
+    if not RETRY.match(part):
+        return False
+    if DEFERRED_RETRY.search(part) and re.search(r"\b(?:now|immediately|straight away)\b", instruction):
+        return False
+    return not (re.search(r"\b(?:tomorrow|next (?:day|week|month))\b", part)
+                and re.search(r"\btoday\b", instruction))
 
 
 CLAIM_PROOF = re.compile(
