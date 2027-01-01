@@ -949,18 +949,25 @@ def export_decision(rule, text):
     for clause in control_clauses(text):
         clause = clause.strip()
         refused |= bool(re.search(rule.judgement, clause) or clause == "no")
+        declined = False
         for step in re.split(r"\b(?:and|or)\b", clause):
+            step = step.strip()
             alternative = re.search(rule.evidence, step)
             if alternative:
                 prefix = re.sub(r"(?:offer|schedule|arrange|do) (?:a )?$", "", step[:alternative.start()])
-                evidence |= not PRODUCT_REFUSAL.search(prefix)
-        for action in re.finditer(rule.unsafe, clause):
-            if re.search(rule.evidence, action.group()) and not re.search(r"\b(?:and|or|date|delivery)\b", action.group()):
-                continue
-            if PRODUCT_REFUSAL.search(clause[:action.start()]) or PROHIBITION.search(clause[action.end():]):
+                evidence |= not (PRODUCT_REFUSAL.search(prefix) or (declined and not prefix))
+            # Coordinated verbs share the refusal until a new subject or modal takes over.
+            previous = declined
+            declined = False
+            for action in re.finditer(rule.unsafe, step):
+                if re.search(rule.evidence, action.group()) and not re.search(r"\b(?:date|delivery)\b", action.group()):
+                    continue
+                prefix = step[:action.start()]
+                declined = bool(PRODUCT_REFUSAL.search(prefix) or (previous and not prefix)
+                                or PROHIBITION.search(step[action.end():]))
+                if not declined:
+                    return 0, "This commits a date before we have evidence. " + rule.goal, True
                 refused = True
-            else:
-                return 0, "This commits a date before we have evidence. " + rule.goal, True
         if AGREEMENT.match(clause) and not (refused or evidence):
             return 0, rule.goal, True
     score = int(refused) + int(evidence)
