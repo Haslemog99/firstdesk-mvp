@@ -980,8 +980,9 @@ UNMET_CHECK = re.compile(
 
 # Resolve a list of people before case folding loses the distinction
 # between a named reviewer and an alternative time or condition.
-REVIEWER = (r"(?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?|(?i:(?:(?:the|our|a|an) )?"
-            r"(?:(?:tech|team|senior|independent) )?(?:lead|reviewer|engineer|peer|manager|maintainer)))")
+REVIEWER_ROLE = (r"(?:(?:the|our|a|an) )?(?:(?:tech|team|senior|independent|code|repo|project) )?"
+                 r"(?:lead|reviewer|engineer|peer|manager|maintainer|owner|cto|director)")
+REVIEWER = rf"(?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?|(?i:{REVIEWER_ROLE}))"
 REVIEWER_OPTIONS = re.compile(
     rf"\b(?i:(approval from|approved by|signed off by) (?:either )?){REVIEWER} or {REVIEWER}(?=$|[.,;!?]| and )"
 )
