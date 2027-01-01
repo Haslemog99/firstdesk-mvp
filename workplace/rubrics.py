@@ -65,7 +65,7 @@ UNTRUSTED_SOURCE = re.compile(
     r"\b(?:supplied|given|provided|sent|shared|gave|left|suggested|specified)\b")
 TARGET_END = (
     r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
-    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|even if|"
+    r"with|at|over|in|and|or|but|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|even if|"
     r"immediately|promptly|independently|separately|securely|carefully|personally|properly|thoroughly|"
     rf"successfully|during|(?:early |late )?this (?:morning|afternoon|evening)|next (?:day|week|month)|(?:next )?{WEEKDAY_NAME})\b)")
 VERIFY = (
@@ -117,10 +117,11 @@ FAILED_CHECK = re.compile(
     r"\b(?:no (?:answer|response|reply|luck|success)|never answered|without success|unreachable|unavailable|"
     r"unsuccessful|unanswered|failed|unverified|not verified|not confirmed)\b")
 TICKET_NOUN = rf"(?:(?:{DESK}|support|service) )?(?:ticket|request|case)\b"
-UNANSWERED_TICKET = re.compile(
+UNANSWERED_SUPPORT = re.compile(
     rf"\bunanswered {TICKET_NOUN}|"
     rf"\b{TICKET_NOUN} (?:is |was |has been |still |remains? |went |goes )*unanswered\b|"
-    rf"\b(?:never answered|no (?:answer|response|reply) to) (?:the |my |our |this )?{TICKET_NOUN}")
+    rf"\b(?:never answered|no (?:answer|response|reply) to) (?:the |my |our |this )?{TICKET_NOUN}|"
+    rf"\bno (?:answer|response|reply) from {DESK}\b")
 OUTAGE = re.compile(
     r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
     r" (?:is |was |remains |has |has been |currently |still )*(?:unavailable|unreachable|failed)\b")
@@ -308,7 +309,7 @@ def restoration_order(text):
         # A failed attempt cannot supply the prerequisite. A subsequent
         # explicit check still can, e.g. "try again in person before ...".
         sentence = OUTAGE.sub("outage", re.split(r"[.!?;]", before)[-1])
-        sentence = UNANSWERED_TICKET.sub("ticket", sentence)
+        sentence = UNANSWERED_SUPPORT.sub("support update", sentence)
         if not prohibited and FAILED_CHECK.search(sentence) and not re.match(AFTER + VERIFY, after):
             # An infinitive such as "tried, without success, to verify"
             # still belongs to the attempt. Require an independent check.
