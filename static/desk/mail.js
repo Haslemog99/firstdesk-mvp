@@ -1,8 +1,66 @@
-import {avatar, button, byId, chooser, dialog, el, empty, markdown, pill, searchBox, toolbar} from './ui.js';
+import {actionForm, avatar, button, chooser, el, empty, markdown, notifyError, pill, searchBox, toolbar} from './ui.js';
 
 import {askAssistant} from './records.js';
 
-function compose(desk, draft = {}) {
+export function mailWindow(desk, key, editor) {
+  const match = /^(message|sentmail|reply|compose|draft)-([a-zA-Z0-9_-]+)$/.exec(key);
+  if (!match) return;
+  const [, kind, id] = match;
+  const app = {key, icon: 'outlook', width: 660};
+  if (kind === 'compose' || kind === 'draft') {
+    const draft = kind === 'draft' ? desk.space.drafts.find(item => item.id === id) : {};
+    if (!draft) return;
+    const values = {...draft, ...editor};
+    return {...app, name: values.subject || (draft.id ? 'Edit draft' : 'New email'),
+      mount: frame => compose(desk, frame, values)};
+  }
+  const sent = kind === 'sentmail';
+  const find = () => (sent ? desk.sent : desk.inbox).find(item => item.id === id);
+  const item = find();
+  if (!item) return;
+  if (kind === 'reply') {
+    return {...app, name: 'Re: ' + item.subject, mount: frame => {
+      mountEditor(desk, frame, {
+        heading: 'Reply to ' + item.from_name, subtitle: item.subject,
+        fields: [{label: 'Message', key: 'text', kind: 'textarea', default: editor?.text, limit: 2000, rows: 7}],
+        submit: 'Send reply',
+        save: async ({text}) => {
+          await api.post('/api/reply', {email_id: item.id, text}, {silent: true});
+          if (!frame.element.isConnected) return;
+          toast('Reply sent', 'success');
+          await desk.refresh().catch(notifyError);
+          uc();
+        },
+      });
+    }};
+  }
+  return {...app, name: item.subject, width: 780, mount: frame => {
+    const reader = Object.create(desk);
+    frame.refresh = () => {
+      const current = find();
+      reader.folder = sent ? 'sent' : current?.folder || 'inbox';
+      frame.body.replaceChildren(current ? mail(reader, current) : empty('Message unavailable', 'Check Mail for updates.'));
+    };
+    frame.refresh();
+  }};
+}
+
+function mountEditor(desk, frame, spec) {
+  const form = actionForm(spec, () => desk.windows.hide(frame, true));
+  form.className = 'mail-editor';
+  frame.body.replaceChildren(form);
+  function remember() {
+    frame.editor = Object.fromEntries(new FormData(form));
+    if (form.elements.subject) frame.rename(frame.editor.subject.trim() || spec.heading);
+    desk.windows.save();
+  }
+  form.oninput = remember;
+  remember();
+  if (desk.windows.front === frame) form.querySelector('input,textarea').focus({preventScroll: true});
+  return form;
+}
+
+function compose(desk, frame, draft) {
   const people = desk.recipients();
   const docs = desk.space.records.filter(row => row.kind === 'document' &&
     ['Team view', 'Team edit'].includes(row.fields.permission));
@@ -17,13 +75,14 @@ function compose(desk, draft = {}) {
   ];
   for (const field of fields) field.default = draft[field.key] ?? field.default;
   const request = desk.command({draft_id: draft.id || ''});
-  async function save(values, sending) {
+  async function save(values, submitter) {
+    const sending = submitter !== saveDraft;
     const path = sending ? '/api/workspace/message' : '/api/workspace/drafts';
     const result = await api.post(path, {...request, ...values}, {silent: true});
-    if (!desk.accept(result)) return;
-    byId('deskDialog').close();
+    if (!frame.element.isConnected || desk.space.run_id !== result.run_id) return;
+    desk.accept(result);
     toast(sending ? 'Email sent' : 'Draft saved', 'success');
-    await desk.refresh();
+    await desk.refresh().catch(notifyError);
   }
   const source = chooser('Record for a suggested update', desk.space.records.filter(row =>
     !['profile','directory','employee','payroll','complaint'].includes(row.kind) &&
@@ -36,23 +95,23 @@ function compose(desk, draft = {}) {
     const copy = el('p', 'desk-document', suggestion.draft);
     const use = button('Insert draft', () => {
       form.elements.text.value = suggestion.draft;
+      form.elements.text.dispatchEvent(new Event('input', {bubbles: true}));
       preview.replaceChildren();
       form.elements.text.focus();
     });
     preview.replaceChildren(copy, use);
   });
   const preview = el('div');
-  const saveDraft = button('Save draft', () => {
-    if (form.reportValidity()) return save(Object.fromEntries(new FormData(form)), false);
-  });
-  const form = dialog({heading: draft.id ? 'Edit draft' : 'New email', fields, submit: 'Send',
-    extras: [saveDraft], save: values => save(values, true)});
+  const saveDraft = el('button', '', 'Save draft');
+  saveDraft.type = 'submit';
+  const form = mountEditor(desk, frame, {heading: draft.id ? 'Edit draft' : 'New email',
+    fields, submit: 'Send', extras: [saveDraft], save});
   const suggestions = el('details', 'desk-suggestions', el('summary', '', 'Draft an update from a record'),
     el('div', 'desk-actions', source, suggest), preview);
   form.elements.text.parentElement.before(suggestions);
 }
 
-export function mail(desk) {
+export function mail(desk, message) {
   const list = el('div', 'desk-list');
   const detail = el('div', 'desk-reading');
   const layout = el('div', 'desk-split', list, detail);
@@ -73,7 +132,7 @@ export function mail(desk) {
     await desk.refresh();
   }
   async function open(item, userClick) {
-    ce = item;
+    if (!message) ce = item;
     // An automatic preview must never mark mail read on a later refresh.
     desk.selection = userClick ? item.id : '';
     layout.classList.toggle('reading', userClick);
@@ -94,31 +153,26 @@ export function mail(desk) {
       el('summary', '', 'Conversation · ' + thread.length + ' other messages'),
       thread.map(m => el('div', 'desk-quote', el('strong', '', m.from_name || 'You', ' · ', m.time), markdown(m.body)))) : null;
     const record = item.record_id || item.attachment;
-    detail.replaceChildren(el('article', 'desk-detail mail', back,
+    detail.replaceChildren(el('article', 'desk-detail mail', !message && back,
       el('div', 'desk-line', el('h2', '', item.subject), item.priority === 'high' && pill('High')),
+      !message && !draft && button('Open in new window',
+        () => desk.open((sent ? 'sentmail-' : 'message-') + item.id), 'desk-link'),
       header, item.cc && el('p', 'desk-small', 'Cc · ' + (desk.space.people[item.cc]?.email || item.cc)),
       history, markdown(body), record && desk.recordButton(record),
-      el('div', 'desk-links', (item.attachments || []).map((file, i) => button(file.title || 'Attachment', () => openAtt(i)))),
+      el('div', 'desk-links', (item.attachments || []).map((file, i) => button(file.title || 'Attachment', () => openAtt(i, item)))),
       item.replied && el('div', 'desk-quote', el('strong', '', 'Your reply'), el('p', 'desk-copy', item.reply_text)),
       actions));
     detail.scrollTop = 0;
     if (draft) {
-      actions.append(button('Edit draft', () => compose(desk, item), 'primary'),
+      actions.append(button('Edit draft', () => desk.open('draft-' + item.id), 'primary'),
         button('Discard', async () => {
           await api.del('/api/workspace/drafts/' + encodeURIComponent(item.id) + '?run_id=' + encodeURIComponent(desk.space.run_id));
+          const editor = desk.windows.frames.get('draft-' + item.id);
+          if (editor) desk.windows.hide(editor, true);
           await desk.refresh();
         }));
     } else if (!sent && item.category !== 'agent_comm') {
-      actions.append(button('Reply', () => {
-        dialog({heading: 'Reply to ' + item.from_name, subtitle: item.subject,
-          fields: [{label: 'Message', key: 'text', kind: 'textarea', limit: 2000, rows: 7}],
-          submit: 'Send reply', save: async ({text}) => {
-            await api.post('/api/reply', {email_id: item.id, text}, {silent: true});
-            toast('Reply sent', 'success');
-            await desk.refresh();
-            uc();
-          }});
-      }, 'primary'));
+      actions.append(button('Reply', () => desk.open('reply-' + item.id), 'primary'));
       if (desk.folder === 'archive' || desk.folder === 'trash') {
         actions.append(button('Restore', () => move(item, 'inbox')));
       } else {
@@ -131,8 +185,12 @@ export function mail(desk) {
         desk.updateCounts();
       }
     }
-    if (!draft) actions.append(button('Forward', () => compose(desk,
-      {subject: 'Fwd: ' + item.subject, text: '\n\n— ' + recipient(item) + ' —\n' + body})));
+    if (!draft) actions.append(button('Forward', () => desk.windows.open('compose-' + crypto.randomUUID(), undefined,
+      {subject: ('Fwd: ' + item.subject).slice(0, 180), text: ('\n\n— ' + recipient(item) + ' —\n' + body).slice(0, 2000)})));
+  }
+  if (message) {
+    open(message, true).catch(notifyError);
+    return detail;
   }
   function render() {
     const source = desk.folder === 'sent' ? desk.sent : desk.folder === 'drafts' ? desk.space.drafts :
@@ -172,5 +230,5 @@ export function mail(desk) {
   render();
   return el('div', 'desk-page', toolbar('Postroom', folder, search,
     askAssistant(desk, 'inbox'),
-    button('New email', () => compose(desk), 'primary')), layout);
+    button('New email', () => desk.open('compose-' + crypto.randomUUID()), 'primary')), layout);
 }

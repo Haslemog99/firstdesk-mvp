@@ -82,20 +82,28 @@ def window_layout():
         restore = "/api/workspace/tick?include_layout=true"
         frame = {"key": "chat", "mode": "left", "minimized": False,
                  "x": 10, "y": 32, "width": 680, "height": 460}
-        layout = {"run_id": a.space["run_id"], "windows": [frame]}
+        draft = {**frame, "key": "compose-123", "editor": {"subject": "Private note", "text": "In progress"}}
+        chat = {**frame, "key": "channel-équipes", "chat_draft": {"text": "Team reply", "parent_id": "sl_123"}}
+        frames = [frame, draft, chat, {**frame, "key": "record-TEST-101", "mode": "bottom-right"}]
+        layout = {"run_id": a.space["run_id"], "windows": frames}
         assert a.post(restore)["window_layout"] is None
         revision = a.get("/api/workspace")["revision"]
         for _ in range(2):
             assert a.post(endpoint, layout)["saved"]
         assert a.get("/api/workspace")["revision"] == revision
         assert "window_layout" not in a.refresh()
-        assert a.post(restore)["window_layout"] == [frame]
+        assert a.post(restore)["window_layout"] == frames
+        assert "Private note" not in str(a.get("/api/session"))
+        assert "Private note" not in str(a.get("/api/workspace"))
         assert b.post(restore)["window_layout"] is None
         b.post(endpoint, layout, 409)
         b.post(endpoint, {**layout, "session_id": "sess_" + a.uid}, 422)
-        for invalid in ({"key": "<script>"}, {"mode": "invalid"}, {"width": 0}, {"content": "draft"}):
+        for invalid in ({"key": "<script>"}, {"mode": "invalid"}, {"width": 0}, {"content": "draft"},
+                        {"editor": draft["editor"]}, {"chat_draft": chat["chat_draft"]},
+                        {**draft, "editor": {"text": "a" * 2001}},
+                        {**draft, "editor": {"text": "", "run_id": b.space["run_id"]}}):
             a.post(endpoint, {**layout, "windows": [{**frame, **invalid}]}, 422)
-        assert a.post(restore)["window_layout"] == [frame]
+        assert a.post(restore)["window_layout"] == frames
         a.post(endpoint, {**layout, "windows": []})
         assert a.post(restore)["window_layout"] == []
         a.post(endpoint, layout)
@@ -105,7 +113,7 @@ def window_layout():
         assert a.space["run_id"] != layout["run_id"]
         a.post(endpoint, {**layout, "run_id": a.space["run_id"]})
         query = {"session_id": "sess_" + a.uid}
-        assert app.sessions_col.find_one(query)["window_layout"] == [frame]
+        assert app.sessions_col.find_one(query)["window_layout"] == frames
         a.request("DELETE", "/api/auth/account")
         assert app.sessions_col.find_one(query) is None
         assert b.post(restore)["window_layout"] is None

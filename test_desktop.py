@@ -67,18 +67,19 @@ def open_app(page, key):
 
 def submit(page, action, **values):
     page.locator(".is-front .app-content").get_by_role("button", name=action, exact=True).click()
-    form = page.locator("#deskDialog")
+    form = page.locator(".is-front .mail-editor" if action in {"New email", "Reply", "Forward", "Edit draft"}
+                        else "#deskDialog")
     for name, value in values.items():
         node = form.locator(f"[name='{name}']")
         if node.evaluate("el => el.tagName") == "SELECT":
             node.select_option(value)
         else:
             node.fill(str(value))
-    form.locator("button[type=submit]").click()
+    form.locator("button.primary[type=submit]").click()
     expect(form).not_to_be_visible()
 
 
-def review(page, day, *, used_ai=False):
+def review(page, day, *, used_ai=False, open_briefing=False):
     page.get_by_role("button", name="End Day", exact=True).click()
     expect(page.locator("#eodNum")).to_have_text(re.compile(r"^\d+$"))
     if not used_ai:
@@ -88,7 +89,14 @@ def review(page, day, *, used_ai=False):
         page.get_by_role("button", name=f"Continue to Day {day+1}").click()
         expect(page.locator("#dayPill")).to_have_text(f"Day {day+1}/5")
         expect(page.locator("#deskLoading")).to_be_empty()
-        open_app(page, "inbox")
+        if open_briefing:
+            subject = f"Day {day+1} priorities"
+            notification = page.locator("#incoming .notice").filter(has_text=subject)
+            expect(notification).to_have_count(1)
+            notification.click()
+            expect(page.locator(".is-front .desk-detail h2")).to_contain_text(subject)
+        else:
+            open_app(page, "inbox")
         expect(page.locator(".is-front .app-content h1")).to_have_text("Postroom")
     else:
         expect(page.locator("#eodNextDayBtn")).not_to_be_visible()

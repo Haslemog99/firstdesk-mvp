@@ -69,6 +69,86 @@ def touch_and_corners(page):
     expect(mail).to_have_attribute("data-mode", "top-left")
 
 
+def independent_windows(page):
+    mail = page.locator("[data-app=inbox]")
+    front = page.locator(".os-window.is-front")
+    messages = {}
+    for index in (0, 1):
+        open_app(page, "inbox")
+        item = mail.locator(".desk-row").nth(index)
+        subject = item.locator(".mail-subject").inner_text()
+        item.click()
+        mail.get_by_role("button", name="Open in new window").click()
+        key = "message-" + item.get_attribute("data-id")
+        expect(front).to_have_attribute("data-app", key)
+        expect(front.locator("h2")).to_have_text(subject)
+        messages[key] = subject
+    assert len(messages) == 2
+
+    drafts = {}
+    for person, subject in (("manager", "Audit schedule"), ("it", "Device setup")):
+        open_app(page, "inbox")
+        mail.get_by_role("button", name="New email").click()
+        editor = front.locator(".mail-editor")
+        editor.locator("[name=person]").select_option(person)
+        editor.locator("[name=subject]").fill(subject)
+        editor.locator("textarea").fill("Please check " + subject)
+        expect(front).to_have_attribute("aria-label", subject)
+        drafts[front.get_attribute("data-app")] = (person, subject)
+    assert len(drafts) == 2
+    audit_screen(page)
+    front.get_by_label("Minimise").click()
+    for ref in ("DOC-01", "XL-01"):
+        record(page, "files", ref)
+        front.get_by_role("button", name="Open in new window").click()
+        expect(front).to_have_attribute("data-app", "record-" + ref)
+        expect(front.locator(".desk-ref").first).to_have_text(ref)
+    for person in ("manager", "it"):
+        open_app(page, "chat")
+        front.locator(f".conversation[data-thread={person}]").click()
+        front.get_by_role("button", name="Open in new window").click()
+        expect(front).to_have_attribute("data-app", "direct-" + person)
+        front.locator("textarea").fill("Hello " + person)
+    expect(page.locator("[data-app=direct-manager] textarea")).to_have_value("Hello manager")
+    expect(page.locator("[data-app=direct-it] textarea")).to_have_value("Hello it")
+    page.wait_for_function("() => !desk.windows.saveTimer && !desk.windows.saving")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-click=continueDesk]").click()
+    expect(front).to_have_attribute("data-app", "direct-it")
+    expect(page.locator("[data-app^=direct-]")).to_have_count(2)
+    expect(front.locator("textarea")).to_have_value("Hello it")
+    expect(page.locator("[data-app=direct-manager] textarea")).to_have_value("Hello manager")
+    front.locator("textarea").press("Enter")
+    expect(front.locator(".desk-messages")).to_contain_text("Hello it")
+    expect(front.locator("textarea")).to_have_value("")
+    expect(page.locator("[data-app=direct-manager] textarea")).to_have_value("Hello manager")
+    expect(page.locator("[data-app=direct-manager] .desk-messages")).not_to_contain_text("Hello it")
+    for key, subject in messages.items():
+        expect(page.locator(f"[data-app='{key}'] h2")).to_have_text(subject)
+    for ref in ("DOC-01", "XL-01"):
+        expect(page.locator(f"[data-app=record-{ref}] .desk-ref").first).to_have_text(ref)
+    for key, (person, subject) in drafts.items():
+        page.locator(f"#running [data-page='{key}']").press("Enter")
+        expect(front.locator("[name=person]")).to_have_value(person)
+        expect(front.locator("textarea")).to_have_value("Please check " + subject)
+        front.get_by_role("button", name="Save draft").click()
+        expect(page.locator(f"[data-app='{key}']")).to_have_count(0)
+    open_app(page, "inbox")
+    mail.get_by_label("Mailbox folder").select_option("drafts")
+    for _, subject in drafts.values():
+        mail.locator(".desk-row").filter(has_text=subject).press("Enter")
+        mail.get_by_role("button", name="Edit draft").click()
+        expect(front.locator("textarea")).to_have_value("Please check " + subject)
+        front.locator("textarea").fill("Updated " + subject)
+    expect(page.locator("[data-app^=draft-]")).to_have_count(2)
+    front.get_by_role("button", name="Send", exact=True).click()
+    expect(page.locator("[data-app^=draft-]")).to_have_count(1)
+    expect(page.locator("[data-app^=draft-] textarea")).to_have_value("Updated Audit schedule")
+    open_app(page, "inbox")
+    mail.get_by_label("Mailbox folder").select_option("sent")
+    expect(mail.locator(".desk-list")).to_contain_text("Updated Device setup")
+
+
 def evidence_across_windows(page):
     open_app(page, "tasks")
     tasks = page.locator("[data-app=tasks]")
@@ -379,6 +459,8 @@ if __name__ == "__main__":
         with desktop(browser, "grc") as page:
             reload_during_save(page)
             controls(page)
+        with desktop(browser, "grc") as page:
+            independent_windows(page)
         with desktop(browser, "grc") as page:
             evidence_across_windows(page)
         with desktop(browser, "grc") as page:

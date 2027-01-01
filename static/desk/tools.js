@@ -51,8 +51,8 @@ function _attHtml(e){
     return '<button type="button" class="ss" style="margin:0 8px 8px 0" data-click="openAtt" data-arg="'+i+'">📎 '+esc(a.title||'Attachment')+'</button>';
   }).join('')+'</div>';
 }
-async function openAtt(i){
-  const a=(ce&&ce.attachments||[])[i];if(!a)return;
+async function openAtt(i, message = ce){
+  const a=message?.attachments?.[i];if(!a)return;
   document.getElementById('attTitle').textContent=a.title||'Attachment';
   document.getElementById('attBody').textContent=a.body||'';
   document.getElementById('att').classList.add('on');openModalA11y('att');

@@ -3,7 +3,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from tool_dispatch import require
 from . import comms, finance, notifications, people
@@ -12,14 +12,39 @@ from .store import simulation_lock
 from .validation import SafeStr
 
 
+class MailEditor(BaseModel, extra="forbid", strict=True):
+    """Recover unfinished inputs only. Sending still requires a validated mail action."""
+    text: str = Field(max_length=2000)
+    subject: str = Field("", max_length=180)
+    mailbox: Literal["Personal", "Team", ""] = ""
+    person: str = Field("", pattern="^(manager|teammate|it|hr|client|director)?$")
+    cc: str = Field("", pattern="^(manager|teammate|it|hr|client|director)?$")
+    attachment: str = Field("", pattern=r"^[A-Za-z0-9_-]{0,110}$")
+
+
+class ChatDraft(BaseModel, extra="forbid", strict=True):
+    text: str = Field(max_length=2000)
+    parent_id: str | None = Field(None, max_length=80)
+
+
 class Window(BaseModel, extra="forbid", strict=True):
-    key: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,130}$")
+    key: str = Field(pattern=r"^([a-zA-Z0-9_-]{1,130}|channel-[\p{L}\p{N}_-]{1,40})$")
     mode: Literal["float", "max", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"]
     minimized: bool
     x: int = Field(ge=0, le=65535)
     y: int = Field(ge=0, le=65535)
     width: int = Field(gt=0, le=65535)
     height: int = Field(gt=0, le=65535)
+    editor: MailEditor | None = None
+    chat_draft: ChatDraft | None = None
+
+    @model_validator(mode="after")
+    def check_editor(self):
+        if self.editor is not None and not self.key.startswith(("compose-", "draft-", "reply-")):
+            raise ValueError("Only mail editors can restore unfinished messages.")
+        if self.chat_draft is not None and not self.key.startswith(("direct-", "channel-")):
+            raise ValueError("Only conversations can restore chat drafts.")
+        return self
 
 
 class DesktopRequest(BaseModel, extra="forbid", strict=True):
@@ -113,10 +138,10 @@ def build_router(
 
     @router.post("/api/workspace/layout")
     def save_layout(layout: Layout):
-        """Store geometry in the student's session, outside the scored workspace revision."""
+        """Store open windows in the student's session, outside the scored workspace revision."""
         result = sessions_col.update_one(
             desktop_session(layout.run_id),
-            {"$set": {"window_layout": [item.model_dump() for item in layout.windows]}},
+            {"$set": {"window_layout": [item.model_dump(exclude_unset=True) for item in layout.windows]}},
         )
         if not result.matched_count:
             raise HTTPException(409, "Reopen the current simulation to save your desktop.")

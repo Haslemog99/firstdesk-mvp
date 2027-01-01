@@ -1,8 +1,8 @@
 import {avatar, button, byId, el, empty, notifyError, title} from './ui.js';
 import {activity, records} from './records.js';
 import {tasks} from './tasks.js';
-import {chat} from './chat.js';
-import {mail} from './mail.js';
+import {chat, chatKey, chatWindow} from './chat.js';
+import {mail, mailWindow} from './mail.js';
 import {compliance} from './compliance.js';
 import {Windows} from './windows.js';
 import {Notifications} from './notifications.js';
@@ -64,18 +64,30 @@ function icon(key) {
   return tile;
 }
 
-const windows = new Windows(icon);
+// Resolve saved identifiers against the signed-in student's current snapshot.
+function instance(key, editor) {
+  if (key.startsWith('channel-') || key.startsWith('direct-')) return chatWindow(desk, key);
+  if (!key.startsWith('record-')) return mailWindow(desk, key, editor);
+  const row = desk.space.records.find(item => item.id === key.slice('record-'.length));
+  const group = desk.owner(row);
+  if (!group) return;
+  return {key, name: row.id + ' · ' + row.title, icon: group.icon, width: 790,
+    mount: frame => mount(frame, group, row.id)};
+}
+
+const windows = new Windows(icon, instance);
 const notifications = new Notifications(windows, icon);
 
 // Window-local navigation, shared workspace and revision checks.
-function mount(frame, group) {
+function mount(frame, group, detailId) {
   const app = Object.create(desk);
-  app.view = frame.key;
+  app.view = group?.key || frame.key;
   app.selection = '';
   app.folder = 'inbox';
-  const page = {inbox: mail, tasks, chat, activity, compliance}[frame.key] || group?.render || records;
+  const page = detailId ? records :
+    {inbox: mail, tasks, chat, activity, compliance}[frame.key] || group?.render || records;
   app.render = () => {
-    if (frame.element.isConnected) frame.body.replaceChildren(page(app, group));
+    if (frame.element.isConnected) frame.body.replaceChildren(page(app, group, detailId));
   };
   frame.select = id => {
     app.selection = id;
@@ -184,7 +196,8 @@ const desk = {
     const changed = !previous || this.displayedRevision !== space.revision;
     if (background && !changed && space.notices?.through === notifications.through && Date.now() - this.loaded < 30000) {
       notifications.sync(this, space.notices);
-      await windows.frames.get('chat')?.refresh?.(true);
+      const chats = [...windows.frames.values()].filter(frame => frame.key === 'chat' || frame.key.startsWith('channel-'));
+      await Promise.all(chats.map(frame => frame.refresh?.(true)));
       return;
     }
     const requests = ['inbox', 'tasks', 'sent', 'slack', 'tools'];
@@ -255,6 +268,8 @@ const desk = {
     windows.configure(apps);
   },
   open(key, id) {
+    if (key === 'inbox' && id && windows.frames.has('message-' + id)) return windows.open('message-' + id);
+    if (key === 'chat' && id && windows.frames.has(chatKey(id))) return windows.open(chatKey(id));
     if (this.active && this.space) return windows.open(key, id);
   },
   owner(row) {
@@ -265,6 +280,7 @@ const desk = {
     return this.groups.find(item => item.kinds.includes(row?.kind));
   },
   openRecord(id) {
+    if (windows.frames.has('record-' + id)) return this.open('record-' + id);
     const row = this.space.records.find(record => record.id === id);
     const group = this.owner(row);
     if (group) return this.open(group.key, id);

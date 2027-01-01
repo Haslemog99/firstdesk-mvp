@@ -116,8 +116,9 @@ export class Windows {
   frames = new Map();
   pending = null;
   saving = null;
-  constructor(icon) {
+  constructor(icon, instance) {
     this.icon = icon;
+    this.instance = instance;
     window.addEventListener('pagehide', () => this.flush(true));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.flush(true);
@@ -150,7 +151,9 @@ export class Windows {
   restore(runId, layout) {
     this.runId = runId;
     for (const item of layout || []) {
-      if (this.apps.get(item.key)?.mount && !this.frames.has(item.key)) this.create(item.key, item);
+      if (this.frames.has(item.key)) continue;
+      const app = this.apps.get(item.key) || this.instance(item.key, item.editor);
+      if (app?.mount) this.create(app, item);
     }
     this.paint();
     this.savedLayout = layout ? JSON.stringify(this.layout()) : null;
@@ -173,8 +176,8 @@ export class Windows {
   }
 
   layout() {
-    const windows = [...this.frames.values()].map(({key, rect, mode, element}) =>
-      ({key, ...rect, mode, minimized: element.hidden}));
+    const windows = [...this.frames.values()].map(({key, rect, mode, element, editor, chatDraft}) =>
+      ({key, ...rect, mode, minimized: element.hidden, editor, chat_draft: chatDraft}));
     return {run_id: this.runId, windows};
   }
 
@@ -197,7 +200,9 @@ export class Windows {
     this.pending = null;
     const serialized = JSON.stringify(layout);
     if (!this.saving && serialized === this.savedLayout) return;
-    const request = api.post('/api/workspace/layout', layout, {silent: true, keepalive: true})
+    // A large set of drafts can exceed the browser's 64 KiB keepalive quota.
+    const keepalive = new Blob([serialized]).size <= (leaving ? 65536 : 32768);
+    const request = api.post('/api/workspace/layout', layout, {silent: true, keepalive})
       .then(() => {
         if (this.saving === request && this.runId === layout.run_id) this.savedLayout = serialized;
       }).catch(() => {
@@ -249,7 +254,9 @@ export class Windows {
       const key = node.dataset.page;
       if (!this.apps.get(key)?.pin && !this.frames.has(key)) node.remove();
     }
-    for (const app of this.apps.values()) {
+    const entries = new Map(this.apps);
+    for (const frame of this.frames.values()) entries.set(frame.key, frame.app);
+    for (const app of entries.values()) {
       const running = this.frames.has(app.key);
       if (!app.pin && !running) continue;
       let node = [...bar.children].find(item => item.dataset.page === app.key);
@@ -259,10 +266,10 @@ export class Windows {
           else return this.open(app.key);
         });
         node.dataset.page = app.key;
-        node.setAttribute('aria-label', app.name);
-        node.title = app.name;
         bar.append(node);
       }
+      node.setAttribute('aria-label', app.name);
+      node.title = app.name;
       node.toggleAttribute('data-open', running);
       node.setAttribute('aria-pressed', String(front?.key === app.key));
     }
@@ -271,8 +278,8 @@ export class Windows {
     }
   }
 
-  create(key, saved) {
-    const app = this.apps.get(key);
+  create(app, saved) {
+    const key = app.key;
     const offset = (this.frames.size % 5) * 28;
     const rect = saved ? {x: saved.x, y: saved.y, width: saved.width, height: saved.height} : constrain({
       x: 122 + offset, y: 28 + offset,
@@ -286,7 +293,15 @@ export class Windows {
     element.setAttribute('aria-label', app.name);
     element.dataset.app = key;
     element.hidden = !!saved?.minimized;
-    const frame = {key, element, body, rect, mode: saved?.mode || 'float'};
+    const frame = {key, app, element, body, rect, mode: saved?.mode || 'float',
+      editor: saved?.editor, chatDraft: saved?.chat_draft};
+    frame.rename = name => {
+      if (name === app.name) return;
+      app.name = name;
+      caption.querySelector('strong').textContent = name;
+      element.setAttribute('aria-label', name);
+      this.paint();
+    };
     this.frames.set(key, frame);
     const zoom = () => this.arrange(frame, frame.mode === 'float' ? 'max' : 'float');
     frame.zoom = control('Maximise', 'wdot x', zoom);
@@ -315,7 +330,7 @@ export class Windows {
 
   mount(frame) {
     frame.ready = Promise.resolve().then(() => {
-      if (frame.element.isConnected) return this.apps.get(frame.key).mount(frame);
+      if (frame.element.isConnected) return frame.app.mount(frame);
     }).catch(error => {
       if (!frame.element.isConnected) return;
       frame.dispose?.();
@@ -325,12 +340,17 @@ export class Windows {
     return frame.ready;
   }
 
-  async open(key, id) {
-    const app = this.apps?.get(key);
+  async open(key, id, editor) {
+    if (!this.apps) return;
+    const app = this.frames.get(key)?.app || this.apps.get(key) || this.instance(key, editor);
     if (!app) return;
     this.dismiss();
     if (app.action) return app.action();
-    const frame = this.frames.get(key) || this.create(key);
+    if (!this.frames.has(key) && this.frames.size >= 64) {
+      toast('Close a window to open another one.', 'info');
+      return;
+    }
+    const frame = this.frames.get(key) || this.create(app);
     this.raise(frame, true);
     if (!frame.ready) this.mount(frame);
     await frame.ready;
@@ -341,7 +361,7 @@ export class Windows {
     if (!frame.element.isConnected) return;
     if (frame !== this.front || focus) {
       // A new window is already last in the map before its first paint.
-      if (!frame.element.classList.contains('is-front')) this.apps.get(frame.key)?.activate?.();
+      if (!frame.element.classList.contains('is-front')) frame.app.activate?.();
       this.shown = null;
       this.frames.delete(frame.key);
       this.frames.set(frame.key, frame);
@@ -363,6 +383,7 @@ export class Windows {
   }
 
   hide(frame, close = false) {
+    if (this.frames.get(frame.key) !== frame) return;
     if (close) {
       frame.dispose?.();
       this.frames.delete(frame.key);
@@ -418,7 +439,7 @@ export class Windows {
     const list = [...this.frames.keys()].reverse();
     const panel = byId('switcher');
     panel.replaceChildren(...list.map(key => {
-      const app = this.apps.get(key);
+      const app = this.frames.get(key).app;
       const item = button([this.icon(app.icon), app.name], () => this.open(key));
       item.dataset.key = key;
       return item;
