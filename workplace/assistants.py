@@ -168,7 +168,7 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label in ("tax", "use tax"):
+    if label in ("tax", "use tax", "paye"):
         if PERSONAL_TAX.search(source):
             return True
         if PAY_SOURCE.search(source) and (DEDUCTION.search(source) or not TAX_RULE.search(source)):
@@ -182,15 +182,15 @@ def pay_context(row, label):
         return True
     if TRANSACTION.search(source):
         return False
-    if label in ("tax", "use tax"):
+    if label in ("tax", "use tax", "paye"):
         if DEDUCTION.search(source) and re.search(r"\bemployer\b", source):
             return True
-        if re.search(r"\b(?:withheld|deducted)\b", source):
-            return True
-        if label == "tax" and TAX_PAYER.search(source):
+        if label != "use tax" and TAX_PAYER.search(source):
             return True
         if TAX_RULE.search(source):
             return False
+        if re.search(r"\b(?:withheld|deducted)\b", source):
+            return True
     if ACCOUNTING.search(source) or TRANSACTION_TAX.search(source):
         return False
     if re.search(r"\bpayroll\b", source):
@@ -229,9 +229,9 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         # "Tax 2022" can label the year. A field such as "Tax amount
         # 2022" is explicit even when the next column is a report title.
         bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
-        if not has_period and bare and label == "tax" and YEAR.fullmatch(amount["number"]):
+        if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
             return False
-    if label == "paye" or re.search(r"\bmy\s+$", before):
+    if re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
         private = pay_context(source, label)
@@ -241,7 +241,7 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
-    if preceding or amount["unit"]:
+    if label == "paye" or preceding or amount["unit"]:
         return True
     return label in FISCAL_LABELS and bool(
         re.match(rf"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—]|\s*{CURRENCY_NAME})", after[amount.end():]))
