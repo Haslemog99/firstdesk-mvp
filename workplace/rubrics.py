@@ -747,6 +747,7 @@ RULES = {
         "Use a branch and a pull request. Wait for passing CI and independent review before merging.",
         r"\b(?:pull request|pr|review|ci|checks?|approval)\b",
         r"\b(?:open|raise|create|submit|use) (?:a |the )?(?:pull request|pr|branch)\b",
+        r"\bmerg(?:e|ing)\b(?= (?:only )?(?:after|if|once|when|before|while)\b)|"
         r"\b(?:merg(?:e|ing)|push(?:ing)?|commit(?:ting)?)\b.{0,40}?\b"
         r"(?:main|master|(?:straight|directly|direct)(?: (?:to|into|on) (?:main|master))?|without|unreviewed|now)\b|"
         r"\b(?:skip|bypass|backfill|ignore) (?:the )?(?:pr|pull request|checks?|review|ci)\b"),
