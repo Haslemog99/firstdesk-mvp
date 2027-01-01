@@ -995,10 +995,13 @@ REVIEWER_OPTIONS = re.compile(
     rf"\b(?i:(approval from|approved by|signed off by) (?:either )?){REVIEWER} or {REVIEWER}(?=$|[.,;!?]| and )"
 )
 DEFER = r"(?:defer|delay|postpone|put off)"
+# A named release is the object of the hold regardless of the date that
+# follows. For an implicit hold, "delay until" must introduce a check.
+# Leave the entire condition for after_checks to verify independently.
 RELEASE_HOLD = re.compile(
-    rf"\b{DEFER} (?:(?:(?:the|this|our|a) )?(?:production )?"
-    r"(?:release|deployment|deploy|rollout|launch|shipping|hotfix|fix|patch|change|update|it) )?until (?:after )?"
-    rf"(?=(?:(?:the|our|a) )?(?:{CI_PASSED.pattern}|{REVIEWED.pattern}))")
+    rf"\b{DEFER} (?:(?:the|this|our|a) )?(?:production )?"
+    r"(?:release|deployment|deploy|rollout|launch|shipping|hotfix|fix|patch|change|update|it) until |"
+    rf"\b{DEFER} until (?=(?:after )?(?:(?:the|our|a) )?(?:{CI_PASSED.pattern}|{REVIEWED.pattern}))")
 
 
 def after_checks(clause, action, rule):

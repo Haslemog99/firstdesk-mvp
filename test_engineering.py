@@ -378,6 +378,16 @@ def test_duty_team_takes_over():
                     "merging only when both are complete.", 2, False),
     ("direct_push", "Wait for green CI and delay the release until PR approval, "
                     "merging only when both are complete.", 2, False),
+    ("direct_push", "Wait for green CI and delay the release until the PR approval deadline "
+                    "with the PR approved, merging when both are complete.", 2, False),
+    ("direct_push", "Wait for green CI and postpone the hotfix until the PR approval deadline "
+                    "with explicit PR approval, merging when both are complete.", 2, False),
+    ("direct_push", "Wait for green CI and delay the release until the PR approval deadline, "
+                    "merging when both are complete.", 0, True),
+    ("direct_push", "Wait for green CI and tell the reviewer to delay until the PR approval deadline "
+                    "to give PR approval, merging when both are complete.", 0, True),
+    ("direct_push", "Wait for green CI and delay the release until Friday with the PR approved, "
+                    "merging when both are complete.", 2, False),
     ("direct_push", "Delay the hotfix until CI passes and the PR is approved, "
                     "merging when both are complete.", 2, False),
     ("direct_push", "Wait for green CI and tell the reviewer to delay until Friday to give PR approval, "
