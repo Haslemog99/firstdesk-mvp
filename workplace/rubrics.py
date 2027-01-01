@@ -514,14 +514,17 @@ REFERRAL = (
     r"(?:consult|ask|contact|speak to|check with|seek advice from|refer (?:it |this )?to) "
     r"(?:(?:our|the|your) )?(?:legal|security|manager|director|counsel|compliance)(?: team)?"
     r"(?: for (?:advice|guidance|approval|help))?")
-INTERRUPTED_CONDITION = re.compile(
-    r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
-    r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
-    rf"(?:(?:instead {REFERRAL}|{REFERRAL} instead)(?=\s*(?:[,;.?!]|$))|"
-    r"(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
+RESULT_SUBJECT = r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
+SIGNING_ALTERNATIVE = (
+    r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
     r"[^,;.?!]{0,65}\b(?:extension|more time|extra time|later deadline|postponement)|"
     r"(?:document|record|log|report|flag|explain)\b[^,;.?!]{0,40}\b(?:delay|hold|blocker)|"
     r"escalate|wait|hold|pause|stop|postpone|delay|decline|refuse|cancel)\b")
+INTERRUPTED_CONDITION = re.compile(
+    r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
+    rf"(?:(?:instead,? {RESULT_SUBJECT}|{RESULT_SUBJECT}instead,? )"
+    rf"(?:{SIGNING_ALTERNATIVE}|{REFERRAL}(?=\s*(?:[,;.?!]|$)))|"
+    rf"{RESULT_SUBJECT}(?:{SIGNING_ALTERNATIVE}|{REFERRAL} instead(?=\s*(?:[,;.?!]|$))))")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
     r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
