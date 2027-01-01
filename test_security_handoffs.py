@@ -81,6 +81,7 @@ def isolation():
                         "Please put off the update to 14.2 on LAB-07.", "We should not install 14.2.",
                         "The upgrade to 14.2 is on hold.", "Can we reschedule the upgrade to 14.2?",
                         "Please install viewer 14.2 only after the freeze.",
+                        "Please update the ticket; viewer version 14.2 is required",
                         "Keep version 14.0 until further notice."):
             a.act("VUL-017", "patch", asset="LAB-07", message=request, expect=409)
         a.refresh(26)

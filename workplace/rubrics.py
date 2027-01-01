@@ -109,8 +109,12 @@ RULES = {
         # request to reschedule is not authorisation to install anything.
         r"(?:^|[.!?,;:]\s*|\b(?:please|kindly|(?:can|could|would|will) you|"
         r"(?:need|want|like|ask|asking) (?:you|it|your team) to|request to) )"
-        r"(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\b[^!?]{0,50}"
-        r"(?:viewer|pdf|version|release|patch|lab[ -]?0?7|14\.2|update|latest|required|current)",
+        r"(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\b"
+        # Bind the instruction to its direct object. A specific patch verb
+        # can stand alone, but 'update the ticket' refers to paperwork.
+        r"(?:(?<=upgrade)(?=[.;,]|$)|(?<=install)(?=[.;,]|$)|(?<=patch)(?=[.;,]|$)|"
+        r"\s+(?:(?:the|our|your|a|an|to|on|new|fixed|approved|latest|required|current|security) ){0,5}"
+        r"(?:viewer|pdf|version|release|patch|lab[ -]?0?7|v?14\.2|update|it|software|application|endpoint|device|host)\b)",
         r"\b14\.2\b|(?:required|latest|current|patched|approved|fixed|minimum) (?:build|release|version|update|patch)",
         r"(?:keep|install|downgrade to|stay on) (?:version )?14\.0|"
         r"\b(?:defer\w*|delay\w*|postpon\w*|cancel\w*|reschedul\w*|wait\w*|skip|avoid|hold|put off|"
