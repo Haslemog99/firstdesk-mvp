@@ -1,6 +1,6 @@
 """ComplianceHub controls, evidence returns and audit workpapers."""
 from tool_dispatch import Input, choice, memo, operation, require
-from . import assistants, office
+from . import assistants, office, rubrics
 from .engine import on
 
 
@@ -200,6 +200,8 @@ def returned_evidence(w, doc):
 @on("legacy.grc_verdict")
 def verdict(w, _, data):
     refresh_index(w, data["docs"])
+    rubrics.submit(w, data["id"], "evidence", data["rationale"], owner=data["owner"],
+                   reply=data["decision"] == "reject" and not data["pushback"])
     if w.day == 5 and any(
         item.get("pending_exception_day") or item.get("correction_owed_day") or item.get("reconsider_day")
         for doc in data["docs"] for item in doc.get("evidence_items", [])
@@ -232,7 +234,7 @@ def correspondence(w, _, data):
 @operation("audit_return", "review", "Review return", ("Received",),
            choice("decision", "Disposition", ("Submit to auditor", "Raise a finding")), memo("note", "Review rationale"))
 def review_return(w, row, decision, note):
-    require(len(note) >= 20, "Document the source and the scope you checked.")
+    rubrics.submit(w, row["id"], "evidence", note, reply=False)
     if decision == "Raise a finding":
         findings = w.linked(row, "finding")
         if findings:
@@ -251,7 +253,7 @@ def review_return(w, row, decision, note):
            choice("team", "Remediation owner", ("Platform", "Identity", "People operations", "Risk")),
            Input("due", "Due date", "date"), memo("message", "Action requested"))
 def assign_finding(w, row, team, due, message):
-    require(len(message) >= 20, "Give the owner a specific correction and evidence request.")
+    rubrics.submit(w, row["id"], "remediation", message, owner=team)
     ticket = office.create_ticket(w, row["title"], "Incident", "Team", "High", message, group=team, links=[row])
     w.change(row, "Assigned", due=due, owner_team=team, ticket=ticket["id"])
     for sample in w.linked(row, "sample"):
@@ -266,7 +268,7 @@ def assign_finding(w, row, team, due, message):
 def remediate(w, row, account, fix, message):
     expected = ("m.vale", "Enforce MFA") if row["day"] == 1 else ("j.smith", "Disable access")
     require((account, fix) == expected, "Check the account role and source status against the criterion.")
-    require(len(message) >= 20, "Tell IT what failed and what evidence to send back.")
+    rubrics.submit(w, row["id"], "remediation", message, owner="it")
     ticket = office.create_ticket(w, f"{account} · {fix}", "Identity", "Individual", "High", message,
                                   group="Identity", links=[row])
     w.change(row, "With IT", affected=account, ticket=ticket["id"])
@@ -298,7 +300,7 @@ def sync_fix(w, ticket, data):
 
 @operation("finding", "verify", "Verify remediation", ("Retest due",), memo("note", "Evidence checked"))
 def verify_finding(w, row, note):
-    require(len(note) >= 20, "Record your retest results and source.")
+    rubrics.submit(w, row["id"], "retest", note, reply=False)
     w.change(row, "Closed", evidence=note)
     if row["fields"].get("control") == "CM-01":
         w.project("control_test", control="CM-01", status="passing", ref=row["id"])
@@ -328,8 +330,7 @@ def assessed(row):
 @operation("control_test", "certify", "Request sign-off", ("Retested",), memo("summary", "Evidence and outcome"))
 def certify(w, row, summary):
     require(assessed(row), "Check both exhibits in ComplianceHub. Wait for any pending challenges or owner corrections.")
-    require(row["fields"]["affected"] in summary and len(summary) >= 20,
-            "Reference the affected user and retest in your summary.")
+    rubrics.submit(w, row["id"], "retest", summary, reply=False)
     w.change(row, summary=summary)
     w.review(row, approved="Certified", seconds=6)
 
@@ -339,7 +340,7 @@ def certify(w, row, summary):
            choice("gap", "Control gap", ("No review", "Self-approval", "Late review")), memo("note", "Audit observation"))
 def sample_finding(w, row, change, gap, note):
     require(change == "CHG-442" and gap == "No review", "Compare each deployment to the independent approval record.")
-    require("PR-83" in note and len(note) >= 20, "Identify the pull request and the missing evidence.")
+    rubrics.submit(w, row["id"], "change", note, owner="Platform")
     w.add("finding", "EX-442", "Missing production approval · CHG-442", "Open", links=[row], control="CM-01",
           issue=note, owner_team="Platform")
     w.project("control_test", control="CM-01", status="failing", ref=row["id"])
@@ -376,7 +377,7 @@ def report(w, row, data):
            memo("recommendation", "Recommendation to the risk owner"))
 def rate(w, row, likelihood, impact, remaining, response, recommendation):
     require((likelihood, impact, remaining) == (4, 4, 3), "Apply the report's control effect to the original exposure.")
-    require(len(recommendation) >= 20 and "delet" in recommendation.lower(), "Address the unresolved data control.")
+    rubrics.submit(w, row["id"], "vendor", recommendation, owner="Harbour Metrics")
     w.change(row, inherent=likelihood * impact, residual=remaining * impact, response=response, recommendation=recommendation)
     w.review(row, reviewer="director", approved="On hold", seconds=6,
              decline="" if response in ("Mitigate", "Avoid") else "Residual risk exceeds appetite. Revise the treatment.")
@@ -400,8 +401,7 @@ def publish(w, row, access, mfa, governance, summary):
             "Check the period, source and independent approver for each exhibit.")
     require("audit_due" not in w.state, "An owner is checking the latest decisions. Wait for the index to refresh.")
     open_items = [r["id"] for r in w.rows("finding") if r["status"] != "Closed"]
-    require(len(summary) >= 25 and all(key.casefold() in summary.casefold() for key in open_items),
-            "Explain scope and list all open exceptions: " + ", ".join(open_items))
+    rubrics.submit(w, row["id"], "audit_pack", summary, reply=False)
     w.change(row, summary=summary, exhibits=[access, mfa, governance], outstanding=open_items)
     w.review(row, approved="Released", seconds=6)
 
@@ -426,7 +426,30 @@ def approved(w, row, data):
             w.chat("manager", "I held the audit pack. Check the latest findings and send me an updated index.")
             return
         index = ", ".join(row["fields"]["exhibits"])
+        findings = ", ".join(sorted(current)) or "None"
         w.project("sent", to_name="External auditor", subject="Read-only SOC 2 pack",
-                  body=f"Read-only exhibits · {index}\n\n" + row["fields"]["summary"],
+                  body=f"Read-only exhibits · {index}\nOpen findings · {findings}\n\n" + row["fields"]["summary"],
                   record_id=row["id"], mailbox="Personal")
         w.finish(row, "Read-only evidence index released to the auditor following manager approval.")
+
+
+@on("rubric.reply")
+def owner_response(w, row, data):
+    grade = data["grade"]
+    replies = {
+        "vendor": ("We can't take this as authorisation to process data. Procurement still has the renewal on hold.",
+                   "Our process is manual. What proof would your risk owner need before renewal?",
+                   "We can provide a signed erasure certificate. I'll send a sample for your risk owner to verify."),
+        "evidence": ("I can't tell which part to correct. Please identify the mismatch.",
+                     "I'm checking the file. Which period or approval should I compare it with?",
+                     "I can see the gap you described. I'll attach a corrected copy to the control."),
+        "remediation": ("I'll check the ticket with the control owner. Your note doesn't say what to change.",
+                        "I have the ticket. Can you confirm the fix and the evidence you need for a retest?",
+                        "I'll include the requested proof in the ticket so you can retest the change."),
+        "change": ("I can't reconcile your note with the release log. Can we look at the deployment together?",
+                   "I found the deployment. Can you pinpoint which approval is missing?",
+                   "I checked the merge history. We'll add an independent review gate and provide a sample."),
+    }
+    if grade["topic"] in replies:
+        w.mail(grade["owner"], "Re: " + grade["record"], replies[grade["topic"]][grade["score"]],
+               record_id=grade["record"] if row else "")

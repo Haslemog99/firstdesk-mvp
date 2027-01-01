@@ -66,7 +66,7 @@ from tool_dispatch import (
 )
 from workplace_physics import WorkplacePhysicsEngine
 import workplace
-from workplace import assistants, comms, conduct, conversation, people, routes
+from workplace import assistants, comms, conduct, conversation, people, routes, rubrics
 from workplace.validation import SafeStr, SafeOptStr
 from workplace.packs import _DAY_PACKS, _MEETINGS
 from workplace.guides import _LEVEL_HINTS, _STUDY_GUIDES, _TOOL_TOOLTIPS
@@ -3960,12 +3960,16 @@ def _compute_eod():
     # Completion rate (10) + quality (10) + timeliness (5).
     n_tasks = max(1, len(ts))
     completion_rate = len(done) / n_tasks
-    workspace = workspaces_col.find_one({"_id": sim}, {"records": 1, "delivery_notes": 1, "conduct": 1}) or {}
+    workspace = workspaces_col.find_one({"_id": sim}, {"records": 1, "delivery_notes": 1, "conduct": 1, "rubrics": 1}) or {}
     outcomes = [{"id": row["id"], "title": row["title"], **row["receipt"]}
                 for row in workspace.get("records", {}).values() if row.get("receipt")]
     reviewed = [t for t in done if t.get("review_status") in ("approved", "rejected")]
     quality_total = len(correct_evals) + len(incorrect_evals) + len(reviewed)
     quality_rate = (len(correct_evals) + len(approved)) / max(1, quality_total)
+    accuracy = rubrics.review(workspace, day)
+    if accuracy["possible"]:
+        # Written judgement accounts for half of the existing 10 quality points.
+        quality_rate = (quality_rate + accuracy["earned"] / accuracy["possible"]) / 2
     # Timeliness: tasks completed within the sim window get credit; if no
     # deadline metadata, fall back to "all done = on time".
     clock = _sim_clock(s)
@@ -3987,6 +3991,7 @@ def _compute_eod():
         quality_avg = 3.5 if reply_rate > 0 else 0
     communication = round((reply_rate * 0.5 + (quality_avg / 5.0) * 0.5) * 10, 1)
     coaching = conduct.review(workspace, day, clock["sim_time"])
+    coaching["score"] = max(0, coaching["score"] - 2 * accuracy["unsafe"])
     collaboration = assistants.review(workspace, day)
 
     # Prioritisation (20 raw points scaled to 15).
@@ -4118,6 +4123,7 @@ def _compute_eod():
         "run_id": s.get("run_id") or s.get("started_at"), "day": day,
         "outcomes": outcomes, "reviewed_points": sum(t.get("awarded_points", 0) for t in approved),
         "professionalism": coaching,
+        "written_accuracy": accuracy,
         "ai_collaboration": collaboration,
         "ai_collaboration_week": weekly,
         "total_score": total, "grade": grade, "label": label,
@@ -5448,6 +5454,25 @@ def _queue_message(background, w, job, text):
         scope.enqueue(background, sessions_col, _personalise_reply, job, remote=True)
 
 
+def _queue_rubrics(background, state=None):
+    if state is None:
+        state = workspaces_col.find_one({"_id": sim_id()}, {"run_id": 1, "rubrics": 1}) or {}
+    jobs = rubrics.pending(state)
+    if jobs:
+        scope = JobScope.capture(state["run_id"])
+        scope.enqueue(background, sessions_col, _mark_submissions, scope.generation, jobs, remote=True)
+    return bool(jobs)
+
+
+def _mark_submissions(run_id, jobs):
+    # JobScope validates the generation before starting. Store.apply checks it
+    # again on write. An interrupted job is retried by the next desk tick.
+    try:
+        rubrics.mark(_workspace, run_id, jobs, observer_llm if FIREWORKS_KEY else None)
+    except (ActionError, PyMongoError) as exc:
+        log.info("rubric.interrupted kind=%s", type(exc).__name__)
+
+
 def _personalise_reply(job):
     if not FIREWORKS_KEY or not job or not job.get("prompt"):
         return
@@ -5475,6 +5500,7 @@ def _snapshot():
 
 
 app.include_router(routes.build_router(
+    queue_rubrics=_queue_rubrics,
     workspace=_workspace, snapshot=_snapshot, queue_message=_queue_message, allow_message=_allow_message,
     conversation=_conversation, ai_enabled=lambda: bool(FIREWORKS_KEY), touch_activity=_touch_activity,
     current_day=_current_day, memory_col=memory_col, tasks_col=tasks_col, emails_col=emails_col,
@@ -5684,6 +5710,13 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     person = next((role for role in people.STYLES
                    if CAREER_CONFIGS[get_career()][role]["email"] == e.get("from_email")), None)
     scope = _current_scope()
+    if e.get("record_id") == "SOC-201" and e.get("from_name") == "Nia Hart":
+        def advise(w):
+            conduct.assess(w, req.text, "Email", ref=req.email_id, reply=True)
+            rubrics.submit(w, "SOC-201", "phishing", req.text)
+        w, _ = _workspace(advise, run_id=scope.generation)
+        _queue_rubrics(background, w.state)
+        return {"status": "sent", "email_id": req.email_id}
     if person:
         _, job = _workspace(lambda w: comms.send(w, person, req.text, _conversation(person),
                                                 subject=e["subject"], thread_id=e.get("thread_id", e["id"]),
@@ -6133,7 +6166,7 @@ async def api_advance_day():
     return {"current_day": nxt, "previous_day": cur, "revealed": revealed, "career": career}
 
 @app.post("/api/simulation/next-day")
-async def api_next_day():
+async def api_next_day(background: BackgroundTasks):
     """End the current sim day cleanly and roll into the next:
        1) Persist an end_of_day_review eval (if not already saved this day).
        2) Tag any unfinished prior-day tasks / unreplied prior-day actionable emails as 'overdue'.
@@ -6148,6 +6181,8 @@ async def api_next_day():
     cur = int(sess.get("current_day") or 1)
     if cur >= 5:
         return JSONResponse({"error": "max_day_reached", "current_day": cur}, status_code=400)
+    if _queue_rubrics(background):
+        return JSONResponse({"error": "Your written work is being checked. Try again shortly."}, status_code=409)
     _sim = sim_id()
 
     # 1) EOD eval (idempotent per day)
@@ -6257,9 +6292,11 @@ class SiemTriageReq(BaseModel):
 _SIEM_MTTR_TARGET_MIN = {"CRITICAL": 15, "HIGH": 30, "MEDIUM": 120, "LOW": 240}
 
 @app.post("/api/siem/{alert_id}/triage")
-async def api_siem_triage(alert_id: str, body: SiemTriageReq):
+def api_siem_triage(alert_id: str, body: SiemTriageReq, background: BackgroundTasks):
     with workplace.simulation_lock(sim_id()):
-        return _record_siem_triage(alert_id, body)
+        result = _record_siem_triage(alert_id, body)
+        _queue_rubrics(background)
+        return result
 
 
 def _record_siem_triage(alert_id, body):
@@ -6283,10 +6320,10 @@ def _record_siem_triage(alert_id, body):
     else:
         # ── Documented close: escalate/resolve require verdict + rationale ──
         rationale = (body.rationale or body.note or "").strip()
-        if len(rationale) < 20:
+        if not rationale:
             raise HTTPException(400, detail={
                 "error": "verdict_required",
-                "message": "Closing an alert requires a documented verdict: rationale of at least 20 characters.",
+                "message": "Explain what you observed and how it supports your decision.",
             })
         verdict = body.verdict or ("True Positive" if action == "escalate" else "False Positive")
         if (action == "escalate") != (verdict == "True Positive"):
@@ -6395,18 +6432,6 @@ def _record_siem_triage(alert_id, body):
                     })
                     bonus_total += 5
                     bonuses.append("+5 verified travel record before resolving")
-    # Per-note bonus on the same call when a substantive note/rationale is attached
-    if len(((body.note or "") + (body.rationale or "")).strip()) >= 20:
-        already_note = evals_col.find_one({
-            "simulation_id": sim_id(), "type": "note_bonus", "alert_id": alert_id,
-        })
-        if not already_note:
-            evals_col.insert_one({
-                "simulation_id": sim_id(), "type": "note_bonus",
-                "alert_id": alert_id, "points": 5,
-            })
-            bonus_total += 5
-            bonuses.append("+5 useful analyst note")
     if bonus_total:
         msg = msg + " · " + " · ".join(bonuses)
     emit("alert_triaged", {"alert": alert, "action": action, "correct": correct, "points": pts + bonus_total})
@@ -6634,12 +6659,14 @@ class GrcVerdictReq(BaseModel):
     criteria_checked: list[SafeStr] = Field(default_factory=list, max_length=8)
 
 @app.post("/api/grc/{control_id}/evidence/{ev_id}/verdict")
-async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
+def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq, background: BackgroundTasks):
     with workplace.simulation_lock(sim_id()):
         # A due return may replace or challenge an exhibit in this same control.
         # Flush it before reading the sibling statuses used to compute readiness.
         _workspace()
-        return _record_grc_verdict(control_id, ev_id, body)
+        result = _record_grc_verdict(control_id, ev_id, body)
+        _queue_rubrics(background)
+        return result
 
 
 def _record_grc_verdict(control_id, ev_id, body):
@@ -6651,9 +6678,9 @@ def _record_grc_verdict(control_id, ev_id, body):
         raise HTTPException(404, "Evidence not found")
     if any(len(criterion) > 120 for criterion in body.criteria_checked):
         raise HTTPException(400, "Each criterion must be at most 120 characters.")
-    if len((body.rationale or "").strip()) < 20:
+    if len(body.rationale.split()) < 3:
         raise HTTPException(400, detail={"error": "rationale_required",
-            "message": "A documented rationale of at least 20 characters is required to disposition evidence."})
+            "message": "Describe the source and what you checked in at least three words."})
     if body.verdict == "reject" and not body.reject_reason:
         raise HTTPException(400, detail={"error": "reject_reason_required",
             "message": "Rejecting evidence requires a reject reason."})
@@ -7059,10 +7086,12 @@ async def api_score():
 
 
 @app.post("/api/simulation/review")
-def simulation_review():
+def simulation_review(background: BackgroundTasks):
     """Save the review opened from the desktop, including the final day."""
     with workplace.simulation_lock(sim_id()):
-        _workspace(lambda w: workplace.audit.final_returns(w, db, closing=True))
+        w, _ = _workspace(lambda w: workplace.audit.final_returns(w, db, closing=True))
+        if _queue_rubrics(background, w.state):
+            return JSONResponse({"marking_pending": True}, status_code=202)
         result = _compute_eod()
         key = {k: result[k] for k in ("simulation_id", "run_id", "type", "day")}
         evals_col.replace_one(key, dict(result), upsert=True)
@@ -7152,7 +7181,7 @@ def _sim_clock(session: dict) -> dict:
     }
 
 @app.get("/api/sim_clock")
-async def api_sim_clock():
+async def api_sim_clock(background: BackgroundTasks):
     """Lightweight clock-poll endpoint. Marks auto_ended=True on the session
     when 2 real hours have elapsed so the frontend can trigger end-of-day."""
     s = sessions_col.find_one({"session_id": session_id()}) or {}
@@ -7164,7 +7193,7 @@ async def api_sim_clock():
         pass
     s = {**s, **pause_fields}
     clock = _sim_clock(s)
-    if clock["ended"] and not clock["auto_ended"]:
+    if clock["ended"] and not clock["auto_ended"] and not _queue_rubrics(background):
         sessions_col.update_one({"session_id": session_id()}, {"$set": {"auto_ended": True}})
         # Persist one end_of_day_review eval so /api/profile/history reflects the auto-end.
         if not evals_col.find_one({"simulation_id": sim_id(), "type": "end_of_day_review",

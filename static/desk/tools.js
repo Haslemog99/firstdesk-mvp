@@ -621,7 +621,7 @@ function osd(id){
       +'<div id="sdVerdictPanel" class="sd-section sd-verdict" style="display:none">'
         +'<h4>Documented Verdict</h4>'
         +'<div class="sd-vrow"><label>Verdict</label><select id="sdVerdict"><option>True Positive</option><option>False Positive</option><option>Benign True Positive</option></select></div>'
-        +'<div class="sd-vrow"><label>Rationale</label><textarea id="sdRationale" placeholder="Required — what evidence supports this verdict? (min 20 chars)"></textarea></div>'
+        +'<div class="sd-vrow"><label for="sdRationale">Rationale</label><textarea id="sdRationale" placeholder="What evidence supports this verdict?" required></textarea></div>'
         +'<div class="sd-vrow"><label>IOCs</label><input id="sdIocs" placeholder="Comma-separated — IPs, hashes, domains observed (defanged)"></div>'
         +'<div class="sd-vbtns"><button class="cc" data-click="hideVerdict">Cancel</button><button class="ss" id="sdVerdictGo" data-click="submitVerdict" data-arg="'+esc(a.id)+'">Confirm</button></div>'
       +'</div>')
@@ -661,7 +661,7 @@ async function _doTriage(id,action){
     body.verdict=v?v.value:null;
     body.rationale=r?r.value.trim():'';
     body.iocs=i?i.value.trim():'';
-    if(body.rationale.length<20){toast('Documented verdict required — rationale of at least 20 characters.','error');if(r)r.focus();return}
+    if(!body.rationale){toast('Explain what evidence supports this verdict.','error');if(r)r.focus();return}
   }
   try{
     const d=await api.post('/api/siem/'+id+'/triage',body);

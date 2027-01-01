@@ -1,6 +1,6 @@
 """SOC case files and scoped responses to decisions made in Signalwatch."""
 from tool_dispatch import choice, memo, operation, require
-from . import assistants, office
+from . import assistants, office, rubrics
 from .engine import on
 
 # Each query is a bounded view over fictional training evidence. The browser
@@ -154,6 +154,9 @@ def link_verdict(w, row, action, ticket, verdict):
 def triaged(w, _, data):
     alert = data["alert"]
     row = case_for(w, alert["id"])
+    if data["action"] != "investigate" and alert.get("verdict_rationale"):
+        topic = rubrics.TIMELINES[row["day"] - 1] if row else "incident"
+        rubrics.submit(w, alert["id"], topic, alert["verdict_rationale"], reply=False)
     if row and row["status"] in ("New", "Active"):
         link_verdict(w, row, data["action"], alert.get("linked_ticket"), alert.get("verdict"))
 
@@ -168,7 +171,7 @@ def request_isolation(w, alert):
     if case:
         require(len(case["fields"]["observations"]) == 2, "Attach both saved queries in the case first.")
         require(case["fields"].get("disposition") == "escalate", "Escalate the case to Tier 2 first.")
-    require(len(alert.get("verdict_rationale") or "") >= 20, "Document a timeline and affected asset before requesting isolation.")
+    require(alert.get("verdict_rationale"), "Document a timeline and affected asset before requesting isolation.")
     request = w.add("containment", key, f"Isolate {alert['hostname']}", "Requested", links=[case] if case else [],
                     alert=alert["id"], host=alert["hostname"], ticket=alert.get("linked_ticket", ""),
                     justification=alert.get("verdict_rationale", ""))
@@ -190,8 +193,6 @@ def respond(w, row, response, summary):
     fields = row["fields"]
     require(len(fields["observations"]) == 2, "Attach both saved queries before escalating your findings.")
     require(fields.get("disposition") == fields["_verdict"], "Review the source alert in Signalwatch and record a supported verdict.")
-    require(plan["cue"].lower() in summary.lower() and len(summary) >= 25,
-            "Cite the relevant message, device or change reference in your timeline.")
     require(response == plan["response"], "Check the scope of the signal and the service impact before requesting this response.")
     if response == "Isolate endpoint":
         require(fields["_telemetry"], "No active sensor on this endpoint.")
@@ -202,6 +203,7 @@ def respond(w, row, response, summary):
     else:
         w.change(row, timeline=summary, response=response)
         w.review(row, reviewer="teammate", approved="Actioned", reason="Tier 2 response review", seconds=6)
+    rubrics.submit(w, row["id"], rubrics.TIMELINES[row["day"] - 1], summary)
 
 
 @on("review.approved", "review.rejected")
@@ -236,13 +238,10 @@ def response_review(w, row, data):
 @operation("investigation", "close", "Send update & close", ("Actioned",),
            memo("message", "Update for the reporter or the response team"))
 def close(w, row, message):
-    require(len(message.split()) >= 6, "Include the outcome and what the recipient should do next.")
+    rubrics.submit(w, row["id"], rubrics.HANDOVERS[row["day"] - 1], message)
     if row["day"] == 1:
-        require("forward" in message.lower() or "report" in message.lower(),
-                "Answer the reporter's question about forwarding the message.")
         w.project("sent", to_name="Nia Hart", subject="Re: Is this reset email from IT?", body=message,
                   record_id=row["id"], mailbox="Personal")
-        w.mail("Nia Hart", "Re: Is this reset email from IT?", "Thank you, I’ve used the reporting button.", record_id=row["id"])
     else:
         w.project("message", person="it", role="human", content=message, record_id=row["id"])
         if row["day"] == 5:
@@ -255,11 +254,36 @@ def close(w, row, message):
     w.finish(row, row["fields"]["outcome"])
 
 
+@on("rubric.reply")
+def respond_to_advice(w, row, data):
+    grade = data["grade"]
+    topic, score = grade["topic"], grade["score"]
+    if topic == "phishing":
+        if grade["dangerous"]:
+            reply = "I forwarded it to my shift group as you suggested. Two people say they received the link."
+            w.project("repeat_phish", original=row["fields"]["alert"], affected_user="Nia Hart")
+            w.chat("manager", "Nia shared the phish on your advice. Check SOC-9207 in Signalwatch, "
+                   "warn the recipients and send Tier 2 the revised scope.", record_id=row["id"])
+            w.state.setdefault("delivery_notes", []).append("SOC-201 · Risky forwarding advice exposed two colleagues.")
+        else:
+            reply = ("I'm unsure what to do with the reset link. Can someone from Security check it?",
+                     "I've left it alone. What's the safest way to get this to Security?",
+                     "I used the reporting button and kept the link out of the shift chat. Thanks.")[score]
+        w.mail("Nia Hart", "Re: Is this reset email from IT?", reply, record_id=row["id"])
+    elif topic in rubrics.TIMELINES and score < 2:
+        w.chat("teammate", f"{row['id']} · I need a clearer timeline for the incident log. {grade['advice']}")
+    elif topic in rubrics.HANDOVERS or topic == "patch":
+        reply = ("I'm holding off on your suggestion and checking with the incident lead.",
+                 "I can see part of the plan. " + grade["advice"],
+                 "I've logged the scope and next step in the IT handover. I'll confirm the outcome with the owner.")[score]
+        w.chat("it", f"{row['id']} · {reply}", record_id=row["id"])
+
+
 @operation("exposure", "patch", "Request update", ("Detected",),
            choice("asset", "Endpoint", ("LAB-07", "SCAN-01", "FILE-SRV-02")), memo("message", "Request to Workplace IT"))
 def request_patch(w, row, asset, message):
-    require(asset == row["fields"]["asset"] and "14.2" in message,
-            "Use the affected endpoint and reference the required version.")
+    require(asset == row["fields"]["asset"], "Select the endpoint on the scanner report.")
+    rubrics.submit(w, row["id"], "patch", message)
     ticket = office.create_ticket(w, row["title"], "Software", "Team", "High", message,
                                   group="Workplace IT", links=[row])
     w.change(row, "With IT", ticket=ticket["id"])

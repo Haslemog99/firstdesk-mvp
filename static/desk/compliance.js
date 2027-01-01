@@ -27,7 +27,7 @@ async function update(desk, path, body = {}) {
 
 function review(desk, item, accept) {
   const fields = [
-    {key: 'rationale', kind: 'textarea', label: 'Checks performed and rationale · at least 20 characters', limit: 2000},
+    {key: 'rationale', kind: 'textarea', label: 'Source and checks performed · at least three words', limit: 2000},
   ];
   if (!accept) fields.unshift({key: 'reason', label: 'Reason for return', kind: 'select', options: reasons});
   const label = accept ? 'Accept evidence' : 'Return to owner';

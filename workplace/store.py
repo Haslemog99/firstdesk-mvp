@@ -136,6 +136,15 @@ class Store:
                 {**scope, "session_id": self.session_id}, {"$set": data})
         elif kind == "sent":
             insert("sent_mail", **data)
+        elif kind == "repeat_phish":
+            insert("siem_alerts", id="ALERT-9207", alert_id="SOC-9207", title="Reported reset message recirculated",
+                   source="Email Gateway", source_detail="Postscreen", log_source="Postscreen (Email Gateway)",
+                   timestamp=item["at"], event_time=item["at"], detection_time=item["at"],
+                   severity="HIGH", confidence=97, threat_type="Phishing", status="open", triage_status="new",
+                   hostname="MAIL-02", affected_user=data["affected_user"], related_alerts=[data["original"]],
+                   description="A forwarded copy of MSG-207 reached two more mailboxes. Check the scope of the purge.",
+                   raw_log="Postscreen · MSG-207 · forwarded · 2 recipients · no clicks observed",
+                   correct_action="escalate", is_real_threat=True, points=5)
         elif kind == "task":
             defaults = {
                 "status": "pending", "review_status": "open", "points": 10, "owner": "you",

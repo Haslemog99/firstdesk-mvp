@@ -17,9 +17,20 @@ function reviewItem(tag, className, value) {
   return item;
 }
 
-function showCoaching(feedback, ai, weekly) {
+function showCoaching(feedback, ai, weekly, accuracy) {
   const box = document.getElementById('eodCoaching');
   box.replaceChildren();
+  if (accuracy?.possible) {
+    box.append(reviewItem('h3', '', 'Written accuracy · ' + accuracy.earned + '/' + accuracy.possible),
+      reviewItem('p', '', 'Written decisions count for up to 5 points in Task execution.'));
+    if (accuracy.unsafe) {
+      box.append(reviewItem('p', 'eod-case', 'Unsafe advice · −' + (accuracy.unsafe * 2) + ' professionalism points'));
+    }
+    for (const item of accuracy.examples) {
+      box.append(reviewItem('div', 'eod-source', 'Day ' + item.day + ' · ' + item.record + ' · ' + item.score + '/2'),
+        reviewItem('blockquote', '', '“' + item.quote + '”'), reviewItem('p', '', item.advice));
+    }
+  }
   if (weekly?.assessed || ai.assessed) {
     const assessment = weekly || ai;
     const period = weekly ? 'AI collaboration this week' : 'AI collaboration';
@@ -62,7 +73,7 @@ function renderReview(result) {
   document.getElementById('eodMeta').textContent = [result.experience_level + ' mode',
     result.time_taken_minutes + ' min real', 'Sim ' + result.sim_time_at_review,
     'Rubric v' + result.rubric_version, result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
-  showCoaching(result.professionalism, result.ai_collaboration, result.ai_collaboration_week);
+  showCoaching(result.professionalism, result.ai_collaboration, result.ai_collaboration_week, result.written_accuracy);
   const dimensions = document.getElementById('eodDims');
   if (week) {
     const message = week.assessed ? 'The final grade includes ' + week.score + '/10 for AI collaboration across the week.' :
@@ -114,7 +125,14 @@ async function ed() {
   openModalA11y('eod');
   modal.querySelector('.eod-mod').scrollTop = 0;
   try {
-    renderReview(await api.post('/api/simulation/review', {}));
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const review = await api.post('/api/simulation/review', {});
+      if (!review.marking_pending) return renderReview(review);
+      level.textContent = 'Checking your written work';
+      await new Promise(resolve => setTimeout(resolve, 500));
+      if (!modal.classList.contains('on')) return;
+    }
+    level.textContent = 'Your written work is still being checked. Reopen the review shortly.';
   } catch (error) {
     document.getElementById('eodNum').textContent = '—';
     level.textContent = 'Review unavailable. Close and try again.';
