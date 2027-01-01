@@ -62,7 +62,8 @@ VERIFY = (
     r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
     r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
     rf"(?:(?:{PERSON}'s )?(?:identity|identities)(?: of (?:the )?{PERSON})?|{PERSON}){TARGET_END}|"
-    r"(?:call|contact)(?:s|ing|ed)? (?:back )?(?:the |a |their |his |her )?(?:affected |impacted |original |actual )?"
+    r"(?:call|contact)(?:s|ing|ed)? (?:back )?(?:(?:on|at|using|via) )?"
+    r"(?:the |a |their |his |her )?(?:affected |impacted |original |actual )?"
     rf"(?:{PERSON} (?:on|at|using|via) (?:the |their |a )?)?{CALLBACK_NUMBER}\b|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
     r"(?:verified|checked|confirmed|authenticated)|(?:trusted|verified|directory) call[ -]?back\b)")

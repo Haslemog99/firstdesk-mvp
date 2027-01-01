@@ -93,6 +93,8 @@ def language():
         ("restore", "No answer, verify identity next Monday at 16:00 then restore access next Friday at 10:00."),
         ("restore", "No answer, verify identity at 16:00 then restore access later this afternoon."),
         ("restore", "Call the affected user on the directory number before restoring access."),
+        ("restore", "Call back on the directory number before restoring access."),
+        ("restore", "Call back using the number listed in the staff directory before restoring access."),
         ("restore", "Call the registered phone number before restoring access."),
         ("restore", "After IT verifies the user's identity, restore access."),
         ("restore", "Restore access after the help desk confirms the employee's identity."),
