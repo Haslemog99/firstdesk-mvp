@@ -508,11 +508,14 @@ def control_decision(rule, text):
 # Prohibitions can govern a list, but a new decision starts its own clause.
 CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
-# Resolve the scope of "if you cannot," from the condition, not the verb
-# in a later instruction. "Sign now" is a fallback even if another action
-# follows it. "Sign without clearance, get an extension" states the limit.
+# An interrupted condition needs a constraint AND a separate result.
+# "Even without clearance" qualifies the action, whereas "ask for an
+# extension" is an alternative to signing by a deadline.
 INTERRUPTED_CONDITION = re.compile(
-    r"^[^,;.?!]*?\b(?:without|before|until|unless|while)\b[^,;.?!]*?(?:, *| then )\S")
+    r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *| then )"
+    r"(?:then |please )*(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|"
+    r"contact|consult|notify|tell|escalate|refer|flag|report|document|record|log|wait|hold|"
+    r"pause|stop|postpone|delay|decline|refuse|cancel|let)\b")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
     r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
