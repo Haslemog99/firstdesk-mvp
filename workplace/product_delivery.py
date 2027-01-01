@@ -327,14 +327,15 @@ def close(w, row, rate, prevention, summary):
 MOBILE_DEVICE = r"\b(?:mobile|phones?|small screens?|small viewports?)\b"
 MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed)"
+VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
+KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUDED_TEST = re.compile(
     rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
     rf"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE}|"
-    rf"keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b(?! (?:and|then) open)))|"
+    rf"keyboard\b(?![ -](?:is )?(?!{KEYBOARD_TRANSITION}){CLOSED_KEYBOARD}\b))|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
 OPEN_KEYBOARD = re.compile(
-    rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{CLOSED_KEYBOARD} (?:and|then) )?"
-    r"(?:open|shown|visible|displayed|raised|up)\b|"
+    rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
     r"\b(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b")
 
 
