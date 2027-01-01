@@ -418,9 +418,9 @@ TRANSACTION = (r"(?:(?:an?|any|the|my|your) )?(?:(?:real|actual|live) )?"
 # "confirm payment through the wallet works".
 # Keep coordinated methods ("credit or debit card") and consequences
 # ("charge the card and send a receipt") together until a new instruction.
+INSTRUCTION_PREFIX = r"(?:(?:i|we)(?:'ll| will)? |(?:just|also|instead|[a-z]+ly) )*"
 NEXT_INSTRUCTION = (
-    rf"(?:(?:i|we)(?:'ll| will)? |(?:just|also|instead|[a-z]+ly) )*"
-    rf"(?:{TEST_ACTION}\b|{EXCLUSION_VERB}|{OPEN_KEYBOARD_ACTION}|{DISMISS_INSTRUCTION}|"
+    rf"{INSTRUCTION_PREFIX}(?:{TEST_ACTION}\b|{EXCLUSION_VERB}|{OPEN_KEYBOARD_ACTION}|{DISMISS_INSTRUCTION}|"
     rf"on (?:a |the )?{MOBILE_DEVICE})")
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
@@ -448,12 +448,19 @@ PAYMENT_PREDICATE = re.compile(
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
     r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|go through|opens?|loads?|appears?|"
     r"remains?|stays?|shows?|responds?|fits?|renders?|pass(?:es)?|disappears?|reach(?:es)?|returns?)\b")
+# "Pass the results" is a separate instruction, but "order submission
+# and payment both pass" shares a predicate. A follow-up can mention
+# payment again without itself providing evidence of a test.
+FOLLOW_UP_ACTION = re.compile(
+    rf"\b(?:and|or) +{INSTRUCTION_PREFIX}"
+    r"(?:go through|pass|process|open|load|show|return|record|save|send|take|share|report)\b")
 
 
 def remove_charge_safeguard(match):
     if match["confirm"]:
         # A consequence of authorising the charge is not a claim to verify.
         qualifier = CHARGE_REASON.split(match["tail"], maxsplit=1)[0]
+        qualifier = FOLLOW_UP_ACTION.split(qualifier, maxsplit=1)[0]
         tail = CHARGE_MODIFIERS.sub("", qualifier).strip()
         if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(tail)):
             return match[0]

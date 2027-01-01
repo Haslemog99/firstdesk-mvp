@@ -447,6 +447,13 @@ def launch(u):
      False),
     ("Test mobile checkout with the keyboard open without confirming payment and order submission both pass.", False),
     ("Check Pay with the keyboard open on mobile but don't confirm payment and go back to the cart.", True),
+    ("Check Pay on mobile with the keyboard open but don't confirm payment and go through the remaining checks.", True),
+    ("Check Pay on mobile with the keyboard open but don't confirm payment and pass the results to QA.", True),
+    ("Check Pay on mobile with the keyboard open but don't confirm payment and I will pass the results to QA.", True),
+    ("On mobile, check shipping with the keyboard open without confirming payment and pass the results to QA.", False),
+    ("Check shipping on mobile with the keyboard open but don't confirm payment and pass the payment logs to QA.", False),
+    ("Test mobile checkout with the keyboard open but don't confirm payment and shipping work and pass logs to QA.",
+     False),
     ("On mobile with the keyboard open don't make a real payment and only check the address.", False),
     ("On a phone open the keyboard, don't confirm a payment as it would charge my card "
      "and only test whether the Pay button is visible.", True),
