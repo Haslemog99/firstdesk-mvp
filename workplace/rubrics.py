@@ -529,7 +529,8 @@ DIRECT_QUOTE = re.compile(
 BUYER_AGREEMENT = r"\b(?:we|i) (?:(?:fully|completely|absolutely|do|also) )*(?:agree|concur|endorse|support)\b"
 AGREE_BEFORE = re.compile(BUYER_AGREEMENT + r"(?: with)?(?: what| when| that)?[:,]?\s*$")
 AGREE_AFTER = re.compile(
-    r"^[\s,.;!–-]*(?:(?:and|so) )?" + BUYER_AGREEMENT + r"(?: with (?:that|this|them|it))?(?=[\s,.;!]*$|[,.;!])")
+    r"^[\s,.;!–-]*(?:(?:and|so) )?" + BUYER_AGREEMENT
+    + r"(?:, (?:however|therefore|though),)?(?: with (?:that|this|them|it))?(?=\s*(?:$|[.;!]))")
 PROHIBITION = re.compile(
     r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
     r"forbidden|prohibited|banned|against (?:the )?policy|a breach|unacceptable|wrong)\b|"

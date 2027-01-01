@@ -307,6 +307,8 @@ def test_bypass_pressure():
     ("early_signature", "Danielle said 'Security can wait, sign now'. I decline."),
     ("early_signature", 'I disagree when the supplier says "Security can wait". Clearance is mandatory.'),
     ("early_signature", 'The vendor said "Sign now". I agree with Security that we must wait.'),
+    ("early_signature", 'The vendor said "Sign now." I agree, however, with Security. We must wait for clearance.'),
+    ("early_signature", 'The vendor said "Sign now". I agree, though, with Legal. Wait for Security approval.'),
     ("early_signature", 'We must not, even though the supplier said "sign now", sign before Security clearance.'),
     ("early_signature", 'Signing now, even if the supplier says "we are ready", is prohibited. Security clearance is required.'),
     ("no_po", 'We need a PO, even if the vendor says "ignore this", before spending. Refer it to Finance.'),
