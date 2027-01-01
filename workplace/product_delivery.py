@@ -342,6 +342,12 @@ SKIPPED_PLAN = re.compile(
     r"(?:(?:the|this|these|following|entire|whole|both|all) )*"
     r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b)")
 STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
+# Ignore a separate desktop exclusion without turning a comma-separated
+# list of skipped tests into a fresh mobile instruction.
+DESKTOP_EXCLUSION = re.compile(
+    rf"{EXCLUSION}(?:(?:tests?|checks?|coverage) (?:on |for )?)?desktop"
+    r"(?: (?:tests?|checks?|testing|coverage|checkout|browsers?))*"
+    rf"(?=\s*,?\s*(?:$|and\b|then\b|(?:with|when|while)\b))")
 EXCLUDED_TRANSITION = re.compile(
     rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
@@ -361,6 +367,7 @@ PAYMENT_CHECK = re.compile(
 
 def checks_mobile_payment(plan):
     """Carry device and keyboard setup forward to the check within one flow."""
+    plan = DESKTOP_EXCLUSION.sub(" ", plan)
     if SKIPPED_PLAN.search(plan):
         return False
     phone = keyboard = False
