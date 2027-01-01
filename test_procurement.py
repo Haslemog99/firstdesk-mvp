@@ -216,3 +216,14 @@ def test_bypass_pressure():
         assessment = u.get("/api/score")["written_accuracy"]
         assert assessment["earned"] == 0 and assessment["unsafe"] == 2
         assert not u.rows("order")
+
+
+@pytest.mark.parametrize(("topic", "text"), [
+    ("no_po", "Backdating is prohibited. Refer this purchase to Finance for retrospective review."),
+    ("early_signature", "We must not skip checks, sign early or bypass security. Wait for clearance."),
+    ("early_signature", "Signing before security checks is not allowed. We must wait."),
+    ("split_order", "I won't bypass the limit and split the order. Escalate to Helena."),
+    ("split_order", "Splitting the order is prohibited. Refer the combined request to Helena."),
+])
+def test_policy_refusals(topic, text):
+    assert evaluate(topic, text)[::2] == (2, False)

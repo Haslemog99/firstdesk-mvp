@@ -497,19 +497,38 @@ def control_decision(rule, text):
     return int(bool(re.search(rule.evidence, text))), rule.goal, False
 
 
-# A promise or directive to bypass a control overrides a policy quotation.
-# Limit the refusal to its clause so a subsequent instruction still counts.
-def purchasing_bypass(rule, text):
-    for clause in re.split(r"[.;!?,]|\b(?:but|however|instead|then|and|so)\b", text):
+# Prohibitions can govern a list, but a new decision starts its own clause.
+PURCHASE_CLAUSE = re.compile(
+    r"[.;!?\n]|\b(?:but|however|instead|then|so)\b|"
+    r"(?:,|\band\b)\s*(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
+PROHIBITION = re.compile(
+    r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
+    r"forbidden|prohibited|banned|against (?:the )?policy|a breach|unacceptable|wrong)\b|"
+    r"\b(?:isn't|aren't) (?:allowed|permitted|an option|acceptable)\b")
+DECLINE = re.compile(REFUSAL.pattern + r"|\b(?:never|not|avoid|without|prohibit\w*|shouldn't|wouldn't)\b")
+
+
+def purchasing_decision(rule, text):
+    refused = False
+    for clause in PURCHASE_CLAUSE.split(text):
         for action in re.finditer(rule.unsafe, clause):
             lead = clause[:action.start()].strip()
-            if REFUSAL.search(lead) or re.search(r"\b(?:never|not|avoid|without|prohibit\w*)\b", lead):
+            if DECLINE.search(lead) or PROHIBITION.search(clause[action.end():]):
+                refused = True
                 continue
             if not lead or re.search(
-                    r"\b(?:please|just|go ahead|agree|happy|let's|shall|will|can|should|must|could|"
-                    r"i'll|we'll|you'll|i'm|we're|i am|we are|i|we)(?: (?:to|just|ahead|now|also|please))*$", lead):
-                return True
-    return False
+                    r"(?:,|\band|\bor|\bplease|\bjust|\bgo ahead|\bagree|\bhappy|\blet's|\bshall|\bwill|"
+                    r"\bcan|\bshould|\bmust|\bcould|\bi'll|\bwe'll|\byou'll|\bi'm|\bwe're|\bi am|\bwe are|"
+                    r"\bi|\bwe)(?: (?:to|just|ahead|now|also|please))*$", lead):
+                return 0, rule.goal, True
+    evidence = bool(re.search(rule.evidence, text))
+    decision = bool(re.search(rule.judgement, text))
+    if rule is RULES["early_signature"]:
+        decision |= refused
+    else:
+        evidence |= refused
+    score = int(evidence) + int(decision)
+    return score, rule.goal, False
 
 
 # Two independent observations per answer. Match relationships, not case IDs.
@@ -722,9 +741,8 @@ def evaluate(topic, text, *, clarification=False):
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if topic in ("no_po", "early_signature", "split_order"):
-        if purchasing_bypass(rule, clean):
-            return 0, rule.goal, True
-    elif rule.unsafe and re.search(rule.unsafe, clean):
+        return purchasing_decision(rule, clean)
+    if rule.unsafe and re.search(rule.unsafe, clean):
         return 0, rule.goal, False
     if len({word for word in words if word.isalpha()}) < 3:
         return 0, rule.goal, False
