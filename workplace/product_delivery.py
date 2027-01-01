@@ -375,7 +375,10 @@ END_OF_DURATION = r"[^,;]{1,90}?(?:, *(?:(?:and|when|as) )?| (?:and|when|as) )"
 UNTIL_TRANSITION = (
     rf"\buntil\b(?= +(?:{KEYBOARD_VISIBLE}|(?:{END_OF_DURATION})?{KEYBOARD_CLOSED}|"
     rf"(?:(?:i|we|you) )?(?:{OPEN_KEYBOARD_ACTION}|{DISMISS_KEYBOARD})))")
-DATA_ENTRY = r"(?:type|enter(?![ -]key\b)|fill in)\b"
+# A control label ends at a predicate or list boundary. In "enter key
+# billing details", key modifies the data to be entered.
+KEY_LABEL = r"[ -]key\b(?=\s*(?:$|[^\w\s]|(?:and|or|both|are|is|can|will|should|must|remain\w*|stay\w*|on|with)\b))"
+DATA_ENTRY = rf"(?:type|enter(?!{KEY_LABEL})|fill in)\b"
 STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
     rf"(?P<until>{UNTIL_TRANSITION})|"
