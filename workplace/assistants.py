@@ -55,7 +55,8 @@ PAY_COMPONENT = r"(?:pay|wages|earnings|salary|bonus(?:es)?|(?:sales )?commissio
 PERSONAL_TAX = re.compile(
     rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
     rf"take[ -]home|(?:from|on|against) (?:the |this |a )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
-SALES_TAX = re.compile(r"\b(?:sales|purchase|goods and services|value added|transaction|use|excise)[ -]tax\b")
+SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
+TRANSACTION_TAX = re.compile(rf"(?:{SALES_TAX_PREFIX}|\buse[ -])tax\b")
 COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
 TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
 TAX_PAYER = re.compile(
@@ -93,7 +94,7 @@ def pay_context(row, label):
             return True
         if TAX_RULE.search(source):
             return False
-    if ACCOUNTING.search(source):
+    if ACCOUNTING.search(source) or TRANSACTION_TAX.search(source):
         return False
     if re.search(r"\bpayroll\b", source):
         return True
@@ -109,6 +110,13 @@ def private_line(label, before, after, amount, preceding):
     # Adjacent clauses can supply the document when a figure has no
     # explicit source of its own ("check my payslip and explain gross ...").
     context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
+    if label == "tax":
+        # Match only the tax at this position, retaining the commercial source
+        # for net and gross totals on the same statement. "Use" can be a verb.
+        if re.search(SALES_TAX_PREFIX + r"\Z", before):
+            return False
+        if re.search(r"\buse[ -]\Z", before) and not (PAY_DOCUMENT.search(context) or PERSONAL_TAX.search(context)):
+            return False
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
         if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
@@ -130,9 +138,6 @@ def private_line(label, before, after, amount, preceding):
 
 
 def pay_disclosure(text):
-    # Exclude the transaction tax label itself. A second figure in the same
-    # sentence can still describe a personal deduction.
-    text = SALES_TAX.sub("levy", text)
     text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
