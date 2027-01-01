@@ -19,6 +19,10 @@ def voucher(page):
     page.locator(".desk-reading .desk-record").filter(has_text="SRC-301").press("Enter")
     submit(page, "Edit and test", formula=FORMULA)
     check(page, "6/6 tests passed")
+    record(page, "board", "BUG-301")
+    record(page, "repo", "SRC-301")
+    check(page, FORMULA)
+    check(page, "6/6 tests passed")
     audit_screen(page)
     screenshot(page, "checkout")
     submit(page, "Commit and draft PR", **FIX)
@@ -108,6 +112,7 @@ def publish(page):
     complete(page, 5)
     expect(page.locator("#eodCoaching")).to_contain_text("Splice")
     expect(page.locator("#eodCoaching")).to_contain_text("Professionalism ·")
+    expect(page.locator('#eodCoaching h3:has-text("Professionalism") ~ blockquote').first).to_contain_text("“")
     expect(page.locator("#eodCoaching")).to_contain_text("AI collaboration this week · 10/10")
 
 

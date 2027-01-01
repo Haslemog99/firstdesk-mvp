@@ -82,6 +82,9 @@ export function askAssistant(desk, surface) {
 function recordDetails(desk, row, back, config) {
   const fields = {...row.fields};
   const extra = config.detail?.(desk, row, fields);
+  if (extra && config.presented) {
+    for (const key of config.presented) delete fields[key];
+  }
   const content = row.kind === 'document' ? fileContent(fields) : null;
   if (content) {
     delete fields.content;

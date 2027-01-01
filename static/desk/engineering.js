@@ -21,39 +21,25 @@ function consoleOutput(text) {
   return el('pre', 'desk-console', el('code', '', text));
 }
 
-function source(desk, row, fields) {
+function repository(desk, row, fields) {
   if (row.kind === 'pull') {
     const {change, reviewer, review_comment: comment, latest_build: run} = fields;
-    delete fields.change;
-    delete fields.review_comment;
     return el('div', 'desk-section', section(fields.branch + ' → ' + fields.base, consoleOutput(change)),
       comment && section(reviewer + ' · Review', el('p', 'desk-callout', comment)), run && pipeline(desk, run));
   }
   const {file, source, guide, output, manifest} = fields;
-  delete fields.source;
-  delete fields.expression;
-  delete fields.output;
-  delete fields.guide;
-  delete fields.manifest;
   return section(file, manifest && el('p', '', 'Manifest · ' + manifest), consoleOutput(source),
     guide && el('p', 'desk-copy', guide), output && consoleOutput(output));
 }
 
 function build(desk, row, fields) {
   const {pipeline, log} = fields;
-  delete fields.log;
-  delete fields.pipeline;
   return section(pipeline, consoleOutput(log || 'Running checks on ' + fields.commit + '…'));
 }
 
 function issue(desk, row, fields) {
   const {acceptance, next_step: next, log, results, query} = fields;
   if (!acceptance) return null;
-  delete fields.acceptance;
-  delete fields.next_step;
-  delete fields.log;
-  delete fields.results;
-  delete fields.query;
   return section('Acceptance criteria', el('p', 'desk-copy', acceptance),
     next && el('p', 'desk-callout', next), log && consoleOutput(log),
     query && consoleOutput(query), results && table(['Order', 'Total (p)'],
@@ -63,20 +49,21 @@ function issue(desk, row, fields) {
 function health(desk, row, fields) {
   if (!fields.trend?.length) return null;
   const {trend, sample, trace} = fields;
-  delete fields.trend;
-  delete fields.trace;
-  delete fields.sample;
   return section(sample, table(trend.map(item => '+' + item.minute + ' min'),
     [trend.map(item => item.errors + ' errors')]), consoleOutput(trace));
 }
 
 export const engineering = [
   {key: 'board', name: 'Branchline', icon: 'jira', kinds: ['issue', 'support'],
+    presented: ['acceptance', 'next_step', 'log', 'results', 'query'],
     header: sprint, detail: issue, subtitle: row => row.fields.priority || row.fields.source},
-  {key: 'repo', name: 'Repository', icon: 'records', kinds: ['branch', 'pull'], detail: source,
+  {key: 'repo', name: 'Repository', icon: 'records', kinds: ['branch', 'pull'], detail: repository,
+    presented: ['source', 'expression', 'output', 'guide', 'manifest', 'change', 'review_comment'],
     hint: 'Create a branch from a reproduced issue in Branchline.'},
   {key: 'ci', name: 'Build history', icon: 'activity', kinds: ['build'], detail: build,
+    presented: ['log', 'pipeline'],
     subtitle: row => row.fields.branch, hint: 'Request review in Repository to start the pipeline.'},
   {key: 'ops', name: 'Operations', icon: 'service', kinds: ['monitor', 'release', 'change', 'outage', 'postmortem'],
+    presented: ['trend', 'trace', 'sample', 'requests', 'recovery_errors', 'recovery_requests'],
     detail: health, hint: 'Live deployments and alerts arrive here during the release window.'},
 ];
