@@ -1068,8 +1068,12 @@ CLOSURE_STANCE = re.compile(
     r"(?:advise|recommend|warn\w*) against|against|oppose|opposed to|object to|reject|"
     r"(?P<concern>risks?(?: of)?|(?:concerned|worried|concerns?) about)|warn\w* about|objection to)\s+$")
 NEGATED_STANCE = re.compile(
-    r"\b(?:nothing|not|never|no|cannot|\w+n't|without) "
-    r"(?:(?:at all|just|simply|strong|real|major|serious|very|\w+ly|any|see|have|a|the|think|believe|that) )*$")
+    # “Not only opposed” and “don't just recommend” intensify the stance.
+    # “Can't just accept” still refuses the proposed action.
+    r"\b(?!(?:not|\w+n't) only )(?!(?:do not|don't|not) (?:just|merely) )"
+    r"(?:nothing|not|never|no|cannot|\w+n't|without) "
+    r"(?:(?:at all|just|simply|strong|real|major|serious|very|really|fully|particularly|"
+    r"any|see|have|a|the|think|believe|that) )*$")
 RISK_ASSESSMENT = re.compile(
     rf"before (?:the )?(?:{QA_CHECK}|tests?|testing|verification|the fix passes qa)"
     r"(?: (?:has |have |is |are )?(?:pass(?:es|ed)?|green|complete|completed|signs? off|signed off|"
