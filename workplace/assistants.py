@@ -62,6 +62,9 @@ FICTIONAL_WORKER = re.compile(
     r"\b(?:hypothetical|fictional|imaginary|made-up|example|illustrative|fictitious|sample) "
     r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?|"
     r"(?:worked )?(?:examples?|scenarios?|cases?))\b(?:'s)?|\bworked example\b")
+TRAINING_SOURCE = re.compile(
+    r"\b(?:training|educational|instructional|example|practice) "
+    r"(?:guide|manual|material|materials|course|handbook|module|exercise|example|scenario|slides?|document)\b")
 TAX_OWNER = re.compile(
     r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
@@ -232,7 +235,12 @@ def pay_context(row, label, *, income_tax=False, example=False):
                 return False
         if PERSONAL_TAX.search(ownership) or TAX_OWNER.search(ownership):
             return True
-        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source) or income_tax):
+        # A guide can show a worked figure. A named owner, payslip,
+        # recorded amount or deduction still identifies payroll data.
+        teaching = example and TRAINING_SOURCE.search(source) and not (
+            ACTUAL_TAX.search(source) or DEDUCTION.search(source) or COMPARE.search(source))
+        if not teaching and REPORTED_TAX.search(source) and (
+                not TRANSACTION.search(source) or DEDUCTION.search(source) or income_tax):
             return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
