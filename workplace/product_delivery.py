@@ -504,8 +504,8 @@ DESKTOP_EXCLUSION = re.compile(
     rf".*?(?=\s+and (?:{MOBILE_TEST}|{OPEN_KEYBOARD_ACTION}|on (?:a )?{MOBILE_DEVICE}|{EXCLUSION})|"
     rf"{STEP_BOUNDARY.pattern}|{DEVICE_RESTRICTION}|$)")
 # "Instead" can redirect the student to any action, including data entry.
-# Keep a trailing "instead" with the check when only its conditions follow.
-REDIRECTION = r"instead(?=[, ]+(?!(?:with|while|when|as|using|of|during|at|under|before|after)\b)[a-z])"
+# A trailing "instead" before a connector or qualifier ends no flow.
+REDIRECTION = r"instead(?=[, ]+(?!(?:then|and|with|while|when|as|using|of|during|at|under|before|after)\b)[a-z])"
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
     rf"\b(?:but|however|{REDIRECTION})\b"
