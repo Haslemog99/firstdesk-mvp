@@ -359,7 +359,8 @@ KEYBOARD_CLOSED = (rf"{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismiss
 # "Before I dismiss it" ends the current check, but the dismissal still
 # applies to later steps. Adverbs alone don't establish a new instruction.
 COMMITMENT = re.compile(r"(?:i|we)(?:'ll| will)\b")
-DISMISS_INSTRUCTION = (rf"(?:(?:{COMMITMENT.pattern}|i|we) )?(?:(?:finally|afterwards?|subsequently) )?"
+SUBJECT = re.compile(r"(?:i|we)\b")
+DISMISS_INSTRUCTION = (rf"(?:(?:{COMMITMENT.pattern}|{SUBJECT.pattern}) )?(?:(?:finally|afterwards?|subsequently) )?"
                        rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
 BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
@@ -427,7 +428,8 @@ def payment_steps(plan):
             # Only a standalone visibility condition completes the check.
             # "After I verify the keyboard is visible, type and dismiss it"
             # lists prerequisites, including the dismissal.
-            if condition and not VISIBLE_CONDITION.fullmatch(step, condition.end()):
+            if condition and (SUBJECT.match(plan, boundary.end())
+                              or not VISIBLE_CONDITION.fullmatch(step, condition.end())):
                 continue
         yield step
         if deferred:
