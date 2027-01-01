@@ -403,6 +403,10 @@ def test_claim_request_scope():
         assert rubrics.evaluate("claim", intro + note + mention + ", submit it instead.")[0] == 0
     note = "please submit an itemised receipt or a bank statement to confirm the payment amount."
     assert rubrics.evaluate("claim", intro + note)[0] == 0
+    for fallback in ("If the receipt is missing, send a bank statement so I can verify the payment date.",
+                     "Send a bank statement to verify the amount if you lost the receipt.",
+                     "If you can't provide the receipt, use the card statement for the date."):
+        assert rubrics.evaluate("claim", intro + "please attach an itemised receipt. " + fallback)[0] == 0
     for note in ("Send a payment confirmation or a bank statement to verify the date.",
                  "Send a copy of your bank statement so I can verify the payment date.",
                  "Attach the card statement, so that we can check the transaction reference.",

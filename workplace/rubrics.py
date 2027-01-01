@@ -249,6 +249,11 @@ SUPPORTING_DOCUMENT = re.compile(
     r",? (?:only |solely |just )?(?:for|(?:to|so (?:that )?(?:i|we|you|they|finance) (?:can|could|may)) "
     r"(?:check|verify|confirm|identify|find|establish)) "
     r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
+MISSING_RECEIPT = re.compile(
+    r"\b(?:if|when|unless|where|in case)\b[^.;!?]{0,60}"
+    r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to)\b"
+    r"[^.;!?]{0,42}\breceipts?\b|\breceipts?\b (?:is |are |was |were |has been )?"
+    r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b)")
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
     r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
@@ -334,7 +339,8 @@ def proof_in_clause(text):
                     statement = prefix
             if (alternative and previous_receipt) or REPLACEMENT.search(statement):
                 return -1
-            if (required or permission or alternative) and not SUPPORTING_DOCUMENT.match(purpose):
+            if (required or permission or alternative) and (
+                    not SUPPORTING_DOCUMENT.match(purpose) or MISSING_RECEIPT.search(text)):
                 return -1
         previous_receipt = receipt
     return int(requested)
