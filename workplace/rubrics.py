@@ -583,8 +583,10 @@ REVIEWERS = (
 CONTRACT = (
     r"(?:(?:the|our|this|that|a|new|supplier|vendor|purchase|purchasing|service|proposed|final) ){0,4}"
     r"(?:supplier|vendor|deal|agreement|terms|order(?: form)?|contract|it)\b")
+# A supplier can be the subject of our checks, never the approver.
 CLEARANCE = (
-    rf"(?:(?:the|all|our|final|supplier|vendor|mandatory|required) ){{0,4}}(?:{REVIEWERS} )?"
+    rf"(?:(?:the|all|our|final|mandatory|required) ){{0,4}}"
+    rf"(?:(?:supplier|vendor) (?={REVIEWERS} |checks?\b|due diligence\b))?(?:{REVIEWERS} )?"
     rf"(?:clearance|approval|sign[ -]?off|checks?|review|due diligence)\b(?: (?:from|by) {REVIEWERS})?")
 PASSED = (
     r"(?:(?:(?:has|have) (?:been )?|(?:is|are) )?(?:passed|cleared|approved|completed|granted|finished)|"
