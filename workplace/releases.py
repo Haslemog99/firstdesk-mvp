@@ -191,7 +191,7 @@ def redeployed_after_rollback(text, failed):
     prefix = text[:first.start()]
     between = text[first.end():second.start()]
     # A time clause cannot reorder an event in a separate sentence.
-    if re.search(r"[!?;\n]|\.(?!\d)", between):
+    if re.search(r"[!?;]|\.(?!\d)", between):
         return second is install
     reversed_order = (re.search(r"\b(?:before|prior to)\s+(?:we |the team |the )?$", prefix)
                       or re.search(r"\b(?:after|because|following|since)\s+(?:we |the team |the )?$", between))
@@ -201,7 +201,7 @@ def redeployed_after_rollback(text, failed):
 def timeline_matches(summary, release):
     """Check named revisions against the deployment record, including duty-team recoveries."""
     failed, recovered = release["revision"], release["active"]
-    text = summary.casefold()
+    text = " ".join(summary.casefold().split())
     if not re.search(RECOVERY, text) or FAILED_RECOVERY.search(text):
         return False
     if redeployed_after_rollback(text, failed):
