@@ -68,7 +68,7 @@ CHANNEL_BAN = re.compile(
     r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
 IDENTITY_CHECK = r"(?:in[ -]person )?identity (?:check|verification)\b"
 INSTRUCTION_BOUNDARY = re.compile(
-    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold)\b|"
+    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold|so|therefore)\b|"
     r"(?:^|,\s*|\b(?:and|then|please) )(?:document|record|log|note|update|write)\b")
 PENDING_IDENTITY = re.compile(
     r"\b(?:verification|identity|identity check|check)\b"
@@ -92,7 +92,8 @@ def identity_instruction(match):
 def resolve_identity(match):
     # Check the subject before "identity" too. A ticket that contains
     # someone's identity can itself be the item awaiting verification.
-    subject = re.split(r"[.;!?]", match.string[:match.start()])[-1]
+    subject = re.split(r"[.;!?]|\b(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?",
+                       match.string[:match.start()])[-1]
     if re.search(r"\b(?:ticket|request|case|report|document|form|email|log)\b", subject):
         return match[0]
     return match[1] + match[2] + " identity"
