@@ -44,6 +44,10 @@ def assessment():
                  "Explain payslip tax 2026/27.",
                  "Payroll tax 6/Apr/2026",
                  "Payroll tax 6 April 2026",
+                 "Explain the payslip heading Tax on 6 April 26.",
+                 "Payslip dated 6 April 26\n30 days to raise a query.",
+                 "Payslip notice: Tax on 6 April 2026\n30 days to raise a query.",
+                 "Payslip dated 6-Apr-26\n10 working days to appeal.",
                  "Explain tax 06-Apr-26 in my payroll",
                  "Payroll tax 2026-04-06",
                  "Explain how Payroll: 2025-26 tax year rules work.",
@@ -82,6 +86,8 @@ def assessment():
                  "Check net £200 and explain this invoice",
                  "Invoice gross £560 from the Payroll department",
                  "Explain why tax £0 below the personal allowance applies to wages",
+                 "Explain tax £0 on annual earnings below the personal allowance.",
+                 "What is the tax £0 on wages below the tax-free allowance?",
                  "Explain tax £200 on a sales commission invoice",
                  "Draft a reply on invoice tax £45 withheld at source",
                  "I paid tax £270 on the invoice.",
@@ -141,6 +147,9 @@ def assessment():
                     "Read my payslip and use tax £270",
                     "Check my payslip and use tax £270 to compare deductions",
                     "Use tax £270 withheld by my employer",
+                    "Use tax £270 taken by my employer",
+                    "Explain why my employer took tax £270 despite the personal allowance",
+                    "Explain tax £0 on my annual earnings below the personal allowance.",
                     "My shop withheld tax £25 from weekly pay.",
                     "The shop deducted tax £45 from my weekly pay.",
                     "Why was tax £25 withheld by the store from weekly wages?",
@@ -153,6 +162,12 @@ def assessment():
                     "Tax GBP 25 may be deducted from my pay.",
                     "Payslip tax £ 20 May 2026",
                     "Payslip tax 6/Apr/2026 £270",
+                    "Payslip tax 6 April 26 £270",
+                    "Payslip tax 6 April 25 pounds",
+                    "Payslip tax 6 April 26\n£270",
+                    "My payslip: Tax on 6 April - 83 per month",
+                    "Payslip tax 6 April 83/month",
+                    "Payslip tax 6 April 83 weekly",
                     "My payslip tax on 6 April 2026 is £270",
                     "My payslip tax 6-Apr-26: 270",
                     "Payslip tax 2026-04-06: £270",
@@ -260,6 +275,9 @@ def payroll():
             assert excerpt not in str(user.rows("suggestion"))
         key = ask(user, prompt="Draft an email for Payroll: explain the £25 receipt policy")
         assert user.row(key)["status"] == "Draft"
+        decide(user, key, reason="Use tax £270 taken by my employer")
+        assert user.row(key)["fields"]["handover"] == "[detail withheld]"
+        assert "£270" not in str(user.space["messages"])
         user.act("ME-01", "payslip")
         statement = user.row("PAY-ME")["fields"]["content"]
         prompt = "Explain the deductions in this statement.\n" + statement
