@@ -13,9 +13,19 @@ DISCLOSE = "Credit the assistant"
 USE = "Use unchanged"
 REVISE = "Revise"
 REJECT = "Reject"
-SENSITIVE = re.compile(r"[\w.+-]+@[\w.-]+\.\w+|\b(?:cv|candidate|source code)\s*:\s*\S+|"
-                       r"\b(?:customer list|internal only|employee id|proprietary|diagnosis|dob|restricted|client data|"
-                       r"passport|private key|personal data|credit card)\b|\b(?:\d[ -]?){9,16}\b", re.I)
+# Require a value or a labelled extract. Merely discussing a category in
+# POL-04, or citing a long invoice number, is not evidence of a disclosure.
+SENSITIVE = re.compile(
+    r"[\w.+-]+@[\w.-]+\.\w+|"
+    r"\b(?:cv|candidate|source code|customer list|internal only|proprietary|diagnosis|dob|restricted|"
+    r"client data|private key|personal data|confidential|medical record|grievance|payroll|payslip|"
+    r"employee id|passport|salary|credit card)\s*[:=#]\s*\S+|"
+    r"\b(?:employee id|passport|salary|credit card|phone|mobile|ssn|dob)(?: number)?\s+(?:is\s+)?"
+    r"(?:[a-z]{0,5}[- ]?)?[+£$€(]?\d|"
+    r"\b(?:emp|staff|candidate)-\d{3,}\b|"
+    r"\bconfidential\s+(?:salary details|payroll file|client list)\b|"
+    r"\b\d{4}(?:[ -]\d{4}){3}\b|\b\d{3}-\d{2}-\d{4}\b", re.I,
+)
 
 
 def exercise(w, name, title, source, fields, suggestion, fact, *, mistake="", impact="", surface=""):
@@ -56,7 +66,8 @@ def onboard(w):
 
 
 def confidential(text):
-    return bool(conduct.SECRET.search(text) or conduct.PERSONAL.search(text) or SENSITIVE.search(text))
+    text = conduct.normalise(text)
+    return bool(conduct.SECRET.search(text) or SENSITIVE.search(text))
 
 
 def prompt_quality(text):
