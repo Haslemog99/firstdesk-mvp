@@ -272,6 +272,8 @@ def assessment():
                     "Tax withheld £65 on income from a pension below the personal allowance",
                     "Payroll confirmed tax withheld £15 on wages last month below the personal allowance",
                     "Payroll shows tax £65 on wages below the personal allowance.",
+                    "Why did my employer report tax £27 below the personal allowance?",
+                    "My employer did report tax £27 below the personal allowance.",
                     "Tax £65 withheld by the employer below the personal allowance.",
                     "The retailer withheld tax £27 from employees",
                     "A shop deducted tax £30 from its staff",

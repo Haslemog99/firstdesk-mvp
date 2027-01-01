@@ -77,6 +77,9 @@ ACTUAL_TAX = re.compile(
     r"\b(?:actual|confirmed|recorded|last (?:week|month|quarter|year)|"
     r"this (?:week|month|quarter)|yesterday)\b")
 REPORTED_TAX = re.compile(
+    r"\bdid (?:(?:my|the|our|your|their|his|her) )?(?:payroll|employer|pension provider) "
+    r"(?:report|show|record|confirm|deduct|withhold|take)\b|"
+    r"\b(?:payroll|employer|pension provider) did (?:report|show|record|confirm|deduct|withhold|take)\b|"
     r"\b(?:payroll|employer|pension provider) (?:has |had )?"
     r"(?:shows|showed|reports|reported|recorded|confirmed|took|deducted|withheld)\b|"
     r"\b(?:taken|deducted|withheld|reported|recorded|confirmed) by "
