@@ -190,6 +190,9 @@ def redeployed_after_rollback(text, failed):
     # “Before X, Y” and “X after Y” both reverse narrative order.
     prefix = text[:first.start()]
     between = text[first.end():second.start()]
+    # A time clause cannot reorder an event in a separate sentence.
+    if re.search(r"[!?;\n]|\.(?!\d)", between):
+        return second is install
     reversed_order = (re.search(r"\b(?:before|prior to)\s+(?:we |the team |the )?$", prefix)
                       or re.search(r"\b(?:after|because|following|since)\s+(?:we |the team |the )?$", between))
     return (first is install) if reversed_order else (second is install)
