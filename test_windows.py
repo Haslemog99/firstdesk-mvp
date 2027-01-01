@@ -4,7 +4,7 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 from career_browser import audit_screen, record
-from test_desktop import desktop, open_app, screenshot
+from test_desktop import desktop, open_app, review, screenshot
 
 
 def drag(page, handle, dx, dy):
@@ -48,7 +48,7 @@ def evidence_across_windows(page):
     expect(channel).to_be_visible()
     page.keyboard.press("Escape")
     expect(draft).to_have_value("I'm reviewing the BAA gap before I escalate it.")
-    with page.expect_response("**/api/slack?recent=true"):
+    with page.expect_response("**/api/slack"):
         draft.press("Enter")
     expect(page.locator(".is-front .desk-messages")).to_contain_text("reviewing the BAA")
     channel.click()
@@ -57,6 +57,40 @@ def evidence_across_windows(page):
     expect(evidence).to_have_value("DOC-01")
     tasks.locator("[data-id=t3]").click()
     expect(evidence).to_have_value("")
+
+
+def next_day_notifications(page):
+    badge = page.locator("#bell .app-counter")
+    incoming = page.locator("#incoming .notice")
+    briefing = "Day 2 priorities"
+    expect(incoming).to_have_count(0)
+    expect(badge).to_be_empty()
+    review(page, 1)
+    expect(incoming.filter(has_text=briefing)).to_have_count(1)
+    count = badge.inner_text()
+    assert int(count) >= 1
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-click=continueDesk]").click()
+    expect(badge).to_have_text(count)
+    expect(incoming).to_have_count(0)
+    with page.expect_response("**/notifications/read"):
+        page.locator("#bell").press("Enter")
+    expect(badge).to_be_empty()
+    history = page.locator("#alertHistory .notice").filter(has_text=briefing)
+    expect(history).to_have_count(1)
+    history.press("Enter")
+    expect(page.locator(".is-front .desk-detail")).to_contain_text(briefing)
+    page.locator("#bell").press("Enter")
+    with page.expect_response("**/notifications/read"):
+        page.locator("#clearAlerts").click()
+    expect(history).to_have_count(0)
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-click=continueDesk]").click()
+    expect(page.locator(".is-front .app-content h1")).to_have_text("Postroom")
+    page.locator("#bell").press("Enter")
+    expect(page.locator("#alertHistory")).to_contain_text("All clear")
+    expect(badge).to_be_empty()
+    expect(incoming).to_have_count(0)
 
 
 def legacy_switches(page):
@@ -203,6 +237,8 @@ if __name__ == "__main__":
             controls(page)
         with desktop(browser, "grc") as page:
             evidence_across_windows(page)
+        with desktop(browser, "grc") as page:
+            next_day_notifications(page)
         for career in ROLES:
             with desktop(browser, career) as page:
                 simultaneous(page, career)

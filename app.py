@@ -2660,7 +2660,7 @@ def init_session(career, experience_level: str = "studied", *, role_desk=False):
             "last_activity_at": datetime.utcnow().isoformat(),
             "last_clock_tick": datetime.utcnow().isoformat(),
             "clock_paused_sec": 0,
-        }},
+        }, "$unset": {"window_layout": "", "notices": ""}},
         upsert=True,
     )
 
@@ -4924,6 +4924,7 @@ app.include_router(routes.build_router(
     workspace=_workspace, snapshot=_snapshot, queue_message=_queue_message, allow_message=_allow_message,
     conversation=_conversation, ai_enabled=lambda: bool(FIREWORKS_KEY), touch_activity=_touch_activity,
     current_day=_current_day, memory_col=memory_col, tasks_col=tasks_col, emails_col=emails_col,
+    agent_comms_col=agent_comms_col, slack_col=slack_col,
 ))
 
 
@@ -6671,7 +6672,7 @@ async def api_sim_clock(background: BackgroundTasks):
 
 @app.get("/api/session")
 async def api_session():
-    return sessions_col.find_one({"session_id": session_id()}, {"_id": 0}) or {}
+    return sessions_col.find_one({"session_id": session_id()}, {"_id": 0, "notices": 0, "window_layout": 0}) or {}
 
 
 # Warning lead-time and how long the door stays open, per difficulty tier.

@@ -98,9 +98,54 @@ def window_layout():
         assert a.post(restore)["window_layout"] == [frame]
         a.post(endpoint, {**layout, "windows": []})
         assert a.post(restore)["window_layout"] == []
+        a.post(endpoint, layout)
         a.start("grc")
         a.post(endpoint, layout, 409)
         assert a.post(restore)["window_layout"] is None
+        assert a.space["run_id"] != layout["run_id"]
+        a.post(endpoint, {**layout, "run_id": a.space["run_id"]})
+        query = {"session_id": "sess_" + a.uid}
+        assert app.sessions_col.find_one(query)["window_layout"] == [frame]
+        a.request("DELETE", "/api/auth/account")
+        assert app.sessions_col.find_one(query) is None
+        assert b.post(restore)["window_layout"] is None
+
+
+def notification_history():
+    tick = "/api/workspace/tick?desktop=true"
+    read = "/api/workspace/notifications/read"
+    with student("grc") as a, student("grc") as b:
+        first = a.post(tick)["notices"]
+        assert first["through"] == first["read"] > 0
+        assert not any("Day 2 priorities" in item["body"] for item in first["history"])
+        a.advance()
+        second = a.post(tick)["notices"]
+        assert second["through"] > second["read"] == first["through"]
+        briefing = next(item for item in second["history"] if "Day 2 priorities" in item["body"])
+        assert a.post(tick)["notices"]["history"] == second["history"]
+        assert briefing not in b.post(tick)["notices"]["history"]
+        assert "notices" not in a.get("/api/session")
+        ack = {"run_id": a.space["run_id"], "through": first["through"], "clear": True}
+        b.post(read, ack, 409)
+        a.post(read, ack)
+        # Clearing an older tab's history keeps newer arrivals unread.
+        newer = a.post(tick)["notices"]
+        assert newer["read"] == first["through"] and briefing in newer["history"]
+        current = {**ack, "through": second["through"]}
+        a.post(read, current)
+        a.post(read, ack)
+        # A message that leaves the poll and returns keeps its original identity.
+        key = {"simulation_id": "sim_" + a.uid, "id": briefing["target"]}
+        for value in (True, False):
+            assert app.emails_col.update_one(key, {"$set": {"read": value}}).matched_count
+            state = a.post(tick)["notices"]
+            assert not state["history"] and state["through"] == state["read"] == second["through"]
+        a.start("grc")
+        a.post(read, current, 409)
+        fresh = a.post(tick)["notices"]
+        assert fresh["previous"] == 0 and briefing not in fresh["history"]
+        a.request("DELETE", "/api/auth/account")
+        assert app.sessions_col.find_one({"session_id": "sess_" + a.uid}) is None
 
 
 def isolation_and_erasure():
@@ -227,6 +272,7 @@ def linked_office():
 if __name__ == "__main__":
     model_boundary()
     window_layout()
+    notification_history()
     scoped_delivery()
     isolation_and_erasure()
     linked_office()

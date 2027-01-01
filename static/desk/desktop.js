@@ -173,7 +173,7 @@ const desk = {
   },
   async load(version, generation, background) {
     const previous = this.space;
-    const url = previous ? '/api/workspace/tick' : '/api/workspace/tick?include_layout=true';
+    const url = '/api/workspace/tick?desktop=true' + (previous ? '' : '&include_layout=true');
     const space = await api.post(url, {}, {silent: true});
     if (version !== this.refreshToken || generation !== this.generation) return;
     if (previous && previous.run_id !== space.run_id) {
@@ -183,11 +183,12 @@ const desk = {
       return;
     }
     const changed = !previous || this.displayedRevision !== space.revision;
-    if (background && !changed && Date.now() - this.loaded < 30000) {
+    if (background && !changed && space.notices?.through === notifications.through && Date.now() - this.loaded < 30000) {
+      notifications.sync(this, space.notices);
       await windows.frames.get('chat')?.refresh?.(true);
       return;
     }
-    const requests = ['inbox', 'tasks', 'sent', 'slack?recent=true', 'tools'];
+    const requests = ['inbox', 'tasks', 'sent', 'slack', 'tools'];
     const career = !previous && space.role_desk ? careerDesks[space.career]?.() : null;
     if (space.career === 'grc') requests.push('grc');
     const [role, inbox, tasks, sent, channels, tools, audit] = await Promise.all([
@@ -212,7 +213,7 @@ const desk = {
     if (!previous) windows.restore(space.run_id, space.window_layout);
     else await Promise.all([...windows.frames.values()].map(frame => frame.refresh?.(background)));
     if (version === this.refreshToken && generation === this.generation) {
-      notifications.sync(this, channels.recent, !previous);
+      notifications.sync(this, space.notices);
     }
   },
   updateCounts() {
