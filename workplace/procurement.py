@@ -140,7 +140,7 @@ def purchase_approval(w, row, data):
         exception_review(w, row)
 
 
-@operation("requisition", "issue", "Issue PO", ("Approved",))
+@operation("requisition", "issue", "Issue PO", ("Approved",), when=lambda w, r: w.day == r["day"])
 def issue(w, row):
     f = row["fields"]
     order = w.add("order", "PO-2401", "Starter laptops", "Issued", links=[row, f["quote"], "ENC-2401"],
@@ -188,7 +188,14 @@ def receive(w, order, reference, quantity):
 def short_delivery(w):
     order = w.records.get("PO-2401")
     if not order:
-        # A missed sourcing deadline leaves the student's requisition unfinished.
+        request = w.get("RQ-2401")
+        w.change(request, "Expired", reason="Quotes expired on 18 May before a PO was issued.")
+        for reservation in w.linked(request, "commitment"):
+            w.change(reservation, "Released", remaining_gbp=request["fields"]["budget_gbp"])
+        w.mail("manager", "RQ-2401 · sourcing window closed",
+               "The quotes expired before we issued a PO. I've released any reserved budget and arranged loan "
+               "laptops for Engineering. Please check the Support delivery against PO-2398 today.",
+               record_id=request["id"])
         # Use an existing team order for AP so the next day is still playable.
         bid = OFFERS["Q-902"]
         order = w.add("order", "PO-2398", "Support team · laptop refresh", "Acknowledged", "teammate",

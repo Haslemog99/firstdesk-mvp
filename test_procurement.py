@@ -145,12 +145,34 @@ def test_skipped_days_and_clarification():
     with student("procurement") as u:
         u.advance()
         assert u.row("AP-536")["fields"]["po"] == "PO-2398"
+        assert u.row("RQ-2401")["status"] == "Expired"
+        u.act("RQ-2401", "invite", centre="ENG-42", quantity=20, expect=409)
         for _ in range(3):
             u.advance()
         u.act("NPO-112", "explain", route="Record a no-PO exception", message="Please give me a moment.")
         u.refresh(6)
         u.act("NPO-112", "clarify", section="Retrospective review")
         assert u.get("/api/score")["tasks_approved"] == 0
+
+
+@pytest.mark.parametrize("wait_for_approval", [True, False])
+def test_unissued_order_expires(wait_for_approval):
+    with student("procurement") as u:
+        ref = "RQ-2401"
+        u.act(ref, "invite", centre="ENG-42", quantity=20)
+        u.refresh(11)
+        u.act(ref, "compare")
+        u.act(ref, "submit", **CHOICE)
+        if wait_for_approval:
+            u.refresh(8)
+        u.advance()
+        u.act(ref, "issue", expect=409)
+        assert u.row(ref)["status"] == "Expired" and not u.row(ref).get("receipt")
+        assert u.row("ENC-2401")["status"] == "Released"
+        assert u.row("ENC-2401")["fields"]["remaining_gbp"] == 16500
+        assert [order["id"] for order in u.rows("order")] == ["PO-2398"]
+        match(u)
+        assert u.row("PO-2398")["status"] == "Closed"
 
 
 @pytest.mark.parametrize(("pence", "role"), [(999999, "teammate"), (1000000, "manager"),
