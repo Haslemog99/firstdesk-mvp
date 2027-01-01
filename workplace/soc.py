@@ -107,7 +107,8 @@ def seed(w, db):
     severity = alert["severity"].upper()
     sla = {"CRITICAL": 15, "HIGH": 30, "MEDIUM": 120, "LOW": 240}[severity]
     case = w.add("investigation", f"SOC-20{w.day}", plan["title"], "New",
-                 severity=severity, target=f"{sla} min", alert=alert["id"], detected=alert["event_time"],
+                 severity=severity, target=f"{sla} min", update_due=f"{9 + sla // 60:02}:{sla % 60:02}",
+                 alert=alert["id"], detected=alert["event_time"],
                  asset=alert["hostname"], account=alert["affected_user"], technique=alert.get("mitre_technique"),
                  source=alert["src_ip"], signal=alert["description"], observations={},
                  instructions=plan["brief"], _verdict=alert.get("correct_action"),
