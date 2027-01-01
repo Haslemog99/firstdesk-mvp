@@ -380,12 +380,6 @@ VISIBLE_CONDITION = re.compile(rf" +{KEYBOARD_VISIBLE} *")
 NO_REPEAT = re.compile(
     rf"{EXCLUSION}(?:re-?{OPEN_VERB} {KEYBOARD_OBJECT}|"
     rf"{OPEN_VERB} {KEYBOARD_OBJECT} (?:again|a second time))\b")
-# A skipped desktop test owns its qualifiers through the end of the
-# step or the next explicit action. Commas alone can list skipped items.
-DESKTOP_EXCLUSION = re.compile(
-    rf"{DEVICE_PREFIX}(?:coverage (?:on |for )?)?desktop\b(?! (?:and|or) {MOBILE_DEVICE})"
-    rf".*?(?=\s+and (?:{MOBILE_TEST}|{OPEN_KEYBOARD_ACTION}|on (?:a )?{MOBILE_DEVICE}|{EXCLUSION})|"
-    rf"{STEP_BOUNDARY.pattern}|{DEVICE_RESTRICTION}|$)")
 EXCLUDED_TRANSITION = re.compile(
     rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
@@ -426,6 +420,14 @@ PAYMENT_EXCLUSION = (
     rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
     rf"(?:(?:test|check|verify|verifying) )?(?:(?:the|mobile) )*"
     rf"(?:{PAYMENT_STEP}|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
+# Both "skip desktop payment" and "skip payment on desktop" govern
+# that device through the next action. A comma may still list skips.
+DESKTOP_EXCLUSION = re.compile(
+    rf"(?:{DEVICE_PREFIX}(?:coverage (?:on |for )?)?|"
+    rf"{PAYMENT_EXCLUSION} (?:{CHECK_TARGET} )?(?:on|for|using) (?:a |the )?)"
+    rf"desktop\b(?! (?:and|or) {MOBILE_DEVICE})"
+    rf".*?(?=\s+and (?:{MOBILE_TEST}|{OPEN_KEYBOARD_ACTION}|on (?:a )?{MOBILE_DEVICE}|{EXCLUSION})|"
+    rf"{STEP_BOUNDARY.pattern}|{DEVICE_RESTRICTION}|$)")
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
     rf"\b(?:but|however|instead)\b(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
