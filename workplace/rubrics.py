@@ -506,11 +506,14 @@ def control_decision(rule, text):
 
 
 # Prohibitions can govern a list, but a new decision starts its own clause.
-INCOMPLETE_CONDITION = re.compile(
-    r"\b(?:if|when|in case) (?:i|we|you|they) (?:cannot|can't|won't|don't|do not), "
-    r"(?=(?:however|therefore),? [^,.;!?]+(?:[.;!?]|$))")
+CONDITION_START = re.compile(
+    r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
+RESULT_CLAUSE = re.compile(
+    r"(?:, *|\bthen )(?:(?:you|we|i|they|please|let's|then|request|ask|wait|hold|seek|"
+    r"contact|notify|tell|raise|escalate|refer|extend|postpone|defer|delay|arrange|send|"
+    r"get|apply|do|don't|call|let|check|leave|flag|report|try|take|return|pause|stop)\b)")
 MODAL_ADVERB = re.compile(
-    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't),? (?:therefore|however),? "
+    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)(,?) (?:therefore|however),? "
     r"(?!(?:please|let's|i|we|you|they)\b)")
 PURCHASE_SENTENCE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
@@ -610,11 +613,16 @@ def purchasing_clauses(rule, text):
         return "." if quoted.endswith((".", "!", "?")) and not tail.startswith(",") else " "
 
     text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
-    # A trailing imperative can be the fallback in "if you cannot,
-    # however, sign now". With a separate result clause ("..., ask
-    # for more time"), the verb still belongs to the condition.
-    text = INCOMPLETE_CONDITION.sub("otherwise, ", text)
-    text = MODAL_ADVERB.sub(r"\1 ", text)
+    def join_modal(match):
+        # "If you cannot, however, sign now" starts a fallback. Only
+        # join the verb to the condition if it has its own result clause.
+        if match[2] and CONDITION_START.search(text[:match.start()]) and DECLINE.fullmatch(match[1]):
+            rest = re.split(r"[.;!?\n]", text[match.end():], maxsplit=1)[0]
+            if not RESULT_CLAUSE.search(rest):
+                return match[0]
+        return match[1] + " "
+
+    text = MODAL_ADVERB.sub(join_modal, text)
     for sentence in PURCHASE_SENTENCE.split(text):
         sentence = sentence.strip(" ,")
         if rule is RULES["early_signature"]:
