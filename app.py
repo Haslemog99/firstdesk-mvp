@@ -8060,6 +8060,7 @@ async def api_scenario_from_jd(req: JDIngestReq, request: Request):
                   "started_career_at": datetime.utcnow().isoformat()}},
         upsert=True,
     )
+    _invalidate_user_cache(uid)
     log.info("scenario.from_jd user=%s career=%s scenario=%s tasks=%d emails=%d",
              uid, resolved_career, template.scenario_id, summary["tasks"], summary["emails"])
     return {
