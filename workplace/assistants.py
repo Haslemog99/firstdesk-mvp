@@ -52,7 +52,8 @@ PAYROLL_AUDIENCE = re.compile(
     r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
     rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
-TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
+TAX_RULE = re.compile(
+    r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 TAX_EXAMPLE = re.compile(
     r"\b(?:example|hypothetical|illustration)\b|"
     r"\b(?:above|over|beyond|exceeding|below|under|within|up to|at) "
@@ -219,6 +220,10 @@ def pay_context(row, label, *, income_tax=False, example=False):
         # An example applies to its subject. A different owner on
         # either side of a comparison is independent of that example.
         ownership = re.sub(TRANSACTION.pattern + r"'s\b", "transaction", source)
+        # In threshold guidance "your earnings" describes the tax base.
+        # Keep direct owners of the tax and any actually reported payments.
+        if TAX_RULE.search(source) and not ACTUAL_TAX.search(source):
+            ownership = re.sub(rf"\byour (?={PAY_COMPONENT}\b)", "", ownership)
         subject = FICTIONAL_WORKER.sub("example", ownership)
         if subject != ownership and not COMPARE.search(source):
             subject = re.sub(r"\btheir (?=(?:paye|(?:income )?tax)\b)", "", subject)
