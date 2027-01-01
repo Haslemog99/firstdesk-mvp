@@ -1011,9 +1011,11 @@ def after_checks(clause, action, rule):
     if rule is RULES["direct_push"] and re.fullmatch(
             r"both (?:are |have been )?(?:complete|completed|done|met|satisfied|successful|passed)", gate):
         lead = re.sub(r"\b(?:before|and)\s*$", "", before).rstrip(" ,")
-        # In “delay the release until …” it is the release being held.
-        # Keep deferrals *of* the checks themselves inside the condition.
-        lead = lead.rsplit(" until ", 1)[-1]
+        # Only discard a lead-in like “delay the release until”. A deadline
+        # after a check must preserve both the check and any deferral of it.
+        prefix, until, remainder = lead.partition(" until ")
+        if until and not (CI_PASSED.search(prefix) or REVIEWED.search(prefix)):
+            lead = remainder
         parts = re.split(r"\s*(?:,\s*(?:and\b)?|\band\b)\s*", lead)
         pair = parts[-2:]
         if len(pair) != 2 or not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in pair):
