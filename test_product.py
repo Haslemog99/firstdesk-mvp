@@ -369,6 +369,13 @@ def launch(u):
     ("On mobile with the keyboard up, check the postcode but skip submitting an order.", False),
     ("On a phone, open the keyboard then check payment without placing the order.", True),
     ("Verify the mobile Pay button with the keyboard open without actual payment.", True),
+    ("Test mobile checkout with the keyboard open but skip testing actual payment "
+     "and only check the shipping address.", False),
+    ("Test mobile checkout with the keyboard open but skip checking the actual payment step.", False),
+    ("Test mobile checkout with the keyboard open but do not test the actual payment.", False),
+    ("Test mobile checkout with the keyboard open without verifying real payment.", False),
+    ("Verify the mobile Pay button with the keyboard open but skip testing actual payment on desktop.", True),
+    ("Verify the mobile Pay button with the keyboard open but skip making a real payment.", True),
     ("Without making an actual payment, check the Pay button on a phone with the keyboard open.", True),
     ("On mobile with the keyboard open, verify the address without actual payment.", False),
     ("On mobile with the keyboard open, verify the address without making a real payment.", False),

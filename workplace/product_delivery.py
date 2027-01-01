@@ -414,11 +414,13 @@ SKIPPED_PURCHASE = re.compile(
     r"(?:making (?:an? )?)?(?:(?:actual|real) )?"
     rf"{PAYMENT_TARGET}(?!{VISIBILITY_LOSS})")
 # Excluding payment qualifies the whole checkout check, even when it
-# follows a keyboard transition. Checking a control without placing a
-# real order still exercises the payment step.
+# follows a keyboard transition. Skipping a test of the actual payment
+# excludes coverage. Avoiding an actual charge while testing does not.
+PAYMENT_TEST = rf"(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)"
 PAYMENT_EXCLUSION = (
     rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
-    rf"(?:(?:test|check|verify|verifying) )?(?:(?:the|mobile) )*"
+    rf"(?:{PAYMENT_TEST} (?:(?:the|an?|my|your) )?(?:(?:actual|real) )?)?"
+    rf"(?:(?:the|mobile) )*"
     rf"(?:{PAYMENT_STEP}|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
 # Both "skip desktop payment" and "skip payment on desktop" govern
 # that device through the next action. A comma may still list skips.
