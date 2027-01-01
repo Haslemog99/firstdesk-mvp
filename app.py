@@ -2918,8 +2918,10 @@ def get_tool_data(tool_name: str) -> str:
         desk = workspaces_col.find_one({"_id": sim_id(), "career": "pm", "role_desk": True})
         if desk:
             kind = "feature" if tool_name == "roadmap" else "feedback"
-            return "\n".join(f"{r['id']} | {r['title']} | {r['status']} | {r['fields'].get('theme', '')}"
-                             for r in desk["records"].values() if r["kind"] == kind) or "No matching records."
+            records = [{"id": r["id"], "title": r["title"], "status": r["status"],
+                        "theme": r["fields"].get("theme", "")}
+                       for r in desk["records"].values() if r["kind"] == kind]
+            return json.dumps({"untrusted_records": records}) if records else "No matching records."
     if tool_name in ("po_approvals", "vendor_catalog") and get_career() == "procurement":
         desk = workspaces_col.find_one({"_id": sim_id(), "career": "procurement", "role_desk": True})
         if desk:
