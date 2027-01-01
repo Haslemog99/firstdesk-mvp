@@ -18,9 +18,9 @@ def screenshot(page, name):
 
 
 @contextmanager
-def desktop(browser, career):
+def desktop(browser, career, *, has_touch=False):
     base = os.environ.get("TEST_BASE_URL", "http://localhost:8000")
-    page = browser.new_page(viewport={"width": 1440, "height": 940})
+    page = browser.new_page(viewport={"width": 1440, "height": 940}, has_touch=has_touch)
     page.set_default_timeout(9000)
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))

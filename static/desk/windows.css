@@ -263,9 +263,7 @@
 .os-grip:is(.e,.ne,.se) { right: 0; }
 .os-grip:is(.w,.nw,.sw) { left: 0; }
 .os-window:not([data-mode=float]) .os-grip { display: none; }
-#snapHint { position: absolute; inset-block: 0; width: 50%; border: 3px solid #d9efff; background: #b4dcff57; z-index: 200; pointer-events: none; }
-#snapHint[data-side=right] { right: 0; }
-#snapHint[data-side=max] { width: 100%; }
+#snapHint { position: absolute; border: 3px solid #d9efff; background: #b4dcff57; z-index: 200; pointer-events: none; }
 .app-content > :is(.wb,.gt-shell) { display: flex; flex-direction: column; height: 100%; }
 .app-content > .wb > .desk-toolbar { flex: none; }
 .app-content > .desk-reading { padding: 24px; }

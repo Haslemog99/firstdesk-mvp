@@ -14,7 +14,7 @@ from .validation import SafeStr
 
 class Window(BaseModel, extra="forbid", strict=True):
     key: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,130}$")
-    mode: Literal["float", "max", "left", "right"]
+    mode: Literal["float", "max", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"]
     minimized: bool
     x: int = Field(ge=0, le=65535)
     y: int = Field(ge=0, le=65535)

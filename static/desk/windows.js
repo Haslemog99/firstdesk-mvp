@@ -10,19 +10,37 @@ function constrain(rect) {
     y: limits(rect.y, 0, stage.clientHeight - height)};
 }
 
-function place(frame) {
-  const {rect, element} = frame;
-  const mode = stage.clientWidth <= 640 ? 'max' : frame.mode;
-  const half = Math.floor(stage.clientWidth / 2);
-  const bounds = mode === 'float' ? constrain(rect) : {
-    x: mode === 'right' ? half : 0, y: 0, height: stage.clientHeight,
-    width: mode === 'max' ? stage.clientWidth : mode === 'right' ? stage.clientWidth - half : half,
-  };
-  element.dataset.mode = mode;
+function snapBounds(mode) {
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+  const middle = Math.floor(width / 2);
+  const halfway = Math.floor(height / 2);
+  const x = mode.endsWith('right') ? middle : 0;
+  const y = mode.startsWith('bottom') ? halfway : 0;
+  return {x, y, width: mode.endsWith('left') ? middle : width - x,
+    height: mode.startsWith('top') ? halfway : height - y};
+}
+
+function snapTarget(event, area) {
+  const horizontal = event.clientX <= area.left + 24 ? 'left' : event.clientX >= area.right - 24 ? 'right' : '';
+  if (horizontal && event.clientY <= area.top + 32) return 'top-' + horizontal;
+  if (horizontal && event.clientY >= area.bottom - 32) return 'bottom-' + horizontal;
+  if (event.clientY <= area.top + 8) return 'max';
+  return horizontal;
+}
+
+function position(element, bounds) {
   Object.assign(element.style, {
     left: bounds.x + 'px', top: bounds.y + 'px',
     width: bounds.width + 'px', height: bounds.height + 'px',
   });
+}
+
+function place(frame) {
+  const {rect, element} = frame;
+  const mode = stage.clientWidth <= 640 ? 'max' : frame.mode;
+  element.dataset.mode = mode;
+  position(element, mode === 'float' ? constrain(rect) : snapBounds(mode));
   const label = frame.mode === 'float' ? 'Maximise' : 'Restore';
   frame.zoom.title = label;
   frame.zoom.setAttribute('aria-label', label);
@@ -61,14 +79,14 @@ function handleDrag(handle, frame, save, edge = '') {
     }
     let snap = '';
     handle.onpointermove = event => {
+      if (event.pointerId !== start.pointerId) return;
       const dx = event.clientX - start.clientX;
       const dy = event.clientY - start.clientY;
       if (Math.abs(dx) + Math.abs(dy) < 3) return;
       if (!edge) {
-        snap = event.clientY <= area.top + 8 ? 'max' : event.clientX <= area.left + 12 ? 'left' :
-          event.clientX >= area.right - 12 ? 'right' : '';
+        snap = snapTarget(event, area);
         hint.hidden = !snap;
-        hint.dataset.side = snap;
+        if (snap) position(hint, snapBounds(snap));
       }
       frame.mode = 'float';
       frame.rect = constrain(edge ? resize(initial, edge, dx, dy) :
@@ -452,6 +470,8 @@ export class Windows {
       frame.rect = constrain(event.shiftKey ? resize(frame.rect, 'se', dx, dy) :
         {x: x + dx, y: y + dy, width, height});
       this.arrange(frame, 'float');
+    } else if (['left', 'right'].includes(frame.mode) && ['ArrowUp', 'ArrowDown'].includes(key)) {
+      this.arrange(frame, (key === 'ArrowUp' ? 'top-' : 'bottom-') + frame.mode);
     } else if (key === 'ArrowDown' && frame.mode === 'float') this.hide(frame);
     else this.arrange(frame, directions[key]);
   }

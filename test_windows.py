@@ -24,6 +24,51 @@ def position(page, frame, x, y, width, height):
     assert frame.bounding_box() == {"x": x, "y": y, "width": width, "height": height}, frame.bounding_box()
 
 
+def touch_and_corners(page):
+    mail = page.locator("[data-app=inbox]")
+    caption = mail.locator(".os-caption")
+    touch = page.context.new_cdp_session(page)
+
+    def swipe(handle, dx, dy):
+        rect = handle.bounding_box()
+        x = rect["x"] + min(80, rect["width"] / 2)
+        y = rect["y"] + rect["height"] / 2
+        touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx, "y": y + dy}]})
+        touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    original = mail.bounding_box()
+    swipe(caption, 52, 24)
+    assert mail.bounding_box() == {**original, "x": original["x"] + 52, "y": original["y"] + 24}
+    swipe(mail.locator(".os-grip.se"), -90, -70)
+    assert mail.bounding_box()["width"] == original["width"] - 90
+    assert mail.bounding_box()["height"] == original["height"] - 70
+    area = page.locator("#windows").bounding_box()
+    width, height = area["width"], area["height"]
+    for side in ("top-left", "top-right", "bottom-left", "bottom-right"):
+        rect = caption.bounding_box()
+        right = side.endswith("right")
+        bottom = side.startswith("bottom")
+        page.mouse.move(rect["x"] + 80, rect["y"] + 16)
+        page.mouse.down()
+        page.mouse.move(width - 4 if right else 4, height - 4 if bottom else 4, steps=5)
+        preview = page.locator("#snapHint").bounding_box()
+        page.mouse.up()
+        expect(mail).to_have_attribute("data-mode", side)
+        assert mail.bounding_box() == preview == {
+            "x": width // 2 if right else 0, "y": height // 2 if bottom else 0,
+            "width": width - width // 2 if right else width // 2,
+            "height": height - height // 2 if bottom else height // 2,
+        }
+    mail.locator(".app-content").press("Alt+ArrowLeft")
+    with page.expect_response("**/workspace/layout") as saved:
+        page.keyboard.press("Alt+ArrowUp")
+    assert saved.value.ok
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-click=continueDesk]").click()
+    expect(mail).to_have_attribute("data-mode", "top-left")
+
+
 def evidence_across_windows(page):
     open_app(page, "tasks")
     tasks = page.locator("[data-app=tasks]")
@@ -70,8 +115,19 @@ def next_day_notifications(page):
     briefing = "Day 2 priorities"
     expect(incoming).to_have_count(0)
     expect(badge).to_be_empty()
+    page.set_viewport_size({"width": 1680, "height": 1000})
+    position(page, page.locator("[data-app=inbox]"), 118, 43, 598, 501)
+    open_app(page, "chat")
+    position(page, page.locator("[data-app=chat]"), 166, 492, 545, 428)
+    record(page, "audit", "TEST-101")
+    position(page, page.locator("[data-app=audit]"), 651, 94, 974, 780)
     review(page, 1)
     expect(incoming.filter(has_text=briefing)).to_have_count(1)
+    page.locator("#running [data-page=audit]").click()
+    expect(page.locator(".os-window:visible")).to_have_count(3)
+    page.mouse.move(26, 17)
+    screenshot(page, "windows-notification")
+    expect(incoming.filter(has_text=briefing)).to_be_visible()
     count = badge.inner_text()
     assert int(count) >= 1
     page.reload(wait_until="domcontentloaded")
@@ -318,6 +374,8 @@ def simultaneous(page, career):
 if __name__ == "__main__":
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        with desktop(browser, "grc", has_touch=True) as page:
+            touch_and_corners(page)
         with desktop(browser, "grc") as page:
             reload_during_save(page)
             controls(page)
