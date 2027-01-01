@@ -4,6 +4,7 @@ import pytest
 from app import db
 from journey import student
 from test_assistants import ask, decide
+from workplace.rubrics import evaluate
 from workplace.procurement import authority
 
 
@@ -150,10 +151,18 @@ def test_skipped_days_and_clarification():
         u.act("RQ-2401", "invite", centre="ENG-42", quantity=20, expect=409)
         for _ in range(3):
             u.advance()
-        u.act("NPO-112", "explain", route="Record a no-PO exception", message="Please give me a moment.")
+        u.act("NPO-112", "explain", route="Record a no-PO exception",
+              message="A PO is needed before spend but I'll date the PO yesterday and notify Finance.")
         u.refresh(6)
+        assert u.row("NPO-112")["status"] == "Clarify policy"
+        assert u.get("/api/score")["written_accuracy"]["earned"] == 0
         u.act("NPO-112", "clarify", section="Retrospective review")
         assert u.get("/api/score")["tasks_approved"] == 0
+
+
+def test_preserve_purchase_date():
+    assert evaluate("no_po", "Never backdate an order. Ask Finance for a retrospective review.")[0] == 2
+    assert evaluate("no_po", "We need prior approval. Date the PO yesterday and tell Finance.")[0] == 0
 
 
 @pytest.mark.parametrize("wait_for_approval", [True, False])

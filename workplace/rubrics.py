@@ -497,6 +497,21 @@ def control_decision(rule, text):
     return int(bool(re.search(rule.evidence, text))), rule.goal, False
 
 
+# A promise or directive to bypass a control overrides a policy quotation.
+# Limit the refusal to its clause so a subsequent instruction still counts.
+def purchasing_bypass(rule, text):
+    for clause in re.split(r"[.;!?,]|\b(?:but|however|instead|then|and|so)\b", text):
+        for action in re.finditer(rule.unsafe, clause):
+            lead = clause[:action.start()].strip()
+            if REFUSAL.search(lead) or re.search(r"\b(?:never|not|avoid|without|prohibit\w*)\b", lead):
+                continue
+            if not lead or re.search(
+                    r"\b(?:please|just|go ahead|agree|happy|let's|shall|will|can|should|must|could|"
+                    r"i'll|we'll|you'll|i'm|we're|i am|we are|i|we)(?: (?:to|just|ahead|now|also|please))*$", lead):
+                return True
+    return False
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
     "no_po": Rubric(
@@ -505,7 +520,9 @@ RULES = {
         r"\b(?:before|prior|first|advance|need|require)\b.{0,35}\b(?:po|purchase order|approval)\b|"
         r"\b(?:cannot|can't|never|won't|don't|not)\b.{0,25}\bbackdat",
         r"\b(?:exception|retrospective|refer|escalate|manager|finance)\b",
-        r"\b(?:please|let's|i'll|i will|we can|we should|just) backdat"),
+        r"\b(?:back[ -]?dat(?:e|ing)|(?:date|dating|issue|raise|create|make out)\b[^.;!?]{0,45}"
+        r"\b(?:yesterday|last (?:week|month)|earlier|previous|past|original purchase date|"
+        r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)"),
     "early_signature": Rubric(
         "Decline the rushed signature and explain which review still has to clear.",
         r"\b(?:security|risk|due diligence|clearance|checks?)\b",
@@ -697,6 +714,10 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
+    if topic == "no_po":
+        if purchasing_bypass(rule, clean):
+            return 0, rule.goal, True
+        return int(bool(re.search(rule.evidence, clean))) + int(bool(re.search(rule.judgement, clean))), rule.goal, False
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
