@@ -55,7 +55,7 @@
     openGuide,
     openMeeting,
     openPage: node => desk.open(node.dataset.arg),
-    osd: node => osd(node.dataset.arg),
+    osd: node => openSignal(node.dataset.arg),
     postJournal,
     privacy: (node, event) => {
       event.preventDefault();

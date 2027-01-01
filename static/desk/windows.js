@@ -300,6 +300,7 @@ export class Windows {
       if (frame.element.isConnected) return this.apps.get(frame.key).mount(frame);
     }).catch(error => {
       if (!frame.element.isConnected) return;
+      frame.dispose?.();
       frame.body.replaceChildren(empty('Could not load this app', error.message,
         button('Retry', () => this.mount(frame))));
     });

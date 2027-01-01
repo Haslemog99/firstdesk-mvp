@@ -109,6 +109,14 @@ function tool(key, name, icon) {
       }
       const root = el('div', 'tp', panel);
       frame.body.append(el('div', 'wb', toolbar(name, ...actions), root));
+      if (key === 'siem') {
+        frame.sort = {key: 'sev', dir: 1};
+        frame.slaTimer = setInterval(() => refreshSignalTimes(frame), 30000);
+        frame.dispose = () => {
+          clearInterval(frame.slaTimer);
+          clearInterval(frame.mttrTimer);
+        };
+      }
       frame.refresh = () => loadTool(key);
       return frame.refresh();
     },

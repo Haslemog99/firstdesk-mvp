@@ -132,7 +132,6 @@ const desk = {
       if (field.type === 'checkbox') field.checked = false;
       else field.value = '';
     }
-    _siemAlerts = [];
     _jiraTickets = [];
     _campaigns = [];
     ce = null;

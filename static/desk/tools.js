@@ -113,12 +113,16 @@ else if(type==='pnl'){const r=await fetch(A+'/api/spreadsheet');const d=await r.
 else if(type==='bs'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const b=d.balance_sheet||{};const fmt=v=>'£'+Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2});const A_=b.assets||{};const L_=b.liabilities||{};const E_=b.equity||{};const aT=A_.total||0,lT=L_.total||0,eT=E_.total||0;const line=l=>'<tr><td class="mono" style="padding-left:20px">'+esc(l.acc||'')+'</td><td>'+esc(l.name||'')+'</td><td class="am">'+fmt(l.amount)+'</td></tr>';let html='<thead><tr><th colspan="3" style="background:#f3f4f6;text-align:left;font-weight:600;padding:10px">Balance Sheet — as of '+esc(b.as_of||d.period||'')+'</th></tr></thead><tbody>';html+='<tr style="background:#dbeafe;font-weight:600"><td colspan="3">ASSETS</td></tr>';if((A_.current||[]).length){html+='<tr style="background:#eff6ff"><td colspan="3" style="padding-left:10px;font-style:italic">Current Assets</td></tr>'+A_.current.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Current Total</td><td class="am">'+fmt(A_.current_total||0)+'</td></tr>'}if((A_.fixed||[]).length){html+='<tr style="background:#eff6ff"><td colspan="3" style="padding-left:10px;font-style:italic">Fixed Assets</td></tr>'+A_.fixed.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Fixed Total</td><td class="am">'+fmt(A_.fixed_total||0)+'</td></tr>'}html+='<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL ASSETS</td><td class="am">'+fmt(aT)+'</td></tr>';html+='<tr style="background:#fee2e2;font-weight:600"><td colspan="3">LIABILITIES</td></tr>';if((L_.current||[]).length){html+='<tr style="background:#fef2f2"><td colspan="3" style="padding-left:10px;font-style:italic">Current Liabilities</td></tr>'+L_.current.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Current Total</td><td class="am">'+fmt(L_.current_total||0)+'</td></tr>'}if((L_.long_term||[]).length){html+='<tr style="background:#fef2f2"><td colspan="3" style="padding-left:10px;font-style:italic">Long-term Liabilities</td></tr>'+L_.long_term.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Long-term Total</td><td class="am">'+fmt(L_.long_term_total||0)+'</td></tr>'}html+='<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL LIABILITIES</td><td class="am">'+fmt(lT)+'</td></tr>';html+='<tr style="background:#dcfce7;font-weight:600"><td colspan="3">EQUITY</td></tr>'+(E_.items||[]).map(line).join('')+'<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL EQUITY</td><td class="am">'+fmt(eT)+'</td></tr>';html+='<tr style="border-top:2px solid #111;font-weight:700;background:#f9fafb"><td colspan="2">Liabilities + Equity</td><td class="am">'+fmt(b.total_liabilities_equity||(lT+eT))+'</td></tr>';html+=(Math.abs(aT-(lT+eT))<0.01?'<tr><td colspan="3" style="text-align:right;color:#059669;font-size:11px;padding:6px">✓ Balance sheet balances</td></tr>':'<tr><td colspan="3" style="text-align:right;color:#dc2626;font-size:11px;padding:6px">⚠ Out of balance by '+fmt(Math.abs(aT-(lT+eT)))+'</td></tr>');html+='</tbody>';tbl.innerHTML=html}
 else if(type==='journals'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const js=d.journal_entries||[];const fmt=v=>v?'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2}):'';if(!js.length){tbl.innerHTML='<thead><tr><th>Journal Entries</th></tr></thead><tbody><tr><td style="text-align:center;color:#999;padding:20px">No journal entries.</td></tr></tbody>';return}let html='<thead><tr><th>Journal</th><th>Date</th><th>Account</th><th>Narrative</th><th>Debit</th><th>Credit</th><th>Status</th></tr></thead><tbody>';js.forEach(j=>{const lines=j.lines||[];const flagged=j.status==='flagged';lines.forEach((ln,idx)=>{html+='<tr'+(idx===0?' style="border-top:2px solid #d1d5db"':'')+(flagged?' style="background:#fef9c3"':'')+'>'+'<td class="mono">'+(idx===0?'<b>'+esc(j.id||'')+'</b>'+(j.ref?'<div style="font-size:9.5px;color:#71717a">'+esc(j.ref)+'</div>':''):'')+'</td>'+'<td>'+(idx===0?esc(j.date||''):'')+'</td>'+'<td class="mono">'+esc(ln.acc||'')+(ln.name?' <span style="color:#71717a">'+esc(ln.name)+'</span>':'')+'</td>'+'<td>'+(idx===0?esc(j.narrative||j.narration||'')+(j.note?'<div style="font-size:10px;color:#b45309;font-style:italic">⚠ '+esc(j.note)+'</div>':''):'')+'</td>'+'<td class="am">'+fmt(ln.dr||0)+'</td>'+'<td class="am">'+fmt(ln.cr||0)+'</td>'+'<td>'+(idx===0?(flagged?'<span class="sev HIGH" style="font-size:9.5px">FLAGGED</span>':esc(j.status||'posted')):'')+'</td>'+'</tr>'})});html+='</tbody>';tbl.innerHTML=html}
 else if(type==='invoices'){const r=await fetch(A+'/api/invoices');const d=await r.json();tbl.innerHTML='<thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>PO</th><th>PO Amt</th><th>Status</th><th></th></tr></thead><tbody>'+d.invoices.map(i=>'<tr'+(i.status==='queried'?' style="background:#fff3cd"':'')+'><td>'+esc(i.id)+'</td><td>'+esc(i.client)+'</td><td class="am">£'+Number(i.amount).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td><td>'+esc(i.po||'')+'</td><td class="am">'+(i.po_amount?'£'+Number(i.po_amount).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+(i.status==='queried'?'⚠️ QUERIED':esc(i.status))+'</td><td>'+(i.status==='queried'?'<button data-click="oivm" data-arg="'+esc(i.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Resolve</button>':'')+'</td></tr>').join('')+'</tbody>'}
-else if (type === 'siem' || type === 'edr') {
-  const [queue, endpoints] = await Promise.all([api.get('/api/siem'), type === 'edr' && api.get('/api/edr')]);
+else if (type === 'siem') {
+  const queue = await api.get('/api/siem');
   if (!current()) return;
-  _siemAlerts = queue.alerts;
-  if (type === 'siem') renderSiem(queue.alerts);
-  else renderEdr(endpoints.hosts);
+  frame.alerts = queue.alerts;
+  renderSiem(frame);
+  return;
+}
+else if (type === 'edr') {
+  const endpoints = await api.get('/api/edr');
+  if (current()) renderEdr(endpoints.hosts);
   return;
 }
 else if (type === 'tickets') {
@@ -158,7 +162,9 @@ else if (type === 'jira') {
   if (current()) panel.replaceChildren(tbl);
 }
 // ── SIEM dashboard ─────────────────────────────────────────────────
-let _siemAlerts=[];
+function signalAlerts() {
+  return desk.windows.frames.get('siem')?.alerts || [];
+}
 function _siemSlaInfo(a){
   const hrs=Number(a.sla_hours||4);
   const ts=a.timestamp?new Date(a.timestamp).getTime():null;
@@ -229,20 +235,19 @@ function _siemSparkline(alerts){
   return '<div class="siem-spark-wrap" title="Alert volume — last 24 hours">'+svg+'<span class="siem-spark-lbl">24h volume<b>'+total+' alert'+(total===1?'':'s')+'</b></span></div>';
 }
 const _SEV_RANK={CRITICAL:0,HIGH:1,MEDIUM:2,LOW:3};
-window._siemSort=window._siemSort||{key:'sev',dir:1}; // null=server order | {key:'sev'|'time',dir:1|-1}
 function _siemSortBy(key){
-  const s=window._siemSort;
-  window._siemSort=(s&&s.key===key)?(s.dir===1?{key,dir:-1}:null):{key,dir:1};
-  renderSiem(_siemAlerts);
+  const frame = desk.windows.frames.get('siem');
+  const s = frame.sort;
+  frame.sort = s?.key !== key ? {key, dir: 1} : s.dir === 1 ? {key, dir: -1} : null;
+  renderSiem(frame);
 }
-function renderSiem(alerts){
-  _siemAlerts=alerts.slice();
-  const body=document.querySelector('[data-app=siem] .tp-body');
-  if(!body)return;
-  const tp=document.querySelector('[data-app=siem] .tp');
+function renderSiem(frame){
+  const alerts = frame.alerts;
+  const body = frame.body.querySelector('.tp-body');
+  const tp = frame.body.querySelector('.tp');
   if(tp)tp.classList.add('siem-dark');
   let view=alerts.slice();
-  const srt=window._siemSort;
+  const srt=frame.sort;
   if(srt&&srt.key==='sev')view.sort((a,b)=>srt.dir*((_SEV_RANK[(a.severity||'LOW').toUpperCase()]??9)-(_SEV_RANK[(b.severity||'LOW').toUpperCase()]??9)));
   if(srt&&srt.key==='time')view.sort((a,b)=>srt.dir*String(b.timestamp||'').localeCompare(String(a.timestamp||'')));
   const _arr=k=>srt&&srt.key===k?(srt.dir===1?' ▲':' ▼'):'';
@@ -268,7 +273,7 @@ function renderSiem(alerts){
       +'<td>'+status+(a.linked_ticket?'<div style="font-size:10px;color:#0078d4;font-weight:600">'+esc(a.linked_ticket)+'</div>':'')+'</td>'
       +'</tr>';
   }).join('');
-  body.innerHTML='<div class="siem-summary" id="siemSummary"><b style="font-size:10.5px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.65;margin-right:6px">Alert Queue — Tier 1</b>'+_siemSummaryHTML(alerts)+_siemSparkline(alerts)+'</div>'
+  body.innerHTML='<div class="siem-summary"><b style="font-size:10.5px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.65;margin-right:6px">Alert Queue — Tier 1</b>'+_siemSummaryHTML(alerts)+_siemSparkline(alerts)+'</div>'
     +'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl"><thead><tr>'
     +'<th>ID</th><th role="button" tabindex="0" style="cursor:pointer" data-click="_siemSortBy" data-arg="time" title="Sort by time">'+_bgTip('alerts','TIME','Time')+_arr('time')+'</th><th role="button" tabindex="0" style="cursor:pointer" data-click="_siemSortBy" data-arg="sev" title="Sort by severity">'+_bgTip('alerts','SEV','Sev')+_arr('sev')+'</th><th>Conf</th><th>'+_bgTip('alerts','SOURCE','Source')+'</th><th>'+_bgTip('alerts','TITLE','Title')+'</th><th>Src → Dst</th><th>Asset</th><th>MITRE</th><th>SLA</th><th>'+_bgTip('alerts','STATUS','Status')+'</th>'
     +'</tr></thead><tbody>'+(rows||'<tr><td colspan="11" style="text-align:center;color:#999;padding:20px">No alerts</td></tr>')+'</tbody></table></div>';
@@ -402,7 +407,7 @@ function _siemTimelineHTML(a){
   const events=[];
   if(a.timestamp){events.push({ts:a.timestamp,cls:'detect',title:'Alert detected by '+esc(a.source||'SIEM'),body:esc(a.title||'')})}
   (a.related_alerts||[]).forEach(rid=>{
-    const r=_siemAlerts.find(x=>x.id===rid);
+    const r=signalAlerts().find(x=>x.id===rid);
     if(r&&r.timestamp){events.push({ts:r.timestamp,cls:'detect',title:'Correlated alert '+esc(rid),body:esc(r.title||'')})}
   });
   if(a.analyst_notes){events.push({ts:'',cls:'note',title:'Analyst note recorded',body:esc(a.analyst_notes)})}
@@ -464,14 +469,16 @@ function _edrPane(a){
   return head+tree+net+files+isolate;
 }
 async function openSignal(id) {
-  await openToolTab('siem');
+  if (desk.windows.front?.key !== 'siem') await openToolTab('siem');
   if (desk.windows.front?.key === 'siem') osd(id);
 }
 function osd(id){
-  const a=_siemAlerts.find(x=>x.id===id);if(!a){toast('Alert unavailable for this shift','info');return;}
+  const a=signalAlerts().find(x=>x.id===id);if(!a){toast('Alert unavailable for this shift','info');return;}
   // correlation highlight in main table
-  document.querySelectorAll('.alert-row').forEach(r=>r.classList.remove('related-hit'));
-  (a.related_alerts||[]).forEach(rid=>{const tr=document.querySelector('.alert-row[data-id="'+CSS.escape(rid)+'"]');if(tr)tr.classList.add('related-hit')});
+  const frame = desk.windows.frames.get('siem');
+  for (const row of frame.body.querySelectorAll('.alert-row')) {
+    row.classList.toggle('related-hit', (a.related_alerts || []).includes(row.dataset.id));
+  }
   const sev=(a.severity||'LOW').toUpperCase();
   const sla=_siemSlaInfo(a);
   const conf=Math.max(0,Math.min(100,Number(a.confidence||0)));
@@ -572,14 +579,24 @@ function osd(id){
     +'<div class="sd-section"><h4>Analyst Notes</h4><div class="sd-note"><textarea id="sdNote" placeholder="What did you find / why this action?">'+esc(a.analyst_notes||'')+'</textarea><button data-click="_saveNote" data-arg="'+esc(a.id)+'">Save</button></div></div>';
   const sd=document.getElementById('sd');
   sd.classList.add('on');sd.classList.add('siem-dark-modal');openModalA11y('sd');
-  if(window._sdMttrTimer){clearInterval(window._sdMttrTimer);window._sdMttrTimer=null}
-  if(a.owned_at&&!isResolved){_mttrTick(a.owned_at,sev);window._sdMttrTimer=setInterval(()=>_mttrTick(a.owned_at,sev),1000)}
+  clearInterval(frame.mttrTimer);
+  const elapsed = sd.querySelector('#sdMttr');
+  if (elapsed) {
+    const update = () => _mttrTick(elapsed, a.owned_at, sev);
+    update();
+    frame.mttrTimer = setInterval(update, 1000);
+  }
 }
-function csd(){const sd=document.getElementById('sd');sd.classList.remove('on');sd.classList.remove('siem-dark-modal');closeModalA11y('sd');document.querySelectorAll('.alert-row').forEach(r=>r.classList.remove('related-hit'));if(window._sdMttrTimer){clearInterval(window._sdMttrTimer);window._sdMttrTimer=null}}
+function csd() {
+  document.getElementById('sd').classList.remove('on', 'siem-dark-modal');
+  closeModalA11y('sd');
+  const frame = desk.windows.frames.get('siem');
+  frame?.body.querySelectorAll('.related-hit').forEach(row => row.classList.remove('related-hit'));
+  clearInterval(frame?.mttrTimer);
+}
 // MTTR targets per severity (minutes) — mirrors backend _SIEM_MTTR_TARGET_MIN.
 const _MTTR_TARGET={CRITICAL:15,HIGH:30,MEDIUM:120,LOW:240};
-function _mttrTick(ownedAt,sev){
-  const el=document.getElementById('sdMttr');if(!el)return;
+function _mttrTick(el,ownedAt,sev){
   const t=_MTTR_TARGET[(sev||'LOW').toUpperCase()]||240;
   const elapsed=Math.max(0,(Date.now()-Date.parse(ownedAt))/1000);
   const mm=Math.floor(elapsed/60),ss=Math.floor(elapsed%60);
@@ -612,7 +629,7 @@ async function _doTriage(id,action){
     toast(d.message||'Triage submitted',d.correct===false?'error':'success');
     (d.effects||[]).forEach((ef,ix)=>setTimeout(()=>showPhysicsToast(ef),400+ix*700));
     if(d.effects&&d.effects.length&&typeof _refreshAfterPhysics==='function')_refreshAfterPhysics(d.effects);
-    if(action==='investigate'){const ca=_siemAlerts.find(x=>x.id===id);if(ca&&!ca.owned_at)ca.owned_at=d.owned_at||new Date().toISOString();osd(id);loadTool('siem');uc();return}
+    if(action==='investigate'){const ca=signalAlerts().find(x=>x.id===id);if(ca&&!ca.owned_at)ca.owned_at=d.owned_at||new Date().toISOString();osd(id);loadTool('siem');uc();return}
     csd();
     await desk.refresh();
     uc();
@@ -621,11 +638,25 @@ async function _doTriage(id,action){
 async function _saveNote(id){
   const note=document.getElementById('sdNote').value||'';
   try{await api.post('/api/siem/'+id+'/note',{note});toast('Note saved','success');
-    const a=_siemAlerts.find(x=>x.id===id);if(a)a.analyst_notes=note;
+    const a=signalAlerts().find(x=>x.id===id);if(a)a.analyst_notes=note;
   }catch(e){toast('Save failed','error')}
 }
-// SLA pulse refresh every 30s while SIEM tab is visible
-setInterval(()=>{if(document.getElementById('siemSummary')){const sb=document.getElementById('siemSummary');if(sb)sb.innerHTML=_siemSummaryHTML(_siemAlerts)+_siemSparkline(_siemAlerts);document.querySelectorAll('.alert-row').forEach(tr=>{const a=_siemAlerts.find(x=>x.id===tr.dataset.id);if(!a)return;const sla=_siemSlaInfo(a);const cell=tr.children[9];if(cell)cell.innerHTML='<span class="sla-pill '+sla.cls+'">'+sla.label+'</span>'})}},30000);
+function refreshSignalTimes(frame) {
+  if (!frame.element.isConnected || frame.element.hidden || !frame.alerts) return;
+  const alerts = new Map(frame.alerts.map(alert => [alert.id, alert]));
+  const summary = frame.body.querySelector('.siem-summary');
+  if (!summary) return;
+  summary.querySelectorAll('.sev-count,.sla-warning').forEach(node => node.remove());
+  summary.firstElementChild.insertAdjacentHTML('afterend', _siemSummaryHTML(frame.alerts));
+  for (const row of frame.body.querySelectorAll('.alert-row')) {
+    const alert = alerts.get(row.dataset.id);
+    const pill = row.querySelector('.sla-pill');
+    if (!alert || !pill) continue;
+    const sla = _siemSlaInfo(alert);
+    pill.className = 'sla-pill ' + sla.cls;
+    pill.textContent = sla.label;
+  }
+}
 // ── Jira board ────────────────────────────────────────────────────
 let _jiraTickets=[];
 function renderJira(tickets){
@@ -715,7 +746,7 @@ function renderCampaigns(camps){
     return '<tr role="button" tabindex="0" class="alert-row"'+rowStyle+' data-click="ocd" data-arg="'+esc(c.id)+'">'
       +'<td class="mono"><b>'+esc(c.id)+'</b></td>'
       +'<td><div style="font-weight:600">'+esc(c.name||'')+'</div><div style="font-size:10px;color:#71717a">'+esc(c.platform||'')+(c.tone?' · '+esc(c.tone):'')+'</div></td>'
-      +'<td>'+(c.brand_colour?'<span style="display:inline-block;width:10px;height:10px;background:'+esc(c.brand_colour)+';border:1px solid #999;margin-right:4px;vertical-align:middle"></span><span class="mono">'+esc(c.brand_colour)+'</span>':'—')+'</td>'
+      +'<td>'+(c.brand_colour?'<span class="campaign-swatch"></span><span class="mono">'+esc(c.brand_colour)+'</span>':'—')+'</td>'
       +'<td><span class="sla-pill '+(c.status==='in_progress'?'ok':c.status==='paused'||c.status==='draft'?'warn':c.status==='completed'?'ok':'warn')+'">'+esc((c.status||'').replace(/_/g,' '))+'</span>'+(flag?'<div style="font-size:10px;color:#dc2626;font-weight:600">⚠ flagged</div>':'')+'</td>'
       +'<td class="am">'+_fmtNum(m.impressions)+'</td>'
       +'<td class="am">'+_fmtPct(m.ctr)+'</td>'
@@ -726,6 +757,9 @@ function renderCampaigns(camps){
       +'</tr>';
   }).join('');
   body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl"><thead><tr><th>ID</th><th>Campaign</th><th>Brand</th><th>Status</th><th>Impressions</th><th>CTR</th><th>CPA</th><th>ROAS</th><th>Spend</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="10" style="text-align:center;color:#999;padding:20px">No campaigns</td></tr>')+'</tbody></table></div>';
+  for (const swatch of body.querySelectorAll('.campaign-swatch')) {
+    swatch.style.backgroundColor = swatch.nextElementSibling.textContent;
+  }
 }
 function renderAbTests(camps){
   const body=document.querySelector('[data-app=abtests] .tp-body');if(!body)return;

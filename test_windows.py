@@ -100,6 +100,20 @@ def next_day_notifications(page):
 
 def legacy_switches(page):
     switches = []
+    page.evaluate("""() => {
+        const start = window.setInterval;
+        const stop = window.clearInterval;
+        window.queueTimers = new Set();
+        window.setInterval = (fn, ms, ...args) => {
+            const timer = start(fn, ms, ...args);
+            if (ms === 30000) queueTimers.add(timer);
+            return timer;
+        };
+        window.clearInterval = timer => {
+            queueTimers.delete(timer);
+            stop(timer);
+        };
+    }""")
     page.on("request", lambda req: switches.append(req.post_data_json)
             if req.url.endswith("/api/track") else None)
     for key in ("siem", "edr", "siem"):
@@ -108,6 +122,32 @@ def legacy_switches(page):
         assert tracked.value.ok
     page.evaluate("() => desk.refresh()")
     assert switches == [{"kind": "tool_switch", "ref": key} for key in ("siem", "edr", "siem")]
+    queue = page.locator("[data-app=siem]")
+    expect(queue.locator(".alert-row").first).to_be_visible()
+    assert page.evaluate("queueTimers.size") == 1
+    queue.get_by_label("Close", exact=True).press("Enter")
+    assert page.evaluate("queueTimers.size") == 0
+
+
+def legacy_text(page):
+    probe = '<img src=x onerror="window.markupRan=true">'
+    editor = {"name": "Project files", "tool_id": "project", "tool_type": "editor",
+              "data": {"files": [{"name": probe, "content": probe}]}}
+    terminal = {"name": "Shell", "tool_id": "shell", "tool_type": "terminal",
+                "data": {"scrollback": [{"output": probe}]}}
+    page.route("**/api/tools", lambda route: route.fulfill(json={"tools": [editor, terminal]}))
+    page.route("**/api/tool/project", lambda route: route.fulfill(json={"tool": editor}))
+    page.route("**/api/tool/shell", lambda route: route.fulfill(json={"tool": terminal}))
+    page.evaluate("() => desk.refresh()")
+    open_app(page, "tool-project")
+    filename = page.locator(".gt-editor .files .f")
+    expect(filename).to_have_text(probe)
+    expect(filename).to_have_attribute("data-item", probe)
+    expect(page.get_by_label("Source code")).to_have_value(probe)
+    open_app(page, "tool-shell")
+    expect(page.locator(".gt-term .scrl")).to_have_text(probe)
+    expect(page.locator(".gt-body img, .gt-body [onerror]")).to_have_count(0)
+    assert not page.evaluate("Boolean(window.markupRan)")
 
 
 def reload_during_save(page):
@@ -290,5 +330,6 @@ if __name__ == "__main__":
                 simultaneous(page, career)
                 if career == "cybersecurity":
                     legacy_switches(page)
+                    legacy_text(page)
         browser.close()
     print("PASS · Windows, keyboard, restoration, phone layout and simultaneous career tools")

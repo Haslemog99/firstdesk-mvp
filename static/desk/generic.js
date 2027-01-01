@@ -83,7 +83,7 @@ function renderTable(t,b){
   });
   html+='</tbody></table></div>';
   if(ec.length){const open=ec.filter(c=>!c.done);html+='<div class="gt-section"><h4>Open corrections</h4>'+
-    (open.length?open.map(c=>`<div style="font-size:11px;color:#52525b;margin-bottom:3px">• Row ${c.row+1}, ${esc(c.column)} — <i>${esc(c.label||'')}</i></div>`).join(''):'<div class="gt-empty">All corrections applied. Nice work.</div>')+'</div>'}
+    (open.length?open.map(c=>`<div style="font-size:11px;color:#52525b;margin-bottom:3px">• Row ${Number(c.row)+1}, ${esc(c.column)} — <i>${esc(c.label||'')}</i></div>`).join(''):'<div class="gt-empty">All corrections applied. Nice work.</div>')+'</div>'}
   b.innerHTML=html;
 }
 window.tgTableUpd=function(toolId,inp){
@@ -176,7 +176,7 @@ function renderCRM(t,b){
   contacts.forEach(c=>{
     const isStalled=(c.last_contact_days||0)>stalled;
     const expectedMet=c.expected_stage&&c.stage===c.expected_stage;
-    html+=`<div class="c ${isStalled?'stalled':''} ${expectedMet?'expected-met':''}"><div><div class="nm">${esc(c.name||'')}</div><div class="co">${esc(c.company||'')} · last touched ${c.last_contact_days||0}d ago${c.value?' · £'+(+c.value).toLocaleString():''}</div></div><div class="stage"><select data-change="tgCrmAdv" data-arg="${esc(t.tool_id)}" data-item="${esc(c.id)}">${stages.map(s=>`<option value="${esc(s)}" ${s===c.stage?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div style="font-size:10px;color:#71717A">${esc(c.owner||'')}</div></div>`;
+    html+=`<div class="c ${isStalled?'stalled':''} ${expectedMet?'expected-met':''}"><div><div class="nm">${esc(c.name||'')}</div><div class="co">${esc(c.company||'')} · last touched ${esc(c.last_contact_days||0)}d ago${c.value?' · £'+(+c.value).toLocaleString():''}</div></div><div class="stage"><select data-change="tgCrmAdv" data-arg="${esc(t.tool_id)}" data-item="${esc(c.id)}">${stages.map(s=>`<option value="${esc(s)}" ${s===c.stage?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div style="font-size:10px;color:#71717A">${esc(c.owner||'')}</div></div>`;
   });
   if(!contacts.length)html+='<div class="gt-empty">No contacts</div>';
   html+='</div>';b.innerHTML=html;
