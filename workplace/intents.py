@@ -168,7 +168,7 @@ def handover(w, row, update):
 def start_day(w):
     # Colleagues can also initiate requests without a running model provider.
     schedule = {1: ("it", "IT-101", "11:00"), 2: ("teammate", "DOC-01", "14:00"),
-                3: ("hr", "CODE-01", "15:00"), 4: ("director", "SL-01", "16:00"),
+                3: ("hr", "POL-03", "15:00"), 4: ("director", "SL-01", "16:00"),
                 5: ("manager", "DOC-01", "15:00")}
     actor, target, deadline = schedule[w.day]
     if target in w.records and w.clock < deadline and eligible(actor, w.records[target]):

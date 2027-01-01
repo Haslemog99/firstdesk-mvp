@@ -104,6 +104,10 @@ def deadline_clock():
         assert any(key in m["content"] and "blocked" in m["content"] and m["person"] == "manager"
                    for m in user.space["messages"])
         user.advance()
+        policy, = [r for r in user.rows("assignment") if "POL-03" in r["links"]]
+        assert policy["fields"]["requested_by"] == user.space["people"]["hr"]["name"]
+        assert follow_up(user, policy["id"])["due_day"] == 3
+        assert policy["fields"]["start"] == "15:00"
         user.act(key, "handover", update="I verified sign-in with MFA and will check access next.")
         assert follow_up(user, key)["status"] == "done"
         assert not user.row(key)["actions"]
