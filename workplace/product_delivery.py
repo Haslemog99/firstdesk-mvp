@@ -348,7 +348,13 @@ PLAN_BOUNDARY = re.compile(
 SKIPPED_PLAN = re.compile(
     rf"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| {CHECK_TARGET})")
 STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
-OPEN_KEYBOARD_ACTION = r"(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b"
+OPEN_VERB = r"(?:open|show|raise|opening|showing|raising)"
+OPEN_KEYBOARD_ACTION = rf"{OPEN_VERB} (?:the )?(?:on-screen )?keyboard\b"
+# Avoiding a repeat action leaves the previously established state intact.
+KEYBOARD_OBJECT = r"(?:(?:the )?(?:on-screen )?keyboard|it)"
+NO_REPEAT = re.compile(
+    rf"{EXCLUSION}(?:re-?{OPEN_VERB} {KEYBOARD_OBJECT}|"
+    rf"{OPEN_VERB} {KEYBOARD_OBJECT} (?:again|a second time))\b")
 # A skipped desktop test owns its qualifiers through the end of the
 # step or the next explicit action. Commas alone can list skipped items.
 DESKTOP_EXCLUSION = re.compile(
@@ -389,7 +395,7 @@ def checks_mobile_payment(plan):
     phone = keyboard = False
     for instruction in STEP_BOUNDARY.split(affirmative):
         instruction = EXCLUDED_TRANSITION.sub("", instruction)
-        step = SKIPPED_ASIDE.sub(" ", instruction)
+        step = NO_REPEAT.sub(" ", SKIPPED_ASIDE.sub(" ", instruction))
         if re.search(DEVICE_RESTRICTION, instruction) or EXCLUDED_TEST.search(step):
             phone = keyboard = False
             continue
