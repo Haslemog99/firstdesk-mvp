@@ -366,9 +366,10 @@ BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
 STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
+    r"(?P<until>\buntil\b)|"
     rf"(?={BEFORE_CLOSE})|"
     rf"(?P<coordinated>, *(?:and )?|\band\b *)(?={DISMISS_INSTRUCTION})")
-PREREQUISITE = re.compile(r"\b(?:after|once|when|until)\b")
+PREREQUISITE = re.compile(r"\b(?:after|once|when)\b")
 VISIBLE_CONDITION = re.compile(rf" +{KEYBOARD_VISIBLE} *")
 # A skipped repeat doesn't change the keyboard state, but waiting for
 # the same keyboard ("it") to disappear does.
@@ -420,6 +421,10 @@ def payment_steps(plan):
     deferred = None
     for boundary in STEP_BOUNDARY.finditer(plan):
         step = plan[start:boundary.start()]
+        # "Check until" ends the check before the transition. "Wait
+        # until" changes the keyboard state before the next check.
+        if boundary["until"] and (not PAYMENT_CHECK.search(step) or re.search(r"\bwait(?:ing)? +$", step)):
+            continue
         # "And I'll close it" promises a new action. "And I close it"
         # can still be part of an earlier conditional list.
         if boundary["coordinated"] and not COMMITMENT.match(plan, boundary.end()):
