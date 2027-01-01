@@ -485,6 +485,9 @@ def test_board_disclosure_requires_an_attributed_percentage(message, sensitive):
     ("I don't think this is your fault. Whatever.", True),
     ("I don't think this is your fault, but that is your fault.", True),
     ("This is all your fault.", True),
+    ("I can't believe this is your fault again.", True),
+    ("I cannot believe it's your fault again!", True),
+    ("I can't say this is your fault.", False),
 ])
 def test_reassurance_is_distinct_from_blame(message, rude):
     assert conduct.evaluate(message, "Chat", career="pm", public=True)["rude"] is rude

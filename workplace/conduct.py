@@ -23,9 +23,9 @@ DISMISSIVE = re.compile(r"\b(?:not my (?:problem|job)|do it yourself|i don't car
                          r"waste of (?:my )?time|sort it yourself|who cares|just do it)\b")
 BLAME = re.compile(r"\b(?:this|that|it)(?:'s| is) (?:all )?(?:your|my teammate's) fault\b")
 REASSURANCE = re.compile(
-    r"\b(?:don't|do not|doesn't|does not|never|wouldn't|would not|can't|cannot|won't|will not|not)\s+"
+    r"\b(?:don't|do not|doesn't|does not|never|wouldn't|would not|won't|will not|not)\s+"
     r"(?:(?:really|ever|even) )?(?:(?:think|believe|say|saying|claim|suggest|suggesting|assume|feel) )?"
-    r"(?:that )?$")
+    r"(?:that )?$|\b(?:can't|cannot) (?:say|assume|think|claim|suggest) (?:that )?$")
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
