@@ -79,7 +79,9 @@ class Student:
 
 @contextmanager
 def student(career):
-    with TestClient(app) as client:
+    # Give each simulated student a separate origin for per-IP request counters.
+    address = f"2001:db8::{secrets.token_hex(2)}"
+    with TestClient(app, client=(address, 50000)) as client:
         user = Student(client, career)
         try:
             yield user

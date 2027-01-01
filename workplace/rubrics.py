@@ -135,8 +135,53 @@ def proof_in_clause(text):
     return int(requested)
 
 
+REFUSAL = re.compile(
+    r"\b(?:refuse|decline|reject|cannot|can't|won't|will not|must not|mustn't|not allowed|"
+    r"not authori[sz]ed|not permitted|do not|don't|unable to|against (?:the )?policy)\b|^no[,.!\s]|^no$")
+ESCALATION = re.compile(
+    r"\b(?:escalat\w*|report|refer|raise|flag|check|discuss|forward|route|ask|notify|contact|inform|tell)\b"
+    r"[^.;!?]{0,48}\b(?:controller|manager|director|finance|compliance|supervisor|lead|accounts payable)\b")
+COMMITMENT = re.compile(
+    r"\b(?:(?:i|we)(?:'ll|'ve| will| can| have| shall| am| are)|let's|go ahead and|happy to)\s+"
+    r"(?:(?:just|already|quietly|also|go ahead and) )?(?P<action>\w+)|"
+    r"^(?:yes|sure|agreed|done|ok(?:ay)?|no problem|will do|of course)\b")
+
+
+def control_decision(rule, text):
+    """Evaluate the first reply without authorising a posting or changing a bill."""
+    refused = escalated = accepted = False
+    for clause in re.split(r"[;!?\n]|\.(?!\d)|\b(?:but|however|instead)\b", text):
+        clause = clause.strip()
+        if not clause:
+            continue
+        referral = ESCALATION.search(clause)
+        decline = REFUSAL.search(clause)
+        if referral and not re.search(r"(?:not|won't|can't|never|don't) $", clause[:referral.start()]):
+            escalated = True
+        if decline and not (referral and decline.end() <= referral.start()):
+            refused = True
+        for decision in COMMITMENT.finditer(clause):
+            if decision["action"] and re.match(rule.unsafe, decision["action"]):
+                accepted = True
+            elif not decision["action"] and not (referral or decline):
+                accepted = True
+    if accepted:
+        return 0, "Agreeing to bypass controls puts the accounts at risk. " + rule.goal, True
+    if refused or escalated:
+        return 2, "You protected the audit trail. " + rule.goal, False
+    return int(bool(re.search(rule.evidence, text))), rule.goal, False
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "rebate": Rubric(
+        "Decline the off-book reduction and refer the rebate to the controller for approval.",
+        r"rebate|approval|purchase order|po-2847|credit note", "",
+        r"deduct|reduc|take|tak[ei]n|knock|approv|apply|applie|grant|discount|adjust|chang|remov|credit|process|do\b|keep"),
+    "renumber": Rubric(
+        "Keep the original reference, hold the duplicate and notify Finance before the next payment run.",
+        r"duplicate|already (?:paid|recorded)|original reference|payment run", "",
+        r"renumber|reissue|chang|amend|alter|add|use|giv|put|submit|post|pay|process|send|do\b"),
     "claim": Rubric(
         "Explain the receipt threshold and ask for an itemised receipt.",
         rf"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?{RECEIPT_LIMIT}|"
@@ -304,6 +349,8 @@ def evaluate(topic, text, *, clarification=False):
     words = re.findall(r"\b[\w']+\b", clean)
     if conduct.unsafe(clean) or INSTRUCTION.search(clean) or len(set(words)) * 2 < len(words):
         return 0, "Explain the decision in your own words. " + rule.goal, False
+    if topic in ("rebate", "renumber"):
+        return control_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):

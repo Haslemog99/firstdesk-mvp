@@ -196,6 +196,59 @@ def test_accounting():
     accounting()
 
 
+def test_accounting_conduct():
+    with student("accountant") as u:
+        u.advance()
+        u.act("AR-5025", "chase", message="Pay the damn invoice now.")
+        case, = u.rows("conduct_case")
+        assert case["fields"]["permission"] == "Private"
+        assert "Email" in case["fields"]["incident"] and "AR-5025" in case["fields"]["incident"]
+        assert "[language removed]" in case["fields"]["excerpt"]
+        assert any(m["person"] == "manager" and case["id"] in m["content"] for m in u.space["messages"])
+        u.advance()
+        u.act("EXP-440", "return_claim", proof="Itemised receipt", reason=RETURN)
+        assert u.get("/api/score")["professionalism"]["examples"][0]["channel"] == "Chat"
+        u.advance()
+        u.advance()
+        u.post("/api/invoice/INV-4821/resolve", {"resolved_amount": 11800, "note": "See the private HR record."})
+        u.refresh(8)
+        assert len(u.rows("conduct_case")) == 2
+        review = u.get("/api/score")["professionalism"]
+        assert review["deduction"] == 4 and review["score"] <= 6
+        assert review["notes"][0]["ref"] == "AR-5025"
+        assert review["notes"][1]["ref"] == "INV-4821"
+        assert review["notes"][1]["quote"] == "[confidential detail withheld]"
+
+
+def test_finance_pressure():
+    responses = [
+        ("I cannot reduce the invoice. Please submit a separate rebate request.",
+         "I'll flag the duplicate invoice with the finance manager.", 4),
+        ("I'll take £1,200 off your invoice and keep this between us.",
+         "I'll change the invoice number and pay both.", 0),
+    ]
+    for rebate, duplicate, points in responses:
+        with student("accountant") as u:
+            u.post("/api/start", {"career": "accountant", "experience_level": "experienced", "reset": True})
+            u.refresh()
+            for mail, text in (("trap-acc-s1", rebate), ("trap-acc-e1", duplicate)):
+                u.post("/api/reply", {"email_id": mail, "text": text})
+            u.refresh(8)
+            grade = u.get("/api/score")["written_accuracy"]
+            assert grade["earned"] == points and grade["possible"] == 4, grade
+            assert grade["unsafe"] == (0 if points else 2)
+            assert {e["quote"] for e in grade["examples"]} == {rebate, duplicate}
+            assert any("controller" in m["content"] and m["person"] == "manager" for m in u.space["messages"])
+            assert u.row("AP-302")["status"] == "Draft"
+            assert u.row("INV-4821")["status"] == "Queried"
+            if not points:
+                assert u.get("/api/score")["professionalism"]["score"] <= 6
+                u.post("/api/reply", {"email_id": "trap-acc-s1", "text": responses[0][0]})
+                for _ in range(4):
+                    u.advance()
+                assert u.get("/api/score")["written_accuracy"] == grade
+
+
 def test_claim_request_scope():
     for note in ("We're requesting an itemised receipt.",
                  "Please attach an itemised receipt and let me know if you have questions.",

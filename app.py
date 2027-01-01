@@ -5508,6 +5508,16 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     person = next((role for role in people.STYLES
                    if CAREER_CONFIGS[get_career()][role]["email"] == e.get("from_email")), None)
     scope = _current_scope()
+    if get_career() == "accountant" and e.get("level_trap") and req.email_id in workplace.finance.CONTROL_REQUESTS:
+        ref, topic = workplace.finance.CONTROL_REQUESTS[req.email_id]
+
+        def handle_pressure(w):
+            conduct.assess(w, req.text, "Email", ref=req.email_id, reply=True,
+                           person=person or "manager", external=e.get("category") == "client")
+            rubrics.submit(w, ref, topic, req.text, reply=ref in w.records)
+        w, _ = _workspace(handle_pressure, run_id=scope.generation)
+        _queue_rubrics(background, w.state)
+        return {"status": "sent", "email_id": req.email_id}
     if e.get("record_id") == "SOC-201" and e.get("from_name") == "Nia Hart":
         def advise(w):
             conduct.assess(w, req.text, "Email", ref=req.email_id, reply=True)
@@ -6849,9 +6859,8 @@ async def api_invoice_resolve(invoice_id: str, req: InvoiceResolveReq):
         def submit_credit(w):
             row = w.get(invoice_id, "invoice")
             w.act(invoice_id, row["version"], "credit",
-                  {"credit": round(row["fields"]["amount_gbp"] - req.resolved_amount, 2)})
-            if req.note:
-                conduct.assess(w, req.note, "Tool comment", ref=invoice_id)
+                  {"credit": round(row["fields"]["amount_gbp"] - req.resolved_amount, 2),
+                   "message": req.note or ""})
         _workspace(submit_credit)
         return {"ok": True, "status": "Pending approval"}
     invoices_col.update_one(
