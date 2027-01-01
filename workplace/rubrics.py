@@ -206,6 +206,18 @@ LOWER_BAND = re.compile(
 OPTIONAL_PROOF = re.compile(
     r"\b(?:optional|if (?:available|possible|handy|you (?:have (?:it|one|a receipt|the receipt)|can|want|like|wish))|"
     r"when available|feel free|may (?:also )?(?:send|attach|upload|submit))\b")
+PROOF_OBJECT = re.compile(
+    r" (?:us |me |for us |a copy of )?(?:(?:the|an?|your|original|official|missing|proper|valid|paper) )*$")
+
+
+def proof_requested(prefix):
+    """Only a request governing this document can change the subject."""
+    for verb in REQUEST_PROOF.finditer(prefix):
+        if not PROOF_OBJECT.fullmatch(prefix[verb.end():]):
+            continue
+        if not re.search(r"\b(?:if|whether|unless) (?:you |we |they )?(?:can |still )?$", prefix[:verb.start()]):
+            return True
+    return False
 
 
 def claim_instruction(text):
@@ -228,13 +240,14 @@ def proof_in_clause(text):
     requested = False
     previous = 0
     previous_receipt = False
-    for proof in CLAIM_PROOF.finditer(text):
+    proofs = list(CLAIM_PROOF.finditer(text))
+    for index, proof in enumerate(proofs):
         before = text[previous:proof.start()].rsplit(",", 1)[-1]
         after = text[proof.end():]
         previous = proof.end()
         rejected = REJECT_PROOF.search(before) or re.match(
             r" (?:is |are |will )?(?:not|never|insufficient|unacceptable|isn't|aren't|won't)\b", after)
-        required = REQUEST_PROOF.search(before) or re.match(
+        required = proof_requested(before) or re.match(
             r" (?:is |are )?(?:required|needed|mandatory)\b", after)
         receipt = proof["type"].startswith("receipt")
         if receipt:
@@ -250,11 +263,11 @@ def proof_in_clause(text):
             purpose = after[permission.end():] if permission else after
             # A new named receipt has its own alternatives. A pronoun
             # in "and submit it instead" still refers to the statement.
-            following = CLAIM_PROOF.search(after)
             statement = after
-            if following and following["type"].startswith("receipt"):
-                prefix = after[:following.start()]
-                if REQUEST_PROOF.search(prefix):
+            if index + 1 < len(proofs):
+                following = proofs[index + 1]
+                prefix = text[proof.end():following.start()]
+                if not following["type"].startswith("receipt") or proof_requested(prefix):
                     statement = prefix
             if (alternative and previous_receipt) or REPLACEMENT.search(statement):
                 return -1

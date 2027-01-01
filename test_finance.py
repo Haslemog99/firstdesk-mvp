@@ -386,6 +386,13 @@ def test_claim_request_scope():
     assert rubrics.evaluate("claim", intro + note)[0] == 2
     for receipt in ("itemised rail receipt", "detailed train fare receipt", "itemized hotel receipt"):
         assert rubrics.evaluate("claim", intro + note.replace("itemised receipt", receipt))[0] == 2
+    for statement in ("or the card statement for the amount", "and the credit card statement for the reference"):
+        both = note.replace("the date", "the date " + statement)
+        assert rubrics.evaluate("claim", intro + both)[0] == 2
+    for mention in ("if you need an itemised receipt", "if you cannot provide the required receipt",
+                    "if you don't have the required receipt", "if you need to replace the receipt"):
+        note = "Please attach an itemised receipt. Use a bank statement to check the date and "
+        assert rubrics.evaluate("claim", intro + note + mention + ", submit it instead.")[0] == 0
     note = "please submit an itemised receipt or a bank statement to confirm the payment amount."
     assert rubrics.evaluate("claim", intro + note)[0] == 0
     for note in ("Send a payment confirmation or a bank statement to verify the date.",
