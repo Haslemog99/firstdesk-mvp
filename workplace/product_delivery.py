@@ -367,9 +367,15 @@ POST_TEST_DISMISSAL = re.compile(
     r"(?:test|check|payment|checkout|verification|testing|checking))\b")
 BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
+# Only a keyboard transition ends the period of coverage. Duration
+# qualifiers such as "until confirmation, with the keyboard open" belong
+# to the payment instruction.
+UNTIL_TRANSITION = (
+    rf"\buntil\b(?= +(?:{KEYBOARD_VISIBLE}|{KEYBOARD_CLOSED}|"
+    rf"(?:(?:i|we|you) )?(?:{OPEN_KEYBOARD_ACTION}|{DISMISS_KEYBOARD})))")
 STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
-    r"(?P<until>\buntil\b)|"
+    rf"(?P<until>{UNTIL_TRANSITION})|"
     rf"(?={BEFORE_CLOSE})|"
     rf"(?P<coordinated>, *(?:and )?|\band\b *)(?={DISMISS_INSTRUCTION})")
 PREREQUISITE = re.compile(r"\b(?:after|once|when)\b")
