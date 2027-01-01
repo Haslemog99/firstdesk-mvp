@@ -125,7 +125,18 @@ def office(page):
     page.locator(".conversation[data-thread=it]").click()
     expect(page.locator(".desk-messages")).to_contain_text("IT-101")
     screenshot(page, "office-conversation")
-    for day in range(2, 6):
+    open_app(page, "tasks")
+    page.locator(".desk-row").filter(has_text="Confirm account access").click()
+    page.locator(".desk-detail .desk-record").click()
+    expect(page.locator(".desk-reading")).to_contain_text("Overdue")
+    expect(page.locator(".desk-reading")).to_contain_text("Laptop and account setup")
+    screenshot(page, "assignment")
+    review(page, 2)
+    open_app(page, "chat")
+    page.locator(".conversation[data-thread=manager]").click()
+    expect(page.locator(".desk-messages")).to_contain_text("give me a new ETA")
+    screenshot(page, "manager-check-in")
+    for day in range(3, 6):
         review(page, day)
 
 
