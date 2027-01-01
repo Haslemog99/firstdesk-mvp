@@ -79,6 +79,11 @@ PAY_SOURCE = re.compile(
     r"(?:employees?|workers?|staff)(?![\w']| (?:[\w-]+ ){1,3}(?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b))\b"
     r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales|handbooks?|manuals?|guides?|polic(?:y|ies))\b)")
 TAX_RESULT = re.compile(r"\b(?:actual|confirmed|recorded)\b")
+ESTIMATE = r"(?:estimated|expected|projected|hypothetical|forecast|predicted|planned|budgeted|illustrative)\b"
+COMPARISON = r" (?:[\w-]+ ){0,3}(?:versus|vs\.?|and|or|compared (?:with|to)) "
+TRAINING_TOPIC = re.compile(
+    rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
+    rf"|{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
 RELATIVE_DATE = re.compile(r"\b(?:last (?:week|month|quarter|year)|this (?:week|month|quarter)|yesterday)\b")
 ACTUAL_TAX = re.compile(TAX_RESULT.pattern + "|" + RELATIVE_DATE.pattern)
 REPORTED_TAX = re.compile(
@@ -412,7 +417,10 @@ def instruction_marker(after, amount, continuation, heading):
         return False
     # Ignore dates describing the exercise itself. A result heading can
     # occupy a separate line between that introduction and the field.
-    if TAX_RESULT.search(heading):
+    results = heading
+    if TRAINING_SOURCE.search(heading) or BLANK_STATEMENT.search(heading):
+        results = TRAINING_TOPIC.sub("", heading)
+    if TAX_RESULT.search(results):
         return False
     for part in re.split(r"[\n.;:!?]", heading):
         if RELATIVE_DATE.search(part) and not (BLANK_STATEMENT.search(part) or TRAINING_SOURCE.search(part)):
