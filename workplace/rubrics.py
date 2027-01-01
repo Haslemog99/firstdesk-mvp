@@ -951,13 +951,15 @@ CHECK_ACTION = re.compile(
     r"\b(?:run|do|wait for|perform|request|get|open|raise|create|submit|use|require|wait on)\s+"
     r"(?:(?:a|the|passing|independent) )?(?:qa|tests?|testing|checks?|review|pr|pull request|ci|approval)\b")
 QA_CHECK = r"(?:qa(?: checks?| tests?| testing)?|regression (?:checks?|tests?|testing)|acceptance tests?)"
+QA_REVIEW = r"(?:verif(?:y|ies|ied)|validate[sd]?|confirms?|confirmed|approves?|approved)"
+QA_TARGET = r"(?:the |this )?(?:fix|patch|change|resolution|solution)"
 QA_CONFIRMED = re.compile(
     rf"\b{QA_CHECK} "
     r"(?:(?:is|are|has|have|has been|have been) )?(?:pass(?:es|ed)?|green|successful|signed off|approved)\b|"
     rf"\b(?:pass(?:es|ed|ing)? (?:the )?{QA_CHECK}|qa sign[ -]?off)\b|"
     r"\bqa (?:has )?(?:signs? off|signed off|approves?|approved)\b|"
-    r"\bqa (?:has )?(?:verif(?:y|ies|ied)|validate[sd]?|confirms?|confirmed) "
-    r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)(?=[, ]*(?:$|and\b|for\b|on\b|in\b|at\b|using\b))|"
+    rf"\bqa (?:has )?{QA_REVIEW} "
+    rf"(?:{QA_TARGET}(?=[, ]*(?:$|and\b|for\b|on\b|in\b|at\b|using\b))|"
     r"(?:that )?(?:it|bug-301|(?:the |this )?(?:fix|patch|change|bug|issue)) "
     r"(?:works|passes|is (?:working|fixed|resolved)|has been (?:fixed|resolved)))\b|"
     r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
@@ -1077,7 +1079,7 @@ NEGATED_STANCE = re.compile(
 RISK_ASSESSMENT = re.compile(
     rf"before (?:the )?(?:{QA_CHECK}|tests?|testing|verification|the fix passes qa)"
     r"(?: (?:has |have |is |are )?(?:pass(?:es|ed)?|green|complete|completed|signs? off|signed off|"
-    r"(?:verifies|verified|confirms|confirmed) the fix))? "
+    rf"{QA_REVIEW} {QA_TARGET}|approves?|approved))? "
     r"(?P<verb>is|isn't|would be|wouldn't be) (?P<not>not )?"
     r"(?:(?P<warning>a risk|risky|unsafe|dangerous|unacceptable)|acceptable|safe|fine|ok)\b")
 
