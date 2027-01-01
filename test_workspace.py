@@ -148,6 +148,23 @@ def notification_history():
         assert app.sessions_col.find_one({"session_id": "sess_" + a.uid}) is None
 
 
+def escalation_notification():
+    tick = "/api/workspace/tick?desktop=true"
+    with student("cybersecurity") as analyst:
+        analyst.post(tick)
+        result = analyst.post("/api/siem/ALERT-2026-0218-001/triage", {
+            "action": "escalate", "verdict": "True Positive",
+            "rationale": "The database host sent 14.2 GB to an unregistered address outside working hours.",
+        })
+        assert result["correct"]
+        message = next(item for item in result["effects"] if item["type"] == "slack_message")
+        state = analyst.post(tick)["notices"]
+        notice = next(item for item in state["history"] if item["body"].startswith(message["message"]))
+        assert notice["sender"] == "System" and notice["target"] == message["channel"]
+        assert notice["seq"] > state["read"]
+        assert analyst.post(tick)["notices"]["history"].count(notice) == 1
+
+
 def isolation_and_erasure():
     with student("grc") as a, student("grc") as b:
         marker = "Private reference SANDSTONE-193"
@@ -273,6 +290,7 @@ if __name__ == "__main__":
     model_boundary()
     window_layout()
     notification_history()
+    escalation_notification()
     scoped_delivery()
     isolation_and_erasure()
     linked_office()

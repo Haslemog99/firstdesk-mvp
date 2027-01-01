@@ -3,7 +3,7 @@ import {askAssistant} from './records.js';
 
 function timeOf(item) {
   if (item.time) return item.time;
-  return item.ts?.slice(11, 16) || '';
+  return (item.ts || item.timestamp)?.slice(11, 16) || '';
 }
 
 export function chat(desk) {
@@ -68,7 +68,7 @@ export function chat(desk) {
     parent = message?.id || null;
     reply.replaceChildren();
     if (message) {
-      reply.append(el('p', '', 'Replying to ' + message.author + ' · ' + message.text.slice(0, 70)),
+      reply.append(el('p', '', 'Replying to ' + (message.author || message.sender) + ' · ' + message.text.slice(0, 70)),
         button('Cancel', () => setParent(null)));
       input.focus();
     }
@@ -87,11 +87,11 @@ export function chat(desk) {
     const atEnd = messages.scrollTop + messages.clientHeight >= messages.scrollHeight - 40;
     messages.replaceChildren(...items.map(item => {
       const own = item.role === 'human' || item.author === 'you';
-      const sender = own ? 'You' : item.author || desk.name(item.speaker || item.person || 'manager');
+      const sender = own ? 'You' : item.author || item.sender || desk.name(item.speaker || item.person || 'manager');
       const original = channel && item.parent_id && items.find(entry => entry.id === item.parent_id);
       return el('article', 'desk-turn', avatar(sender), el('div', '',
         el('div', 'desk-line', el('strong', '', sender), el('span', 'desk-small', timeOf(item))),
-        original && el('div', 'desk-quote', original.author + ' · ' + original.text.slice(0, 150)),
+        original && el('div', 'desk-quote', (original.author || original.sender) + ' · ' + original.text.slice(0, 150)),
         el('p', 'desk-copy', item.content || item.text),
         item.record_id && desk.recordButton(item.record_id),
         channel && item.id && button('Reply in thread', () => setParent(item), 'desk-link')));

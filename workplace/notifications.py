@@ -9,12 +9,15 @@ def candidates(view, emails, agent_comms, slack):
             yield "record", event["id"], event["record_id"], "", event["summary"]
 
     scope = {"simulation_id": sim_id()}
+    # System posts use sender/timestamp, while ordinary chat uses author/ts.
+    # Poll by insertion order so both formats reach the latest-message window.
     recent = slack.find(
-        {**scope, "author": {"$ne": "you"}}, {"channel": 1, "author": 1, "text": 1, "id": 1}
-    ).sort("ts", -1).limit(30)
+        {**scope, "author": {"$ne": "you"}}, {"channel": 1, "author": 1, "sender": 1, "text": 1, "id": 1}
+    ).sort("_id", -1).limit(30)
     for message in reversed(list(recent)):
         key = message.get("id") or str(message["_id"])
-        yield "chat", key, message["channel"], message["author"], message["text"]
+        sender = message.get("author") or message.get("sender") or "System"
+        yield "chat", key, message["channel"], sender, message["text"]
 
     for message in view["messages"]:
         if message.get("role") == "human":
