@@ -167,6 +167,36 @@ def independent_windows(page):
     expect(mail.locator(".desk-list")).to_contain_text("Updated Device setup")
 
 
+def long_forward(page):
+    open_app(page, "inbox")
+    mail = page.locator("[data-app=inbox]")
+    mail.get_by_role("button", name="New email").click()
+    editor = page.locator(".is-front .mail-editor")
+    subject = "Quarterly update " + "Q" * 163
+    message = "a" * 1995 + " END."
+    editor.locator("[name=subject]").fill(subject)
+    editor.locator("textarea").fill(message)
+    editor.get_by_role("button", name="Send", exact=True).click()
+    expect(editor).to_have_count(0)
+    open_app(page, "inbox")
+    mail.get_by_label("Mailbox folder").select_option("sent")
+    mail.locator(".desk-row").filter(has_text="Quarterly update").click()
+    mail.get_by_role("button", name="Forward", exact=True).click()
+    edit = page.locator("#deskDialog")
+    expect(edit).to_contain_text("2,000 characters")
+    expect(edit.locator("[name=subject]")).to_have_value("Fwd: " + subject)
+    assert edit.locator("textarea").input_value().endswith(message)
+    proceed = edit.get_by_role("button", name="Continue to email")
+    proceed.click()
+    expect(edit).to_be_visible()
+    edit.locator("[name=subject]").fill("Fwd: Quarterly update")
+    edit.locator("textarea").fill("Edited quote END.")
+    proceed.click()
+    expect(editor.locator("textarea")).to_have_value("Edited quote END.")
+    expect(editor.locator("[name=subject]")).to_have_value("Fwd: Quarterly update")
+    editor.get_by_role("button", name="Cancel").click()
+
+
 def evidence_across_windows(page):
     open_app(page, "tasks")
     tasks = page.locator("[data-app=tasks]")
@@ -480,6 +510,7 @@ if __name__ == "__main__":
         with desktop(browser, "grc") as page:
             minimized_conversation(page)
             independent_windows(page)
+            long_forward(page)
         with desktop(browser, "grc") as page:
             evidence_across_windows(page)
         with desktop(browser, "grc") as page:

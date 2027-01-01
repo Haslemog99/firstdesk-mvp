@@ -1,6 +1,9 @@
-import {actionForm, avatar, button, chooser, el, empty, markdown, notifyError, pill, searchBox, toolbar} from './ui.js';
+import {actionForm, avatar, button, chooser, dialog, el, empty, markdown, notifyError, pill, searchBox, toolbar} from './ui.js';
 
 import {askAssistant} from './records.js';
+
+const SUBJECT_LIMIT = 180;
+const MESSAGE_LIMIT = 2000;
 
 export function mailWindow(desk, key, editor) {
   const match = /^(message|sentmail|reply|compose|draft)-([a-zA-Z0-9_-]+)$/.exec(key);
@@ -22,7 +25,7 @@ export function mailWindow(desk, key, editor) {
     return {...app, name: 'Re: ' + item.subject, mount: frame => {
       mountEditor(desk, frame, {
         heading: 'Reply to ' + item.from_name, subtitle: item.subject,
-        fields: [{label: 'Message', key: 'text', kind: 'textarea', default: editor?.text, limit: 2000, rows: 7}],
+        fields: [{label: 'Message', key: 'text', kind: 'textarea', default: editor?.text, limit: MESSAGE_LIMIT, rows: 7}],
         submit: 'Send reply',
         save: async ({text}) => {
           await api.post('/api/reply', {email_id: item.id, text}, {silent: true});
@@ -68,10 +71,10 @@ function compose(desk, frame, draft) {
     {label: 'From', key: 'mailbox', kind: 'select', options: ['Personal', 'Team'], default: 'Personal'},
     {label: 'To', key: 'person', kind: 'select', options: people, default: 'manager'},
     {label: 'Cc', key: 'cc', kind: 'select', options: people, optional: true},
-    {label: 'Subject', key: 'subject'},
+    {label: 'Subject', key: 'subject', limit: SUBJECT_LIMIT},
     {label: 'Attach a shared file', key: 'attachment', kind: 'select', optional: true,
       options: docs.map(row => [row.id, row.title])},
-    {label: 'Message', key: 'text', kind: 'textarea', rows: 6, limit: 2000},
+    {label: 'Message', key: 'text', kind: 'textarea', rows: 6, limit: MESSAGE_LIMIT},
   ];
   for (const field of fields) field.default = draft[field.key] ?? field.default;
   const request = desk.command({draft_id: draft.id || ''});
@@ -109,6 +112,29 @@ function compose(desk, frame, draft) {
   const suggestions = el('details', 'desk-suggestions', el('summary', '', 'Draft an update from a record'),
     el('div', 'desk-actions', source, suggest), preview);
   form.elements.text.parentElement.before(suggestions);
+}
+
+function forward(desk, subject, text) {
+  const open = values => desk.windows.open('compose-' + crypto.randomUUID(), undefined, values);
+  const fits = values => values.subject.length <= SUBJECT_LIMIT && values.text.length <= MESSAGE_LIMIT;
+  if (fits({subject, text})) return open({subject, text});
+
+  // Quoting can push an otherwise valid email over the editor and layout limits.
+  const guidance = 'Shorten the subject to 180 characters and the message to 2,000 characters or fewer.';
+  const form = dialog({
+    heading: 'Edit the forwarded email', subtitle: guidance,
+    fields: [
+      {label: 'Subject', key: 'subject', default: subject, limit: SUBJECT_LIMIT},
+      {label: 'Message', key: 'text', kind: 'textarea', default: text, limit: MESSAGE_LIMIT, rows: 10},
+    ],
+    submit: 'Continue to email',
+    save: values => {
+      if (!fits(values)) throw new Error(guidance);
+      // Let the dialog restore focus to Mail before raising the new editor.
+      form.closest('dialog').close();
+      return open(values);
+    },
+  });
 }
 
 export function mail(desk, message) {
@@ -185,8 +211,8 @@ export function mail(desk, message) {
         desk.updateCounts();
       }
     }
-    if (!draft) actions.append(button('Forward', () => desk.windows.open('compose-' + crypto.randomUUID(), undefined,
-      {subject: ('Fwd: ' + item.subject).slice(0, 180), text: ('\n\n— ' + recipient(item) + ' —\n' + body).slice(0, 2000)})));
+    if (!draft) actions.append(button('Forward', () =>
+      forward(desk, 'Fwd: ' + item.subject, '\n\n— ' + recipient(item) + ' —\n' + body)));
   }
   if (message) {
     open(message, true).catch(notifyError);
