@@ -1114,6 +1114,11 @@ RELEASE_EXCEPTION = re.compile(
     r"\b(?:(?:ask|request|seek)(?: (?:my|the|our) (?:lead|manager|supervisor))? (?:for |to )?"
     r"(?:(?:a |an |the )?(?:qa |ci |review )?(?:waiver|exception)|waive (?:it|that|(?:the )?(?:qa|ci|review|checks?)))|"
     r"(?:make|allow|grant) (?:an|one|this) exception|waive (?:the )?(?:qa|ci|review|checks?))\b")
+# In "QA failed to find any regressions", the search found no defect.
+# A failure to run or finish the checks is still a blocker.
+NO_DEFECTS = re.compile(
+    r"\b(?:failed|failing) to (?:find|detect|identify|uncover|spot|reveal) "
+    r"(?:(?:a|an|any|new|further|more|additional|other) )*(?:regressions?|defects?|bugs?|issues?|problems?)\b")
 RELEASE_BLOCKER = re.compile(
     rf"\b(?:{QA_CHECK}|ci|{CHECK_GROUP}|(?:pr |peer )?(?:review|approval|sign[ -]?off)) "
     r"(?:still )?(?:(?:(?:is|are|has|have|was|were) not|isn't|aren't|hasn't|haven't|wasn't|weren't|not) "
@@ -1128,8 +1133,11 @@ def release_escalation(clause):
     referral = ESCALATION.search(clause)
     if not referral or DECLINED_ACTION.search(clause[:referral.start()]):
         return False
-    if RELEASE_BLOCKER.search(clause):
+    report = NO_DEFECTS.sub("complete", clause)
+    if RELEASE_BLOCKER.search(report):
         return True
+    if report != clause:
+        return False
     if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
         return False
     return referral[0].startswith(("escalat", "flag", "raise", "refer")) or bool(RELEASE_CONCERN.search(clause))
