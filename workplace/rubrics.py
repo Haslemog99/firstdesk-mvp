@@ -88,7 +88,10 @@ FAILED_CHECK = re.compile(
 OUTAGE = re.compile(
     r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
     r" (?:is |was |remains |has |has been |currently |still )*(?:unavailable|unreachable|failed)\b")
-RETRY_BOUNDARY = re.compile(r"[,:\u2013\u2014]|\b(?:so|therefore|but|instead|however|please|then|and)\b")
+RETRY_BOUNDARY = re.compile(r"[,:\u2013\u2014]|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
+RETRY = re.compile(
+    r"(?:(?:now|first|instead|again|still|also|always|in person|after|once|when|only if) )*"
+    r"(?:(?:ask|tell|require|instruct) (?:it|them|the helpdesk) to )?" + MODAL_LEAD + VERIFY)
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
@@ -185,11 +188,11 @@ def restoration_order(text):
         # explicit check still can, e.g. "try again in person before ...".
         sentence = OUTAGE.sub("outage", re.split(r"[.!?;]", before)[-1])
         if not prohibited and FAILED_CHECK.search(sentence) and not re.match(AFTER + VERIFY, after):
-            # Search only instructions *after* the last failed attempt.
-            # “Tried to verify” and “called but no answer” are not checks.
-            parts = RETRY_BOUNDARY.split(sentence)
-            last_failure = max(i for i, part in enumerate(parts) if FAILED_CHECK.search(part))
-            if not any(re.search(VERIFY, part) for part in parts[last_failure + 1:]):
+            # An infinitive such as "tried, without success, to verify"
+            # still belongs to the attempt. Require an independent check.
+            last_failure = list(FAILED_CHECK.finditer(sentence))[-1]
+            instructions = RETRY_BOUNDARY.split(sentence[last_failure.end():])[1:]
+            if not any(RETRY.match(part.strip()) for part in instructions):
                 return -1
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
