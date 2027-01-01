@@ -970,12 +970,14 @@ REVIEWED = re.compile(
 CHECK_GROUP = r"(?:(?:required|ci|qa|automated) )*(?:checks?|tests?|jobs?|builds?|stages?)"
 PARTIAL_GROUP = (rf"(?:some|most|a few|a subset|half) (?:of )?"
                  rf"(?:(?:the|these|those|its|our|their|your|my) )?{CHECK_GROUP}")
+UNFINISHED = r"(?:still )?(?:running|in progress|unfinished|ongoing)"
 UNMET_CHECK = re.compile(
     r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't|"
     rf"partial(?:ly)?|incomplete|{PARTIAL_GROUP} (?:(?:are|have) )?(?:green|pass(?:ed|ing)?|successful)|"
     rf"(?:passes|passing|passed) {PARTIAL_GROUP}|"
-    rf"{CHECK_GROUP} (?:(?:is|are|remain|remains) (?:still )?|still )(?:running|in progress|unfinished|ongoing)|"
-    rf"(?:with|despite) (?:(?:some|the) )?{CHECK_GROUP} (?:running|in progress|unfinished|ongoing)|"
+    rf"{CHECK_GROUP} (?:is|are|remain|remains|still) {UNFINISHED}|"
+    rf"(?:with|despite|there (?:is|are|remain|remains)(?: still)?) "
+    rf"(?:(?:any|some|the|a|one|several|more|\d+) )?{CHECK_GROUP} {UNFINISHED}|"
     r"(?:ci|checks?) (?:is |are )?(?:passing|passes|passed|green) (?:only|just) (?!after\b)|"
     r"optional|waiv\w*|denied|declined|rejected|outstanding|queued|requested|requesting|awaiting|"
     r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
