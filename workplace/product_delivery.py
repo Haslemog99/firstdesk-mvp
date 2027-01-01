@@ -417,13 +417,14 @@ VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
                    r"(?:being|getting) (?:hidden|covered|obscured|cut off))\b")
 SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
+    r"(?:making (?:an? )?)?(?:(?:actual|real) )?"
     rf"{PAYMENT_TARGET}(?!{VISIBILITY_LOSS})")
 # Excluding payment qualifies the whole checkout check, even when it
 # follows a keyboard transition. Checking a control without placing a
 # real order still exercises the payment step.
 PAYMENT_EXCLUSION = (
     rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
-    rf"(?:(?:test|check|verify|verifying) )?(?:(?:the|actual|mobile) )*"
+    rf"(?:(?:test|check|verify|verifying) )?(?:(?:the|mobile) )*"
     rf"(?:{PAYMENT_STEP}|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
