@@ -100,7 +100,8 @@ DATED_VALUE = re.compile(
     r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
     r"(?:(?:,? +|[./-])'?(?P<year>\d{4}|\d{2})\b(?![.,]\d))?"
-    r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
+    r"|(?:19|20)\d{2}-\d{2}-\d{2}\b"
+    rf"|{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d|{PAY_UNITS}))"
 )
 
 
