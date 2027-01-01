@@ -977,7 +977,7 @@ UNMET_CHECK = re.compile(
     rf"(?:passes|passing|passed) {PARTIAL_GROUP}|"
     rf"{CHECK_GROUP} (?:is|are|remain|remains|still) {UNFINISHED}|"
     rf"(?:with|despite|there (?:is|are|remain|remains)(?: still)?) "
-    rf"(?:(?:any|some|the|a|one|several|more|\d+) )?{CHECK_GROUP} {UNFINISHED}|"
+    rf"(?:(?:any|some|the|a|one|several|more|0*[1-9]\d*) )?{CHECK_GROUP} {UNFINISHED}|"
     r"(?:ci|checks?) (?:is |are )?(?:passing|passes|passed|green) (?:only|just) (?!after\b)|"
     r"optional|waiv\w*|denied|declined|rejected|outstanding|queued|requested|requesting|awaiting|"
     r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
