@@ -448,24 +448,26 @@ PAYMENT_PREDICATE = re.compile(
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
     r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|go through|opens?|loads?|appears?|"
     r"remains?|stays?|shows?|responds?|fits?|renders?|pass(?:es)?|disappears?|reach(?:es)?|returns?)\b")
-# "Record what the screen shows" reports a separate observation. A
-# coordinated noun ("return flows both work") still shares a predicate
-# with payment. Only a verb with an object or reporting clause ends it.
-FOLLOW_UP = re.compile(
+# "Pass notes" and "return to the cart" can be instructions or part
+# of the subject of "both work". Skip just the possible imperative,
+# then keep looking for a shared predicate up to any reported speech.
+COORDINATED_VERB = re.compile(
+    rf"\b(?:and|or) +{INSTRUCTION_PREFIX}(?:go through|pass|process|open|load|show|return)\b")
+REPORTED_OBSERVATION = re.compile(
     rf"\b(?:and|or) +{INSTRUCTION_PREFIX}"
-    r"(?:go through|pass|process|open|load|show|return|record|save|send|take|share|report|"
-    r"write(?: down)?|note|tell|explain|describe|document|capture|log|summari[sz]e)\b"
-    r"(?= (?:what|whether|how|why|where|which|that|the|an?|my|our|your|it|this|these|those|to|back|"
-    r"screenshots?|recordings?|results?|findings|evidence|logs?|qa)\b| *$)")
+    r"(?:record|save|send|take|share|report|write(?: down)?|note|tell|explain|describe|document|"
+    r"capture|log|summari[sz]e|show|pass)\b"
+    r"(?: (?!and\b|or\b|both\b)[\w'-]+)*? "
+    r"(?:what|whether|how|why|where|which|that|who|showing|if|it|the (?:button|pay|payment|screen))\b")
 
 
 def remove_charge_safeguard(match):
     if match["confirm"]:
         # A consequence of authorising the charge is not a claim to verify.
         qualifier = CHARGE_REASON.split(match["tail"], maxsplit=1)[0]
-        qualifier = FOLLOW_UP.split(qualifier, maxsplit=1)[0]
+        qualifier = REPORTED_OBSERVATION.split(qualifier, maxsplit=1)[0]
         tail = CHARGE_MODIFIERS.sub("", qualifier).strip()
-        if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(tail)):
+        if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(COORDINATED_VERB.sub(" ", tail))):
             return match[0]
     # A wallet name containing "Pay" is part of the safeguard, not a second check.
     return " "
