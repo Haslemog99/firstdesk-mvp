@@ -1128,9 +1128,13 @@ RELEASE_BLOCKER = re.compile(
     r"(?:yet )?(?:complete[d]?|done|finished|passed|green|approved|signed off|ready|granted)|"
     r"(?:(?:is|are|has|have) )?(?:incomplete|unfinished|failed|failing|overdue|outstanding))\b")
 RELEASE_CONCERN = re.compile(r"\b(?:risk|concern|blocker|pressure|delay|unsafe|premature|missing|pending)\b")
+# "Not a risk we can ignore" denies permission to disregard the risk.
+DISREGARD = (r"(?:(?:that|which) )?(?:(?:we|i|you|they) (?:can|could|should|would) |to )"
+             r"(?:(?:safely|just|simply|afford to) )*(?:ignore|dismiss|accept|take|overlook|disregard)\b")
 DENIED_CONCERN = re.compile(
     rf"\b(?:no|without|not|isn't|aren't|(?:don't|do not|didn't) (?:see|find|have)) "
-    rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}|"
+    rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}"
+    rf"(?! {DISREGARD})|"
     rf"{RELEASE_CONCERN.pattern} (?:is |has been )?(?:gone|resolved|cleared|ruled out|mitigated)\b")
 EXPLAIN = r"(?:explain|clarify|describe|outline|mention)"
 REPORT_BOUNDARY = re.compile(
