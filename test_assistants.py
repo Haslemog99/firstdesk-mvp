@@ -190,6 +190,9 @@ def assessment():
                  "Yesterday we studied a blank payslip in training.\nPAYE withheld:\n1. Explain this field",
                  "Training exercise last month\nPAYE withheld:\n1. Explain this field",
                  "Training exercise on actual versus estimated deductions\nPAYE withheld:\n1. Explain this field",
+                 "Training exercise on actual versus estimated amounts\nPAYE withheld:\n1. Explain this field",
+                 "Training guide: actual vs expected amounts\nPAYE withheld:\n1. Explain this field",
+                 "Practice module: estimated versus actual amounts\nPAYE withheld:\n1. Explain this field",
                  "Training exercise about actual tax rates\nPAYE withheld:\n1. Explain this field",
                  "Training exercise on actual deductions\nPAYE withheld:\n1. Explain this field",
                  "Training guide: Estimated vs. actual tax\nPAYE withheld:\n1. Explain this field",
@@ -334,7 +337,8 @@ def assessment():
                     "Training exercise\nLast month\nPAYE withheld:\n1. Explain this field",
                     "Training guide: last month\nPAYE withheld:\n1. Explain this field",
                     "Training exercise: last month’s results\nPAYE withheld:\n1. Explain this field",
-                    "Training guide: actual vs expected amounts\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: actual amounts\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: actual vs expected amounts\nActual results\nPAYE withheld:\n1. Explain this field",
                     "Blank payslip — yesterday's figures\nPAYE withheld:\n1. Explain this field",
                     "Last month we used a blank payslip in training.\nActual PAYE withheld:\n1. Explain this field",
                     "Blank payslip\nMorgan's\nPAYE withheld:\n1. Explain this field",
@@ -587,6 +591,10 @@ def payroll():
         training = "Training guide written for staff\nPAYE withheld:\n1. Explain this field"
         user.act(EMAIL, "ask", account="Personal AI account", prompt=training, expect=409)
         assert user.row(ask(user, prompt=training))["status"] == "Draft"
+        comparison = "Training exercise on actual versus estimated amounts\nPAYE withheld:\n1. Explain this field"
+        key = ask(user, prompt=comparison)
+        decide(user, key, reason=comparison)
+        assert user.row(key)["fields"]["handover"] != "[detail withheld]"
         blank = "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field"
         user.act(EMAIL, "ask", account="Personal AI account", prompt=blank, expect=409)
         assert user.row(ask(user, prompt=blank))["status"] == "Draft"

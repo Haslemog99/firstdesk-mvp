@@ -81,9 +81,9 @@ PAY_SOURCE = re.compile(
 TAX_RESULT = re.compile(r"\b(?:actual|confirmed|recorded)\b")
 ESTIMATE = r"(?:estimated|expected|projected|hypothetical|forecast|predicted|planned|budgeted|illustrative)\b"
 COMPARISON = r" (?:[\w-]+ ){0,3}(?:versus|vs\.?|and|or|compared (?:with|to)) "
-TRAINING_TOPIC = re.compile(
-    rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
-    rf"|{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
+TRAINING_COMPARISON = re.compile(
+    rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b")
+TRAINING_TOPIC = re.compile(rf"{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
 TRAINING_AUDIENCE = re.compile(
     rf"({TRAINING_SOURCE.pattern})(?: (?:written|prepared|created|designed|intended|made|developed|produced))?"
     r" for (?:the |our |new |an? )*(?:staff|employees?)[ \t]*$")
@@ -428,8 +428,12 @@ def instruction_marker(after, amount, continuation, heading):
                     RESULT_HEADING.search(section) or
                     not (TRAINING_SOURCE.search(section) or BLANK_STATEMENT.search(section))):
                 return False
-        if not RESULT_HEADING.search(part) and (TRAINING_SOURCE.search(part) or BLANK_STATEMENT.search(part)):
-            part = TRAINING_TOPIC.sub("", TRAINING_AUDIENCE.sub(r"\1", part))
+        if TRAINING_SOURCE.search(part) or BLANK_STATEMENT.search(part):
+            # A comparison within the topic can itself name amounts. Keep
+            # unqualified "actual results" and separate results lines.
+            part = TRAINING_COMPARISON.sub("", TRAINING_AUDIENCE.sub(r"\1", part))
+            if not RESULT_HEADING.search(part):
+                part = TRAINING_TOPIC.sub("", part)
         if TAX_RESULT.search(part):
             return False
         subject_parts.append(part)
