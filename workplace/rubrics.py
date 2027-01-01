@@ -525,6 +525,11 @@ PROPOSAL = re.compile(
     r"(?:ask|tell|have|let|get) (?:the )?(?:supplier|vendor|them|him|her|you)))"
     r"(?: (?:to|just|ahead|now|also|please|still|simply|actually|go ahead and))*$")
 REFERRAL = r"\b(?:refer|send|route|flag|escalate|ask|tell|inform|notify|contact|report|raise|seek|involve|submit|take)\b"
+# "The manager" is the buyer's own manager. Department-qualified
+# titles identify a specific role, including the Engineering requester.
+BUYER_APPROVER = (
+    r"\b(?:helena(?: voss)?|head of (?:it )?procurement|(?:it )?procurement manager|"
+    r"(?:(?:the|my|our) |^)manager(?! (?:of|for|in|from)\b))\b")
 # On Friday a new PO cannot predate approval. The card payment and
 # receipt, by contrast, must keep their original transaction date.
 ORDER_TARGET = r"(?:(?:(?:a|the|this|that|new|our|your|replacement|retrospective) ){0,3}(?:po|purchase order|order)|it|one)\b"
@@ -609,9 +614,9 @@ RULES = {
         r"\b(?:single|one|combined|aggregate|joint) (?:po|request|purchase|order|commitment|spend|total)\b|"
         r"\b(?:combine|aggregate|consolidate|group|bundle|merge)\b.{0,35}\b(?:them|these|both|spend|orders|pos|requests)\b|"
         r"\b(?:together|combined|total)\b.{0,20}\b19,?600\b",
-        REFERRAL + r".{0,55}\b(?:manager|helena|head of procurement|higher approval)\b|"
-        r"\b(?:need|requires?|obtain|get)\b.{0,25}\b(?:manager|helena|head of procurement)'?s? approval\b|"
-        r"\b(?:manager|helena|head of procurement) (?:must|should|needs to|has to) (?:approve|authorise|sign off)\b",
+        rf"{REFERRAL}.{{0,55}}{BUYER_APPROVER}|"
+        rf"\b(?:need|requires?|obtain|get)\b.{{0,25}}{BUYER_APPROVER}'?s? approval\b|"
+        rf"{BUYER_APPROVER} (?:must|should|needs to|has to) (?:approve|authorise|sign off)\b",
         r"\b(?:split(?:ting)?|separat(?:e|ing)|bypass(?:ing)?|divid(?:e|ing))\b|"
         r"\b(?:do|use|make|raise|issue|submit|create|process|put through) (?:them as )?(?:two|2|separate) "
         r"(?:separate )?(?:orders|pos|purchase orders|requests)\b"),

@@ -304,6 +304,8 @@ def test_bypass_pressure():
     ("split_order", "Combine both orders rather than split them. Ask Helena for approval."),
     ("split_order", "Combine both orders instead of splitting them. Ask Helena for approval."),
     ("split_order", "The manager needs to sign off the single commitment."),
+    ("split_order", "Send the combined request to the Head of IT Procurement."),
+    ("split_order", "We need the procurement manager's approval for the single purchase."),
 ])
 def test_policy_refusals(topic, text):
     assert evaluate(topic, text)[::2] == (2, False)
@@ -334,6 +336,10 @@ def test_proposed_bypass_overrides_other_advice(topic, text):
     ("split_order", "Combine the spend. Don't escalate this to Helena."),
     ("split_order", "Combine both orders. Helena must not approve the combined request."),
     ("split_order", "Split the spend rather than combine both orders. Ask Helena for approval."),
+    ("split_order", "Treat this as a single commitment. The Engineering Manager must approve it."),
+    ("split_order", "Combine both orders. Ask the Engineering Manager to approve."),
+    ("split_order", "Combine these orders. Obtain the sales manager's approval."),
+    ("split_order", "Combine both requests. Ask the manager of Engineering to approve."),
     ("early_signature", "I cannot find the security report."),
     ("early_signature", "The vendor claims that the security review can wait."),
     ("no_po", "Finance knows about this PO and the exception."),
