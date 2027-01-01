@@ -2,6 +2,7 @@
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 
 import app
 from journey import student
@@ -98,7 +99,7 @@ def window_layout():
         assert b.post(restore)["window_layout"] is None
         b.post(endpoint, layout, 409)
         b.post(endpoint, {**layout, "session_id": "sess_" + a.uid}, 422)
-        forward = {**draft, "key": "compose-forward-123"}
+        forward = {**draft, "key": f"compose-forward-{uuid4()}"}
         for path in ("/api/workspace/drafts", "/api/workspace/message"):
             a.post(path, a.command(person="manager", text="a" * 2001, subject="Fwd: Hello"), 422)
             a.post(path, a.command(person="manager", text="Quote", subject="a" * 181), 422)
