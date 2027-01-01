@@ -100,6 +100,10 @@ export class Windows {
   saving = false;
   constructor(icon) {
     this.icon = icon;
+    window.addEventListener('pagehide', () => this.flush());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.flush();
+    });
     new ResizeObserver(() => this.frames.forEach(place)).observe(stage);
     document.addEventListener('keydown', event => this.keyboard(event));
     document.addEventListener('keyup', event => {
@@ -131,14 +135,16 @@ export class Windows {
       if (this.apps.get(item.key)?.mount && !this.frames.has(item.key)) this.create(item.key, item);
     }
     this.paint();
+    this.savedLayout = layout ? JSON.stringify(this.layout()) : null;
     if (!layout) this.open('inbox');
     else (this.front?.body || byId('startKey')).focus({preventScroll: true});
   }
 
   reset() {
+    this.flush();
     this.dismiss();
     this.runId = null;
-    this.pending = null;
+    this.savedLayout = null;
     this.shown = null;
     for (const frame of this.frames.values()) frame.dispose?.();
     this.frames.clear();
@@ -148,18 +154,33 @@ export class Windows {
     for (const id of ['running','shortcuts','deskNav','switcher']) byId(id).replaceChildren();
   }
 
-  async save() {
-    if (!this.runId) return;
+  layout() {
     const windows = [...this.frames.values()].map(({key, rect, mode, element}) =>
       ({key, ...rect, mode, minimized: element.hidden}));
-    this.pending = {run_id: this.runId, windows};
+    return {run_id: this.runId, windows};
+  }
+
+  save() {
+    if (!this.runId) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.flush(), 500);
+  }
+
+  async flush() {
+    if (!this.saveTimer) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.pending = this.layout();
     if (this.saving) return;
     this.saving = true;
     while (this.pending) {
       const layout = this.pending;
       this.pending = null;
+      const serialized = JSON.stringify(layout);
+      if (serialized === this.savedLayout) continue;
       try {
-        await api.post('/api/workspace/layout', layout, {silent: true});
+        await api.post('/api/workspace/layout', layout, {silent: true, keepalive: true});
+        if (this.runId === layout.run_id) this.savedLayout = serialized;
       } catch (error) {
         if (this.runId === layout.run_id) toast('Could not save the window layout.', 'error');
       }

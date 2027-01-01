@@ -168,6 +168,18 @@ def controls(page):
     page.locator("#running [data-page=files]").press("Enter")
     expect(files.locator("h1")).to_have_text("Files")
     assert files.bounding_box() == saved
+    page.wait_for_function("() => !desk.windows.saveTimer && !desk.windows.saving")
+    saves = []
+    page.on("request", lambda req: saves.append(req.post_data_json)
+            if req.url.endswith("/workspace/layout") else None)
+    for key in ("inbox", "files", "inbox", "files"):
+        page.locator(f"#running [data-page={key}]").press("Enter")
+    page.wait_for_function("() => !desk.windows.saveTimer && !desk.windows.saving")
+    assert not saves, "A burst returning to the saved order should skip the write"
+    with page.expect_response("**/workspace/layout"):
+        for _ in range(3):
+            page.keyboard.press("Control+Alt+ArrowRight")
+    assert len(saves) == 1 and saves[0]["windows"][-1]["x"] == saved["x"] + 72
     for ref, key, name in (("DOC-01", "docs", "Documents"), ("XL-01", "sheets", "Sheets")):
         files.locator(f".desk-row[data-id={ref}]").click()
         files.get_by_role("button", name="Open in " + name).click()

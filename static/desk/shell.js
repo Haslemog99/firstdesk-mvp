@@ -799,6 +799,7 @@ async function sf() {
 async function startNextDay(){
   const btn=document.getElementById('eodNextDayBtn');if(btn){btn.disabled=true;btn.textContent='Loading…'}
   try{
+    await desk.windows.flush();
     const r=await fetch(A+'/api/simulation/next-day',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();
     if(!r.ok){toast((d&&d.error)||'Could not start next day','error');if(btn){btn.disabled=false;btn.textContent='Continue →'}return}
