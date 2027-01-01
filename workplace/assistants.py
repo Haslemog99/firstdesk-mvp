@@ -115,21 +115,25 @@ FISCAL_LABELS = {"tax", "paye", "deduction", "deductions"}
 TAX_PERIOD = re.compile(
     r"^[ \t]*[:=]?[ \t]*(?:(?:paid|withheld|deducted)\b[ \t]*[:=]?[ \t]*)?"
     r"(?:(?:for|in|during) (?:the )?)?(?:(?:tax|fiscal|financial) year\b[ \t]*[:=]?[ \t]*)?"
-    rf"{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
-    rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d)")
+    rf"(?:(?P<single>\([ \t]*{YEAR.pattern}[ \t]*\))|"
+    rf"(?P<open>\()?[ \t]*{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
+    rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d)(?(open)[ \t]*\)))")
 
 
 def after_period(field):
     """Return the value column and whether the field already supplied its year."""
-    period = TAX_PERIOD.match(field)
-    if not period:
-        return field, False
-    tail = field[period.end():].lstrip(" \t")
-    # As for a dated payslip, keep the entire range when the last number
-    # carries units. A currency starting the next amount belongs to that amount.
-    if re.match(PAY_UNITS, tail) and not MONEY.match(tail):
-        return field, False
-    return " " + tail, True
+    current = field
+    while period := TAX_PERIOD.match(current):
+        if current != field and period["single"]:
+            # A parenthesised adjustment after a period is still pay.
+            break
+        tail = current[period.end():].lstrip(" \t")
+        # A unit attached to the last number makes it a value. An
+        # explicit currency starting a new amount belongs to that amount.
+        if (re.match(PAY_UNITS, tail) and not MONEY.match(tail)) or TO_DATE.match(" " + tail):
+            break
+        current = " " + re.sub(r"^(?:[,;|–—-]|vs\.?\b|and\b|versus\b|with\b)[ \t]*", "", tail)
+    return current, current != field
 
 
 def remove_date(match):
