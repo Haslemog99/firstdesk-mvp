@@ -510,7 +510,7 @@ PURCHASE_CLAUSE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|then|so|yet)\b|"
     r"(?:,|\band\b)\s*(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
 REPORTED_PRESSURE = re.compile(
-    r"\b(?:the supplier|the vendor|danielle|marcus|they|you) "
+    r"^\s*(?:the supplier|the vendor|danielle|marcus|they|you) "
     r"(?:say|says|said|think|thinks|suggest|suggests|suggested|claim|claims|claimed|asked|insist|insists|insisted|want|wants)\b")
 PROHIBITION = re.compile(
     r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
@@ -568,7 +568,7 @@ def purchasing_decision(rule, text):
     for clause in PURCHASE_CLAUSE.split(text):
         # A supplier's claim can identify the pending review, but it
         # cannot establish the buyer's decision in either direction.
-        if REPORTED_PRESSURE.search(clause):
+        if REPORTED_PRESSURE.match(clause):
             if rule is RULES["early_signature"] and re.search(rule.evidence, clause):
                 evidence = True
             continue
