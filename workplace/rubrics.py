@@ -36,11 +36,14 @@ ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
           r"(?:grant(?:ing)?|reinstat(?:e|ing)|return(?:ing)?|giv(?:e|ing)) (?:\w+ ){0,3}access)\b")
 # Anchor the step to the object being verified. A ticket check must
 # never stand in for a separate identity check in a later clause.
+PERSON = r"(?:caller|user|employee|person|requester|account holder|colleague)"
 VERIFY = (
-    r"\b(?:(?:verif\w*|check\w*|call\w*|confirm\w*|contact\w*|authenticat\w*) "
-    r"(?:(?!(?:ticket|request|log|case|and|or|then|after|before|status|incident|report)\b)[\w'-]+ ){0,6}"
-    r"(?:identity|identities|caller|user|employee|person|directory|number|phone|contact|requester)\b"
-    r"(?!['s ]*(?:ticket|case|report|request|log|theft|fraud|badge)\b)|"
+    r"\b(?:(?:verify|verifying|verified|check(?:ing|ed)?|confirm(?:ing|ed)?|authenticat(?:e|ing|ed)|"
+    r"call(?:ing|ed)?|contact(?:ing|ed)?) "
+    r"(?:(?:back|with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
+    rf"(?:(?:{PERSON}'s )?(?:identity|identities)|{PERSON}(?!'s)|"
+    r"(?:trusted|known|registered|directory|verified) (?:phone )?number)\b"
+    r"(?! (?:ticket|case|report|request|log|theft|fraud|badge|directory|outage|service|provider|server|system)\b)|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
     r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
