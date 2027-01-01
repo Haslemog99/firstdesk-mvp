@@ -98,6 +98,8 @@ def language():
         ("restore", "Call the number listed in the company directory before restoring access."),
         ("restore", "Call the original requester on the directory number before restoring access."),
         ("restore", "Verify identity independently before restoring access."),
+        ("restore", "Verify identity promptly before restoring access."),
+        ("restore", "No answer, verify identity immediately then restore access."),
         ("restore", "Don't call the number from the email. Verify identity in person before restoring access."),
         ("restore", "Call the directory number and log it in the ticket before restoring access."),
         ("restore", "Call the number from our company directory to discuss the ticket before restoring access."),

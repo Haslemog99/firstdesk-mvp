@@ -53,7 +53,8 @@ UNTRUSTED_SOURCE = re.compile(
 TARGET_END = (
     r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
     r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|"
-    r"independently|separately|securely|carefully|personally|properly|thoroughly|successfully|this (?:morning|afternoon|evening))\b)")
+    r"immediately|promptly|independently|separately|securely|carefully|personally|properly|thoroughly|"
+    r"successfully|this (?:morning|afternoon|evening)|next (?:day|week|month))\b)")
 VERIFY = (
     r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
     r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
