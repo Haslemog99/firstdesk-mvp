@@ -80,9 +80,13 @@ PAY_SOURCE = re.compile(
     r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales|handbooks?|manuals?|guides?|polic(?:y|ies))\b)")
 TAX_RESULT = re.compile(r"\b(?:actual|confirmed|recorded)\b")
 ESTIMATE = r"(?:estimated|expected|projected|hypothetical|forecast|predicted|planned|budgeted|illustrative)\b"
-COMPARISON = r" (?:[\w-]+ ){0,3}(?:versus|vs\.?|and|or|compared (?:with|to)) "
+# Only compare the same subject. "Actual results and planned next steps"
+# has two different subjects, so the first label still identifies a result.
+COMPARISON = r" (?:versus|vs\.?|and|or|compared (?:with|to)) "
 TRAINING_COMPARISON = re.compile(
-    rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b")
+    rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
+    rf"|\bactual (?P<metric>[\w-]+){COMPARISON}{ESTIMATE} (?P=metric)\b"
+    rf"|\b{ESTIMATE} (?P<estimate>[\w-]+){COMPARISON}actual (?P=estimate)\b")
 TRAINING_TOPIC = re.compile(rf"{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
 TRAINING_AUDIENCE = re.compile(
     rf"({TRAINING_SOURCE.pattern})(?: (?:written|prepared|created|designed|intended|made|developed|produced))?"

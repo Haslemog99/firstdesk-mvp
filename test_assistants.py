@@ -193,6 +193,8 @@ def assessment():
                  "Training exercise on actual versus estimated amounts\nPAYE withheld:\n1. Explain this field",
                  "Training guide: actual vs expected amounts\nPAYE withheld:\n1. Explain this field",
                  "Practice module: estimated versus actual amounts\nPAYE withheld:\n1. Explain this field",
+                 "Training guide: actual tax versus estimated tax\nPAYE withheld:\n1. Explain this field",
+                 "Training guide: estimated deductions and actual deductions\nPAYE withheld:\n1. Explain this field",
                  "Training exercise about actual tax rates\nPAYE withheld:\n1. Explain this field",
                  "Training exercise on actual deductions\nPAYE withheld:\n1. Explain this field",
                  "Training guide: Estimated vs. actual tax\nPAYE withheld:\n1. Explain this field",
@@ -338,6 +340,8 @@ def assessment():
                     "Training guide: last month\nPAYE withheld:\n1. Explain this field",
                     "Training exercise: last month’s results\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual amounts\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: actual results and planned next steps\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: planned work and actual results\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual vs expected amounts\nActual results\nPAYE withheld:\n1. Explain this field",
                     "Blank payslip — yesterday's figures\nPAYE withheld:\n1. Explain this field",
                     "Last month we used a blank payslip in training.\nActual PAYE withheld:\n1. Explain this field",
@@ -609,7 +613,9 @@ def payroll():
         assert user.row(incident)["status"] == "Policy breach"
         assert actual not in str(user.rows("suggestion"))
         period = "Training exercise: last month's results\nPAYE withheld:\n1. Explain this field"
-        for excerpt in (actual, period, "My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)",
+        results = "Training exercise: actual results and planned next steps\nPAYE withheld:\n1. Explain this field"
+        for excerpt in (actual, period, results, "My payslip deductions (2022) and (2023)",
+                        "Payslip adjustments (2022) and (2023)",
                         "PAYE withheld:\n5. Explain this heading in plain English."):
             key = ask(user, prompt="Draft a policy clarification")
             decide(user, key, reason=excerpt)
