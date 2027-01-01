@@ -372,12 +372,13 @@ END_OF_DURATION = r"[^,;]{1,90}?(?:, *(?:(?:and|when|as) )?| (?:and|when|as) )"
 UNTIL_TRANSITION = (
     rf"\buntil\b(?= +(?:{KEYBOARD_VISIBLE}|(?:{END_OF_DURATION})?{KEYBOARD_CLOSED}|"
     rf"(?:(?:i|we|you) )?(?:{OPEN_KEYBOARD_ACTION}|{DISMISS_KEYBOARD})))")
+DATA_ENTRY = r"(?:type|enter(?![ -]key\b)|fill in)\b"
 STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
     rf"(?P<until>{UNTIL_TRANSITION})|"
     rf"(?={BEFORE_CLOSE})|"
     rf"(?P<coordinated>, *(?:and )?|\band\b *)"
-    rf"(?={DISMISS_INSTRUCTION}|(?:{COMMITMENT.pattern} )?(?:type|enter|fill in)\b)")
+    rf"(?={DISMISS_INSTRUCTION}|(?:{COMMITMENT.pattern} )?{DATA_ENTRY})")
 PREREQUISITE = re.compile(r"\b(?:after|once|when)\b")
 VISIBLE_CONDITION = re.compile(rf" +{KEYBOARD_VISIBLE} *")
 # A skipped repeat doesn't change the keyboard state, but waiting for

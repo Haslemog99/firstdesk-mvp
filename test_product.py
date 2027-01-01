@@ -432,6 +432,10 @@ def launch(u):
     ("Check Pay on mobile with the keyboard closed and type a shipping address with the keyboard open.", False),
     ("On mobile enter the shipping address with the keyboard open, then check Pay.", True),
     ("Check Pay on mobile with the keyboard open, then enter the postcode with the keyboard closed.", True),
+    ("Verify Pay and Enter key remain visible on mobile with the keyboard open.", True),
+    ("Check that Pay and the Enter key stay visible on a phone with the keyboard up.", True),
+    ("Verify Pay and Enter key remain visible on mobile with the keyboard closed.", False),
+    ("Check Pay on a phone with the keyboard closed and enter a postcode with it open.", False),
     ("Check Pay on mobile with the keyboard closed. Instead, verify Pay on a phone with the keyboard up.", True),
     ("On mobile with the keyboard open test checkout but don't confirm payment through Apple Pay "
      "and Google Pay works.", False),
