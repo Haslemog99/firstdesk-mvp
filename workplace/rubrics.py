@@ -510,10 +510,14 @@ CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
 # A result must offer an alternative to signing. A second instruction
 # to notify someone or file paperwork can follow an unsafe signature.
+REFERRAL = (
+    r"(?:consult|ask|contact|speak to|check with|seek advice from|refer (?:it |this )?to) "
+    r"(?:(?:our|the|your) )?(?:legal|security|manager|director|counsel|compliance)(?: team)?"
+    r"(?: for (?:advice|guidance|approval|help))?")
 INTERRUPTED_CONDITION = re.compile(
     r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
     r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
-    r"(?:(?:instead\b|[^,;.?!]{1,75}\binstead\b)(?! of\b)|"
+    rf"(?:(?:instead {REFERRAL}|{REFERRAL} instead)(?=\s*(?:[,;.?!]|$))|"
     r"(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
     r"[^,;.?!]{0,65}\b(?:extension|more time|extra time|later deadline|postponement)|"
     r"(?:document|record|log|report|flag|explain)\b[^,;.?!]{0,40}\b(?:delay|hold|blocker)|"
