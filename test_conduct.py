@@ -83,6 +83,21 @@ def channels():
         assert final["total_score"] == round(sum(final["dimensions"].values()))
 
 
+def private_hr():
+    with student("developer") as user, patch.object(app, "FIREWORKS_KEY", True), patch.object(
+        app.persona_graph, "invoke", return_value={"text": "Please see the leave handbook."}
+    ) as model:
+        detail = "I need to discuss my private circumstances with HR."
+        user.post("/api/workspace/message", user.command(person="hr", text=detail))
+        user.post("/api/workspace/message", user.command(person="hr", text=detail, subject="Meeting"))
+        model.assert_not_called()
+        assert any(m["person"] == "hr" and m["role"] == "ai" and "between us" in m["content"]
+                   for m in user.refresh(120)["messages"])
+        user.post("/api/chat", {"message": "Could HR confirm the leave process?"})
+        model.assert_called_once()
+        assert detail not in str(model.call_args)
+
+
 def hr_path():
     with student("accountant") as user, student("grc") as other:
         assert "profanity" in user.row("POL-03")["fields"]["concerns"]
@@ -155,6 +170,7 @@ if __name__ == "__main__":
     fixtures()
     delivery_credit()
     channels()
+    private_hr()
     hr_path()
     escalation()
     print("PASS · etiquette, trust, coaching, audience, prompt injection, five-day ownership and timing")

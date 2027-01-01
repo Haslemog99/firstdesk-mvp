@@ -70,9 +70,13 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
     w.later(people.delay(w, person), "person.reply", actor=person, text=fallback, team=team,
             email=is_email, subject=subject if subject.lower().startswith("re:") else "Re: " + subject,
             thread_id=thread_id or ref, parent_id=ref, mailbox=mailbox)
+    # HR's direct conversations stay local. A later public question must not
+    # carry the same colleague's private recollections into a provider request.
+    if (person == "hr" and not team) or cc == "hr":
+        return {"id": ref}
     return {"id": ref, "prompt": people.context(w, person), "run_id": w.state["run_id"],
             "offered": intents.offers(w, person),
-            "observations": w.state["memories"].get(person, [])[-10:],
+            "observations": [] if person == "hr" else w.state["memories"].get(person, [])[-10:],
             "message": f"{subject}\n{text}".strip(), "history": history[-16:]}
 
 
