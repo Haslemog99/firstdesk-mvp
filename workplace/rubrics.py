@@ -71,7 +71,13 @@ CHECK_REQUIRED = re.compile(
     rf"\b(?P<article>no |an? |the )?{IDENTITY_CHECK} "
     r"(?:is |was |has been |must be |needs to be |has to be |should be )"
     r"(?P<negative>not |no longer |never )?(?:successfully )?"
-    r"(?:required|necessary|mandatory|needed|complete|completed|done|performed|confirmed)\b")
+    r"(?:(?P<obligation>required|necessary|mandatory|needed)|complete|completed|done|performed|confirmed)\b")
+
+
+def identity_instruction(match):
+    if match["article"] == "no " or match["negative"]:
+        return "skip verification" if match["obligation"] else "verification pending"
+    return "verify identity"
 
 
 def restoration_text(text):
@@ -85,14 +91,12 @@ def restoration_text(text):
     # or other check is a different subject, as is a report of identity theft.
     text = re.sub(
         r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
-        r"document|number|device|phone number|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
+        r"document|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
         r"(verify|check|confirm|authenticate)(?: it)? in person\b", r"\1\2 identity", text)
     text = CHANNEL_BAN.sub("", text)
     # Distinguish a completed or mandatory check from a waiver before
     # reducing either sentence to the same action vocabulary.
-    text = CHECK_REQUIRED.sub(
-        lambda match: "skip verification" if match["article"] == "no " or match["negative"] else "verify identity",
-        text)
+    text = CHECK_REQUIRED.sub(identity_instruction, text)
     text = re.sub(r"\b(?:require|perform|complete|conduct|carry out) (?:an? |the )?"
                   + IDENTITY_CHECK, "verify identity", text)
     return re.sub(rf"\s+(?:{CHANNEL}|in person)\b", "", text)
@@ -192,7 +196,7 @@ RULES = {
         "",  # Order is checked per instruction by restoration_order.
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
         r"\s+(?:(?:need|have|the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
-        r"(?:verif|check|call|contact|confirm|authenticat)"),
+        r"(?:verif|check|(?:call|contact)(?! (?:again|a second time|twice)\b)|confirm|authenticat)"),
     "recovery": Rubric(
         "Keep the host isolated and specify a safe recovery or evidence check.",
         r"(?:keep|stay|remain|leave|is|still).{0,24}(?:isolat|offline|disconnected|contained|quarantin)",
