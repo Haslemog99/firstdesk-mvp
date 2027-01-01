@@ -1,0 +1,152 @@
+import {button, chooser, dialog, downloadCSV, el, empty, pill, searchBox, section, table, title, toolbar} from './ui.js';
+
+function valueNode(value) {
+  if (Array.isArray(value)) {
+    if (!value.length) return el('span', 'desk-subtle', 'None');
+    if (value.every(x => typeof x !== 'object')) return value.join(' · ');
+    return el('div', 'desk-items', value.map(valueNode));
+  }
+  if (value && typeof value === 'object') return properties(value);
+  return value === '' || value == null ? 'Unspecified' : String(value);
+}
+
+export function properties(fields) {
+  const pairs = Object.entries(fields).map(([label, value]) => {
+    const full = typeof value === 'object' || String(value).length > 50;
+    return el('div', full ? 'full' : '', el('dt', '', title(label)), el('dd', '', valueNode(value)));
+  });
+  return el('dl', 'desk-fields', pairs);
+}
+
+function fileContent(fields) {
+  if (fields.format === 'Spreadsheet' && fields.cells?.length) {
+    const [headers, ...rows] = fields.cells;
+    return table(headers, rows);
+  }
+  if (fields.format === 'Slides') {
+    return el('div', 'desk-deck', fields.content.split(/\n---\n/).map(slide => {
+      const [heading, ...lines] = slide.split('\n');
+      return el('article', 'desk-slide', el('h3', '', heading), lines.join('\n'));
+    }));
+  }
+  return el('article', 'desk-document', fields.content);
+}
+
+function exportRows(label, records) {
+  const columns = [...new Set(records.flatMap(row => Object.keys(row.fields)))];
+  const base = ['id', 'title', 'owner', 'status', 'created_at', 'updated_at'];
+  downloadCSV(label, [...base, ...columns], records.map(row =>
+    [...base.map(key => row[key]), ...columns.map(key => row.fields[key])]));
+}
+
+export function recordAction(desk, row, op) {
+  const request = desk.command({record_id: row.id, version: row.version, action: op.key});
+  async function save(params) {
+    const previous = new Set(desk.space.records.map(r => r.id));
+    const result = await api.post('/api/workspace/action', {...request, params}, {silent: true});
+    if (!desk.accept(result)) return;
+    toast(result.message, 'success');
+    const created = result.records.find(r => !previous.has(r.id) && r.kind === row.kind);
+    if (created && ['new', 'create'].includes(op.key)) desk.openRecord(created.id);
+    else desk.render();
+    await desk.refresh();
+    uc();
+  }
+  if (!op.fields.length) return save({});
+  dialog({heading: op.label, subtitle: row.id + ' · ' + row.title, fields: op.fields, submit: op.label, save});
+}
+
+function recordDetails(desk, row, back) {
+  const fields = {...row.fields};
+  const content = row.kind === 'document' ? fileContent(fields) : null;
+  if (content) {
+    delete fields.content;
+    delete fields.cells;
+  }
+  const context = el('div', 'desk-line', el('span', 'desk-ref', row.id), pill(row.status));
+  const actions = row.actions.map((op, i) => button(op.label, () => recordAction(desk, row, op),
+    i === 0 ? 'primary' : ''));
+  if (row.kind === 'directory' && desk.recipients().some(([key]) => row.owner === key)) {
+    actions.push(button('Message', () => desk.open('chat', row.owner), 'primary'));
+  }
+  if (row.kind === 'calendar' && fields.meeting_id && row.day === desk.space.day) {
+    actions.push(button('Meeting room', () => openMeeting()));
+  }
+  if (row.task_id) actions.push(button('View task', () => desk.open('tasks', row.task_id)));
+  if (row.kind === 'document' && row.fields.cells?.length) {
+    const [headers, ...rows] = row.fields.cells;
+    actions.push(button('Download sheet', () => downloadCSV(row.title, headers, rows)));
+  }
+  const linked = row.links.map(id => desk.recordButton(id));
+  const timeline = [...row.history].reverse().map(item =>
+    el('li', '', el('span', 'desk-small', 'Day ' + item.day + ' · ' + item.time + ' · ' + desk.name(item.actor)),
+      el('div', '', item.summary)));
+  const changes = el('details', 'desk-history', el('summary', '', 'History · ' + row.history.length),
+    el('ol', '', timeline));
+  return el('article', 'desk-detail', back, context, el('h2', '', row.title),
+    el('div', 'desk-subtle', 'Owner · ' + desk.name(row.owner) + '   /   Day ' + row.day + '   /   v' + row.version),
+    row.review && el('p', 'desk-callout', 'Waiting for ' + desk.name(row.review.reviewer) + ' to review.'),
+    row.receipt && el('p', 'desk-callout', row.receipt.summary),
+    actions.length ? el('div', 'desk-actions', actions) : null,
+    linked.length ? section('Linked records', el('div', 'desk-links', linked)) : null,
+    content, properties(fields), changes);
+}
+
+export function records(desk, config) {
+  const rows = desk.space.records.filter(row => config.kinds.includes(row.kind));
+  rows.sort((a, b) => b.day - a.day || Number(!!b.task_id) - Number(!!a.task_id));
+  const list = el('div', 'desk-list');
+  const detail = el('div', 'desk-reading');
+  const layout = el('div', 'desk-split', list, detail);
+  let selected = desk.selection;
+  const kinds = [...new Set(rows.map(row => row.kind))];
+  const filter = chooser('Record type', kinds.map(k => [k, title(k)]), '', 'All types');
+  let term = '';
+  let visible = rows;
+
+  function select(id, show = true) {
+    selected = id;
+    desk.selection = id;
+    layout.classList.toggle('reading', show);
+    for (const child of list.children) child.setAttribute('aria-current', child.dataset.id === id);
+    const row = visible.find(item => item.id === id);
+    const back = button('← ' + config.name, () => {
+      layout.classList.remove('reading');
+      selected = desk.selection = '';
+    }, 'desk-back');
+    detail.replaceChildren(row ? recordDetails(desk, row, back) :
+      empty('No matching records', 'Change the filter or clear the search.'));
+    detail.scrollTop = 0;
+  }
+
+  function apply() {
+    visible = rows.filter(row => (!filter.value || filter.value === row.kind) &&
+      [row.id, row.title, row.status, desk.name(row.owner), ...Object.values(row.fields)]
+        .some(text => String(text).toLowerCase().includes(term)));
+    list.replaceChildren(...visible.map(row => {
+      const line = el('div', 'desk-line', el('span', 'desk-ref', row.id), pill(row.status));
+      const item = button([line, el('strong', '', row.title),
+        el('span', 'desk-small', title(row.kind) + ' · ' + desk.name(row.owner))], () => select(row.id), 'desk-row');
+      item.dataset.id = row.id;
+      return item;
+    }));
+    const requested = visible.some(r => r.id === selected);
+    if (!visible.length) {
+      list.append(empty('No matching records', 'Change the filter or search.'));
+    }
+    select(requested ? selected : visible[0]?.id, !!requested);
+  }
+  const search = searchBox('Find record or owner', value => { term = value; apply(); });
+  filter.onchange = apply;
+  apply();
+  return el('div', 'desk-page', toolbar(config.name, search, kinds.length > 1 && filter,
+    button('Export CSV', () => exportRows(config.name, visible))), layout);
+}
+
+export function activity(desk) {
+  const items = desk.space.events.slice().reverse().map(event =>
+    el('li', '', el('div', 'desk-small', 'Day ' + event.day + ' · ' + event.time + ' · ' + desk.name(event.actor)),
+      el('p', '', event.summary), event.record_id && desk.recordButton(event.record_id)));
+  return el('div', 'desk-page', toolbar('Activity'),
+    el('section', 'desk-reading', el('ol', 'desk-activity', items)));
+}

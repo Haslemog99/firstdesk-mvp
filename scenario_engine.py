@@ -48,7 +48,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable, Optional, Sequence
+from typing import Any, Optional, Sequence
 
 import httpx
 
@@ -772,7 +772,6 @@ class Materializer:
         company = template.company
 
         emails_to_insert = []
-        now = datetime.utcnow().strftime("%H:%M")
         for e in template.emails:
             persona = self._persona_for(cfg, e["from_role_key"])
             eid = f"e_{uuid.uuid4().hex[:6]}"
@@ -998,7 +997,12 @@ class ScenarioEngine:
         for entry in ledger.get("seen", []):
             if entry.get("career") == career:
                 seen.add(entry.get("scenario_id"))
-        cursor = self.scenarios_col.find({"career": career}, {"_id": 0})
+        # Private imports, including older records without a submitter field,
+        # must never enter the shared scenario pool.
+        cursor = self.scenarios_col.find({
+            "career": career, "submitted_by": {"$exists": False},
+            "source_job_ext_id": {"$not": {"$regex": "^user:"}},
+        }, {"_id": 0})
         candidates = [s for s in cursor if s["scenario_id"] not in seen]
         if not candidates:
             return None

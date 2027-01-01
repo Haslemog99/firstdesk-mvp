@@ -1,0 +1,153 @@
+"""Mongo adapter. No replica set or external queue is needed for the simulator."""
+from __future__ import annotations
+
+from threading import RLock
+from bson import BSON
+from pymongo.errors import DuplicateKeyError
+
+from tool_dispatch import ActionError, require
+from .engine import Workspace, new_state
+
+
+# Bound memory while serializing delivery and resets on the single-worker app.
+_locks = [RLock() for _ in range(128)]
+
+
+def simulation_lock(simulation_id):
+    return _locks[hash(simulation_id) % len(_locks)]
+
+
+class Store:
+    def __init__(self, db, simulation_id, session_id):
+        self.db = db
+        self.simulation_id = simulation_id
+        self.session_id = session_id
+        self.collection = db["workspaces"]
+        self.lock = simulation_lock(simulation_id)
+
+    def apply(self, session, people, seed_day, *, clock, command=None, run_id=None,
+              request_id=None, now=None):
+        """Commit all record changes once, then flush projections in order.
+
+        A crash between writes leaves an entry to replay on the next read.
+        IDs stay stable across replays. Clients must send the version they saw.
+        """
+        generation = session.get("run_id") or session["started_at"]
+        require(not run_id or run_id == generation, "This simulation has changed. Reopen the desktop.")
+        with self.lock:
+            active = self.db["sessions"].find_one(
+                {"session_id": self.session_id, "sim_id": self.simulation_id},
+                {"run_id": 1, "started_at": 1, "current_day": 1},
+            )
+            require(active and (active.get("run_id") or active.get("started_at")) == generation
+                    and active.get("current_day", 1) == session.get("current_day", 1),
+                    "Your desk has changed. Refresh to continue.")
+            for _ in range(4):
+                previous = self.collection.find_one({"_id": self.simulation_id})
+                state = previous or new_state(
+                    self.simulation_id, generation, session["career"], people,
+                    session["company"], session["title"],
+                )
+                require(state["run_id"] == generation, "Refresh to open the current simulation.")
+                state["level"] = session.get("experience_level", "studied")
+                workspace = Workspace(state, now=now, clock=clock)
+                while workspace.day < session.get("current_day", 1):
+                    workspace.day += 1
+                    state["day"] = workspace.day
+                    with workspace.acting("system"):
+                        workspace.tick()
+                        seed_day(workspace)
+                    workspace.changed = True
+                workspace.tick()
+                result = None
+                if command and (not request_id or request_id not in state["handled"]):
+                    result = command(workspace)
+                    if request_id:
+                        state["handled"].append(request_id)
+                        del state["handled"][:-100]
+                        workspace.changed = True
+                if workspace.changed:
+                    version = state["revision"]
+                    state["revision"] += 1
+                    require(len(BSON.encode(state)) < 15_000_000, "Workspace storage limit reached.")
+                    if previous is None:
+                        try:
+                            self.collection.insert_one(state)
+                        except DuplicateKeyError:
+                            continue
+                    else:
+                        saved = self.collection.replace_one(
+                            {"_id": self.simulation_id, "run_id": generation, "revision": version},
+                            state,
+                        )
+                        if not saved.matched_count:
+                            continue
+                if state["outbox"]:
+                    for item in state["outbox"]:
+                        self.deliver(item, generation)
+                    self.collection.update_one(
+                        {"_id": self.simulation_id, "run_id": generation},
+                        {"$pull": {"outbox": {"id": {"$in": [i["id"] for i in state["outbox"]]}}}},
+                    )
+                    state["outbox"] = []
+                return workspace, result
+        raise ActionError("A colleague is editing this workspace. Please try again.")
+
+    def deliver(self, item, run_id):
+        data = item["data"]
+        kind = item["kind"]
+        key = item["id"]
+        scope = {"simulation_id": self.simulation_id}
+        base = {**scope, "id": key, "day": item["day"], "run_id": run_id,
+                "created_at": item["at"], "ts": item["at"], "time": item["time"]}
+
+        def insert(collection, **fields):
+            self.db[collection].update_one(
+                {**scope, "_id": f"{self.simulation_id}:{key}"},
+                {"$setOnInsert": {**base, **fields}}, upsert=True,
+            )
+
+        if kind == "email":
+            defaults = {"read": False, "replied": False, "priority": "medium", "to": "you",
+                        "category": "workspace", "requires_action": False}
+            insert("emails", **{**defaults, **data})
+        elif kind == "message":
+            insert("agent_memory", session_id=self.session_id, **data)
+        elif kind == "channel":
+            insert("slack_messages", system=True, **data)
+        elif kind == "sent":
+            insert("sent_mail", **data)
+        elif kind == "task":
+            defaults = {
+                "status": "pending", "review_status": "open", "points": 10, "owner": "you",
+                "expected_artifacts": ["workspace_record:" + data["record_id"]],
+            }
+            insert("tasks", **{**defaults, **data})
+        elif kind == "action":
+            insert("user_actions", kind="workspace", tool=data["tool"],
+                   record_id=data["record_id"], action=f"tool:{data['tool']}:{data['action']}")
+        elif kind == "journal":
+            self.db["spreadsheets"].update_one(
+                {**scope, "journal_entries.ref": {"$ne": data["ref"]}},
+                {"$push": {"journal_entries": data["journal"],
+                           "general_ledger": {"$each": data["entries"]}}},
+            )
+        elif kind == "invoice":
+            self.db["invoices"].update_one({**scope, "id": data["id"]}, {"$set": data})
+        elif kind == "ticket":
+            self.db["jira_tickets"].update_one(
+                {**scope, "id": data["id"]},
+                {"$set": data, "$setOnInsert": {**scope, "day": item["day"],
+                                                "created_at": item["at"]}}, upsert=True,
+            )
+        elif kind == "campaign":
+            self.db["campaigns"].update_one(
+                {**scope, "id": data["id"]}, {"$set": data},
+            )
+        elif kind == "containment":
+            self.db["siem_alerts"].update_one(
+                {**scope, "id": data["alert_id"]},
+                {"$set": {"containment_review": data["status"]}},
+            )
+        else:
+            raise ValueError(f"Unknown projection {kind!r}")

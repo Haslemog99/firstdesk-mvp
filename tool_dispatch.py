@@ -50,6 +50,122 @@ from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from typing import Any, Callable, Optional
 import re
+from decimal import Decimal, InvalidOperation
+
+
+class ActionError(ValueError):
+    """A workflow precondition that the user can resolve."""
+
+
+def require(condition, message):
+    if not condition:
+        raise ActionError(message)
+
+
+@dataclass(frozen=True)
+class Input:
+    """Shared schema for the desktop form and the server-side validator."""
+
+    key: str
+    label: str
+    kind: str = "text"
+    options: tuple | Callable = ()
+    default: str | Callable = ""
+    optional: bool = False
+    limit: int = 180
+
+    def describe(self, workspace, row):
+        def resolve(value):
+            return value(workspace, row) if callable(value) else value
+
+        return {"key": self.key, "label": self.label, "kind": self.kind,
+                "options": list(resolve(self.options)), "default": resolve(self.default),
+                "optional": self.optional, "limit": self.limit}
+
+    def parse(self, value, workspace, row):
+        require(isinstance(value, (str, int, float)) and not isinstance(value, bool),
+                f"Check {self.label}.")
+        value = str(value).strip()
+        if not value and self.optional:
+            return ""
+        require(0 < len(value) <= self.limit and "\x00" not in value,
+                f"Enter {self.label} (up to {self.limit} characters).")
+        if self.kind == "select":
+            require(value in self.describe(workspace, row)["options"], f"Choose a valid {self.label}.")
+        if self.kind in ("money", "number"):
+            try:
+                number = Decimal(value)
+                require(number.is_finite() and 0 <= number <= 100_000_000,
+                        f"Check the range for {self.label}.")
+                if self.kind == "number":
+                    require(number == int(number), f"Use a whole number for {self.label}.")
+                    return int(number)
+                require(number == number.quantize(Decimal("0.01")), "Use at most two decimal places.")
+                return float(number)
+            except InvalidOperation:
+                raise ActionError(f"Enter a number for {self.label}.") from None
+        if self.kind in ("date", "time"):
+            try:
+                fmt = "%Y-%m-%d" if self.kind == "date" else "%H:%M"
+                parsed = datetime.strptime(value, fmt)
+                require(value == parsed.strftime(fmt), f"Check {self.label}.")
+            except ValueError:
+                raise ActionError(f"Check {self.label}.") from None
+        return value
+
+
+def choice(key, label, options, **kwargs):
+    return Input(key, label, "select", options=options, **kwargs)
+
+
+def memo(key="note", label="Note", **kwargs):
+    return Input(key, label, "textarea", limit=1800, **kwargs)
+
+
+@dataclass(frozen=True)
+class Operation:
+    key: str
+    label: str
+    states: tuple
+    inputs: tuple
+    enabled: Callable | None
+    handle: Callable
+
+    def available(self, workspace, row):
+        return (not self.states or row["status"] in self.states) and (
+            self.enabled is None or self.enabled(workspace, row)
+        )
+
+    def describe(self, workspace, row):
+        return {"key": self.key, "label": self.label,
+                "fields": [item.describe(workspace, row) for item in self.inputs]}
+
+
+OPERATIONS: dict[str, dict[str, Operation]] = {}
+
+
+def operation(kind, key, label, states=(), *inputs, when=None):
+    """Register a command. Empty states makes it available from every state."""
+    def register(handler):
+        actions = OPERATIONS.setdefault(kind, {})
+        if key in actions:
+            raise ValueError(f"Duplicate command {kind}.{key}")
+        actions[key] = Operation(key, label, states, inputs, when, handler)
+        return handler
+    return register
+
+
+def record_actions(workspace, row):
+    return [op.describe(workspace, row) for op in OPERATIONS.get(row["kind"], {}).values()
+            if op.available(workspace, row)]
+
+
+def dispatch_record(workspace, row, key, params):
+    op = OPERATIONS.get(row["kind"], {}).get(key)
+    require(op and op.available(workspace, row), "This action is unavailable. Refresh the record.")
+    require(set(params) <= {item.key for item in op.inputs}, "Unexpected fields in this action.")
+    values = {i.key: i.parse(params.get(i.key, ""), workspace, row) for i in op.inputs}
+    return op.handle(workspace, row, **values)
 
 
 SUPPORTED_TYPES: tuple[str, ...] = (
@@ -645,7 +761,7 @@ def _approximate_query_rows(query: str, sample: dict) -> int:
     n = 0
     for row in rows:
         hay = " ".join(str(v).lower() for v in row.values())
-        if any(l in hay for l in lits):
+        if any(literal in hay for literal in lits):
             n += 1
     return n
 
@@ -669,6 +785,18 @@ def _safe_ids(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_safe_ids(v) for v in obj]
     return obj
+
+def public_tool(value):
+    """Withhold answer keys at all nesting levels, including action responses."""
+    if isinstance(value, list):
+        return [public_tool(item) for item in value]
+    if isinstance(value, dict):
+        internal = {"_id", "correct_action", "correct_actions", "answer_key", "forbidden_substrings",
+                    "forbidden_command_patterns", "solution", "is_real_threat", "correct_amount"}
+        return {key: public_tool(item) for key, item in value.items()
+                if key not in internal and not key.startswith("expected")}
+    return value
+
 
 def normalise_tool_spec(spec: dict) -> Optional[dict]:
     """Sanitise a tool spec coming from the scenario extractor.

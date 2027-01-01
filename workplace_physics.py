@@ -11,11 +11,35 @@
 
 from __future__ import annotations
 
-import json
 import re
 import uuid
 from datetime import datetime
 from typing import Any, Optional
+
+
+class EventBus:
+    """Handlers are registered once. Each publish receives its own scoped context.
+
+    State changes and the messages they cause are committed together by the
+    workspace store. Let exceptions propagate so a failed rule rolls back.
+    """
+
+    def __init__(self):
+        self.handlers = {}
+
+    def on(self, *topics):
+        def register(fn):
+            for topic in topics:
+                self.handlers.setdefault(topic, []).append(fn)
+            return fn
+        return register
+
+    def publish(self, topic, *args):
+        for handler in self.handlers.get(topic, ()):
+            handler(*args)
+        for handler in self.handlers.get("*", ()):
+            handler(topic, *args)
+
 
 # ═══════════════════════════════════════════════════════════
 # RULES
@@ -287,11 +311,16 @@ class WorkplacePhysicsEngine:
     def _fire(self, trigger: dict, ctx: dict) -> Optional[dict]:
         t = trigger["type"]
         filled = self._fill(trigger, ctx)
-        if t == "agent_email":       return self._send_email(filled)
-        if t == "slack_message":     return self._post_slack(filled)
-        if t == "create_jira_ticket": return self._create_ticket(filled)
-        if t == "tool_update":       return self._update_tool(filled)
-        if t == "performance_note":  return self._record_eval(filled)
+        if t == "agent_email":
+            return self._send_email(filled)
+        if t == "slack_message":
+            return self._post_slack(filled)
+        if t == "create_jira_ticket":
+            return self._create_ticket(filled)
+        if t == "tool_update":
+            return self._update_tool(filled)
+        if t == "performance_note":
+            return self._record_eval(filled)
         return None
 
     def _send_email(self, t: dict) -> dict:
@@ -431,8 +460,10 @@ class WorkplacePhysicsEngine:
             if op in (">", "<", ">=", "<="):
                 lv, rv = float(left_val), float(right_lit)
                 return {">": lv > rv, "<": lv < rv, ">=": lv >= rv, "<=": lv <= rv}[op]
-            if op == "==": return str(left_val) == right_lit
-            if op == "!=": return str(left_val) != right_lit
+            if op == "==":
+                return str(left_val) == right_lit
+            if op == "!=":
+                return str(left_val) != right_lit
         except Exception:
             return False
         return True
