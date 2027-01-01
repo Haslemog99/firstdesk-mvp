@@ -513,7 +513,8 @@ CONDITION_START = re.compile(
 INTERRUPTED_CONDITION = re.compile(
     r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
     r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
-    r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
+    r"(?:(?:instead\b|[^,;.?!]{1,75}\binstead\b)(?! of\b)|"
+    r"(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
     r"[^,;.?!]{0,65}\b(?:extension|more time|extra time|later deadline|postponement)|"
     r"(?:document|record|log|report|flag|explain)\b[^,;.?!]{0,40}\b(?:delay|hold|blocker)|"
     r"escalate|wait|hold|pause|stop|postpone|delay|decline|refuse|cancel)\b")
