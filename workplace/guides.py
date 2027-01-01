@@ -393,10 +393,14 @@ _STUDY_GUIDES: dict[str, dict] = {
              "why": "Park-with-reason beats kill-silently. Future-you needs the why."},
         ],
         "tools": [
-            {"name": "Roadmap", "what": "The kanban of features and bets.",
-             "your_job": "Move cards to match reality. Park things that shouldn't be there, with rationale."},
-            {"name": "Feature Requests", "what": "Inbound asks from Sales, CS, and internal teams.",
-             "your_job": "Triage by evidence: how many customers, ARR impact, is it a duplicate, is it even your scope."},
+            {"name": "Trailmap", "what": "Feature decisions, impact, scope and dates.",
+             "your_job": "Compare reach, impact, confidence and effort. Ask the lead before a commitment."},
+            {"name": "Discovery", "what": "Requests from Support, Sales and customer research.",
+             "your_job": "Group the evidence by theme and feature, then propose a measurable solution."},
+            {"name": "Analytics", "what": "Experiment cohorts, funnels and session reviews.",
+             "your_job": "Check event definitions, use unique users and investigate drops by segment."},
+            {"name": "Delivery", "what": "The engineering sprint and rollout controls.",
+             "your_job": "Plan stories within capacity, flag delays and hand over defects with evidence."},
         ],
         "day_one": [
             "Verify the celebrated metric before you accept it — the win may be a measurement bug.",

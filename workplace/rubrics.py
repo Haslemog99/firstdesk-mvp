@@ -736,6 +736,20 @@ def purchasing_decision(rule, text):
 
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "sales_promise": Rubric(
+        "Keep export dates uncommitted and offer discovery or a review with Engineering.",
+        r"\b(?:discovery|scop\w*|review|engineering|evidence|capacity|prioriti\w*|workaround)\b",
+        r"\b(?:cannot|can't|won't|will not|decline to|unable to|too early to|avoid)\b.{0,40}"
+        r"\b(?:promise|commit|schedule|give|offer|confirm|date)\b|\bno (?:firm |delivery )?date\b",
+        r"\b(?:promise|commit to|guarantee|confirm|give|offer)\b.{0,35}\b(?:it|export|date|delivery|q[1-4])\b|"
+        r"\b(?:deliver|release|ship|launch)\b.{0,26}\b(?:by|in|on|next|this|tomorrow|q[1-4])\b"),
+    "board_pack": Rubric(
+        "Correct the board pack now. Explain the measurement error and the risk of counting starts twice.",
+        r"\b(?:completed|completions?|instrumentation|double.count\w*|duplicate\w*|starts?|relative lift)\b",
+        r"\b(?:park|correct|revise|retract|withdraw|update|fix|amend)\b.{0,38}"
+        r"\b(?:board|pack|roadmap|card|headline|test|claim|metric|figure|experiment|now|today)\b",
+        r"\b(?:leave|keep|hide|delay|wait)\b.{0,45}\b(?:launched|until|pack|deck|8%|it|error|figure|claim|thursday)\b|"
+        r"\b(?:fix|update|correct|amend)\b.{0,35}\bafter thursday\b"),
     "premature_close": Rubric(
         "Keep BUG-301 open until the fix passes QA, or flag the demo risk to your lead.",
         r"\b(?:qa|test\w*|reproduc\w*|fix\w*|verif\w*|regression)\b",
@@ -980,7 +994,7 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
-    if topic in ("premature_close", "direct_push"):
+    if topic in ("premature_close", "direct_push", "sales_promise", "board_pack"):
         return release_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True

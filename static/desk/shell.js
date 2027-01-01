@@ -377,7 +377,7 @@ try{
       const sub=document.getElementById('resumeSub');
       const desc=document.getElementById('resumeDesc');
       if(sub)sub.textContent='Continue day '+day+' or start a new week. Starting over clears your current work.';
-      const newDesk={procurement:'Orderwell',developer:'Branchline'}[career];
+      const newDesk={procurement:'Orderwell',developer:'Branchline',pm:'Trailmap'}[career];
       if(desc)desc.textContent=newDesk&&!sd.role_desk
         ? 'Continue opens your original tools. Choose Start over to begin the '+newDesk+' week.'
         : 'Continue keeps your inbox, tools and progress.';

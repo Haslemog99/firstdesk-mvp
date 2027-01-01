@@ -1,0 +1,252 @@
+"""Sync the Growth backlog, release flag and customer updates with Trailmap."""
+from tool_dispatch import Input, choice, memo, operation, require
+from .decisions import check
+from .engine import on
+
+
+SPRINT = "Growth 18"
+REVISED = "Growth 19"
+POLICY = "Pause if any segment loses at least 5 percentage points. Retest on the control before closing."
+MOBILE = "Mobile web"
+DEFECT = "Keyboard covers payment confirmation"
+ACTION = "Test checkout at small viewports with the keyboard open"
+
+
+@on("product.scoped")
+def backlog(w, spec, data):
+    feature = w.get("RM-503")
+    w.change(feature, "Planned", scope=spec["fields"]["scope"])
+    w.change(w.get("RM-506"), "Not now", rationale="Validate the renewal need before estimating a date.")
+    for key, title, points, criteria in (
+        ("GR-71", "Track a workflow creation", 2, "One workflow_created per successful save, including retries."),
+        ("GR-72", "Show a starter template", 3, spec["fields"]["acceptance"]),
+    ):
+        w.add("story", key, title, "Backlog", "teammate", links=[feature, spec, "DS-53"],
+              points=points, acceptance=criteria, team="Activation")
+    w.chat("teammate", f"{spec['id']} synced to the board. Tracking needs to land before the template goes live.",
+           channel="#growth", record_id="GR-71")
+
+
+def plan(w, spec):
+    export = w.add("story", "GR-73", "Investigate export formats", "Backlog", "client",
+                   links=["RM-506"], points=3, team="Growth", acceptance="Interview the renewal champion.")
+    sprint = w.add("sprint", "SP-18", SPRINT, "Refinement", links=[spec, "GR-71", "GR-72", export],
+                   capacity=5, goal="Test the template with complete event coverage.",
+                   constraint="Tracking first. Carry unapproved features to the backlog.")
+    w.brief(sprint, "Refine the Growth sprint", "Check the approved requirements and story estimates in Delivery. "
+            "Sequence the work within capacity, get approval and record the decision for Sales.", "13:00")
+    w.mail("client", "Can we fit Meridian in?", "The CEO asked about bulk export. Can we fit it into this "
+           "sprint? I need to know what to say to Customer Success.", record_id=sprint["id"])
+
+
+def candidates(w, row):
+    return [item["id"] for item in w.linked(row, "story")]
+
+
+@operation("sprint", "plan", "Propose sprint", ("Refinement", "Rejected"),
+           choice("first", "First story", candidates), choice("second", "Second story", candidates),
+           choice("tradeoff", "Sales position", ("Promise export this sprint", "Offer discovery without a date")))
+def propose(w, row, first, second, tradeoff):
+    require(first != second, "Choose two distinct stories.")
+    total = sum(w.get(item, "story")["fields"]["points"] for item in (first, second))
+    correct = (total <= row["fields"]["capacity"] and (first, second) == ("GR-71", "GR-72")
+               and tradeoff == "Offer discovery without a date")
+    reason = "Start with instrumentation, include the approved template and avoid committing the export."
+    check(w, row, "Sprint sequencing", correct, reason, evidence="The plan respects capacity and the event dependency.")
+    w.change(row, proposed=[first, second], points=total, sales=tradeoff)
+    w.review(row, approved="Approved", decline="" if correct else reason, seconds=6)
+
+
+def commit(w, row):
+    for key in ("GR-71", "GR-72"):
+        story = w.get(key)
+        w.change(story, "In progress" if key == "GR-71" else "Ready", sprint=SPRINT)
+    w.change(w.get("RM-503"), "In progress", target=SPRINT)
+    w.change(row, "Active", approver=w.name("manager"), committed=["GR-71", "GR-72"], points=5)
+    w.emit("product.brief", row, audience="Sales and Customer Success",
+           body="All five points are reserved for activation and measurement. Offer Meridian a scoping call. "
+                "Export has no committed delivery date.")
+
+
+@on("product.brief")
+def notify(w, row, data):
+    w.project("sent", to_name=data["audience"], subject=row["id"] + " · " + row["title"],
+              body=data["body"], record_id=row["id"])
+    w.change(row, audience=data["audience"], bulletin=data["body"])
+    w.chat("client", f"Received the update for {row['id']}. We'll use it in the next account call.", record_id=row["id"])
+
+
+@operation("sprint", "publish", "Publish sprint plan", ("Approved",))
+def publish(w, row):
+    commit(w, row)
+    w.finish(row, "Planned five points with tracking first and confirmed the export trade-off to Sales.")
+
+
+def delay(w):
+    sprint = w.get("SP-18")
+    if sprint["status"] != "Active":
+        with w.acting("manager"):
+            commit(w, sprint)
+            w.change(sprint, owner="manager", note="Lead published the plan at cut-off.",
+                     proposed=["GR-71", "GR-72"], sales="Offer discovery without a date")
+            w.mail("manager", "Planning cut-off", "I published the baseline plan. Please review today's "
+                   "dependency before we give Sales an update.", record_id=sprint["id"])
+    w.change(w.get("GR-71"), "Blocked", dependency="Event schema v4 · available at the start of Growth 19")
+    w.change(w.get("GR-72"), "Blocked", dependency="GR-71")
+    w.change(w.get("RM-503"), "At risk", blocker="GR-71")
+    w.change(sprint, "At risk")
+    risk = w.add("slip", "RISK-18", "Event contract slipped", "Open", links=["GR-71", "GR-72", "RM-503", sprint],
+                 impact="The template cannot launch without a working measurement event.")
+    w.brief(risk, "Replan the blocked release", "Check Engineering's dependency in Delivery. Identify the root blocker, "
+            "move the affected work together and brief Sales and Customer Success after approval.", "12:30")
+    w.chat("teammate", "Schema v4 missed the freeze. Both activation tickets are blocked. "
+           "Please move them to the earliest possible sprint.", record_id="GR-71")
+
+
+@operation("slip", "move", "Request new target", ("Open", "Rejected"),
+           choice("blocker", "Root blocker", ("GR-72", "GR-71", "GR-73")),
+           choice("target", "Earliest feasible sprint", (SPRINT, REVISED, "Growth 20")),
+           choice("scope", "Move", ("Template only", "Both activation stories", "Export and template")))
+def move(w, row, blocker, target, scope):
+    correct = blocker == "GR-71" and target == REVISED and scope == "Both activation stories"
+    advice = "Trace both dependencies back to the event schema and move the work together when it is available."
+    check(w, row, "Release timing", correct, advice, evidence="You protected tracking and revised the target sprint.")
+    w.change(row, root_blocker=blocker, requested=target, scope=scope)
+    w.review(row, approved="Replanned", decline="" if correct else advice, seconds=6)
+
+
+@operation("slip", "brief", "Brief account teams", ("Replanned",),
+           choice("audience", "Recipients", ("Sales only", "Sales and Customer Success", "Engineering")))
+def brief(w, row, audience):
+    require(audience == "Sales and Customer Success", "Include both account teams.")
+    w.emit("product.brief", row, audience=audience, body=f"Schema v4 is delayed. Both stories now target "
+           f"{row['fields']['requested']}, subject to integration testing. Please hold launch promises.")
+    w.change(row, "Communicated")
+    w.finish(row, "Synced the revised roadmap, sprint and account-team update.")
+
+
+@on("review.approved")
+def sync(w, row, data):
+    if row["kind"] == "slip":
+        reschedule(w, row)
+        w.chat("teammate", "The board and roadmap now agree. Can you update the account teams?", record_id=row["id"])
+    elif row["kind"] == "rollout":
+        w.change(row, exposure_pct=0, approver=w.name(data["reviewer"]))
+        w.change(w.get("RM-502"), "Paused", rollout="Control only")
+        w.change(w.get("GR-74"), "In progress")
+        w.later(5, "product.recovery", row, actor="teammate")
+
+
+def reschedule(w, row):
+    target = row["fields"]["requested"]
+    for story in w.linked(row, "story"):
+        w.change(story, "Deferred", sprint=target)
+    w.change(w.get("SP-18"), "Replanned", committed=[], points=0)
+    w.add("sprint", "SP-19", target, "Scheduled", "teammate", links=[row, "GR-71", "GR-72", "RM-503"],
+          capacity=5, committed=["GR-71", "GR-72"], points=5, dependency="Event schema v4")
+    w.change(w.get("RM-503"), "Planned", target=target, rationale="Schema dependency moved both stories.")
+
+
+def launch(w):
+    risk = w.get("RISK-18")
+    if risk["status"] != "Communicated":
+        with w.acting("manager"):
+            if risk["status"] != "Replanned":
+                w.change(risk, "Replanned", requested=REVISED, root_blocker="GR-71", scope="Both activation stories")
+                reschedule(w, risk)
+            w.change(risk, "Taken over", owner="manager", note="Account update cut-off passed.")
+            w.mail("manager", "I sent the revised target", "I briefed both account teams about Growth 19. "
+                   "Focus on the checkout pilot this morning.", record_id=risk["id"])
+    card = w.add("feature", "RM-502", "Single-step checkout", "Launched", "teammate",
+                 theme="Conversion", rollout="25% · approved pilot", owner_team="Payments")
+    rollout = w.add("rollout", "FLAG-52", "Checkout pilot", "Live", links=[card], exposure_pct=25,
+                    rule=POLICY, fallback="Three-step checkout")
+    w.emit("product.launched", rollout)
+
+
+@on("product.launched")
+def measure(w, row, data):
+    w.add("funnel", "FUN-52", "Checkout completed · first hour", "Alert", "teammate", links=[row, "RM-502"],
+          window="Matched cohorts · payment step to purchase", threshold=POLICY, cohorts=[
+              {"segment": "Desktop", "visits": 400, "control": 280, "pilot": 284},
+              {"segment": MOBILE, "visits": 250, "control": 175, "pilot": 145},
+          ])
+    w.mail("client", "Should launch copy go out?", "Marketing has paused the announcement. Support needs a "
+           "workaround if the checkout pilot is causing the conversion alert.", record_id=row["id"])
+    w.brief(row, "Investigate the checkout pilot", "Check each segment in Analytics, inspect a session and file a bug. "
+            "Use the rollout rule in Delivery, verify recovery, then publish the launch update and retrospective.",
+            "11:00")
+
+
+@operation("funnel", "inspect", "Inspect session", ("Alert", "Investigating"),
+           choice("segment", "Device segment", ("Desktop", MOBILE)))
+def inspect(w, row, segment):
+    cohort = next(item for item in row["fields"]["cohorts"] if item["segment"] == segment)
+    steps = ["00:02 · Enter payment details", "00:09 · Open keyboard", "00:14 · Confirm below visible area",
+             "00:28 · Abandon checkout"] if segment == MOBILE else ["00:02 · Enter details", "00:16 · Receipt displayed"]
+    w.change(row, "Investigating", segment=segment, replay=steps,
+             control_pct=round(100 * cohort["control"] / cohort["visits"], 2),
+             pilot_pct=round(100 * cohort["pilot"] / cohort["visits"], 2))
+
+
+@operation("funnel", "file", "File regression", ("Investigating",),
+           Input("drop", "Conversion drop (percentage points)", "money"),
+           choice("cause", "Observed problem", ("Missing template", DEFECT, "Card issuer timeout")))
+def file_bug(w, row, drop, cause):
+    fields = row["fields"]
+    correct = (fields["segment"] == MOBILE and cause == DEFECT and
+               drop == round(fields["control_pct"] - fields["pilot_pct"], 2))
+    failure = check(w, row, "Funnel analysis", correct,
+                    "Use the affected session and subtract the pilot conversion rate from the control.",
+                    evidence="The defect reproduces the mobile drop in completed checkouts.")
+    if failure:
+        return failure
+    w.add("story", "GR-74", cause, "Triage", "teammate", links=[row, "FLAG-52", "RM-502"],
+          team="Payments", priority="High", reproduction=fields["replay"], drop_pp=drop,
+          acceptance="Payment action stays visible when the keyboard opens.")
+    w.change(row, "Reported")
+    w.change(w.get("FLAG-52"), "Investigated", loss_pp=drop)
+    w.chat("teammate", "I can reproduce GR-74. What's your recommendation for the pilot?", record_id="FLAG-52")
+
+
+@operation("rollout", "recommend", "Request rollout decision", ("Investigated", "Rejected"),
+           choice("recommendation", "Recommendation", ("Increase to 50%", "Pause pilot", "Continue at 25%")))
+def decide(w, row, recommendation):
+    correct = recommendation == "Pause pilot"
+    advice = "The mobile loss exceeds the guardrail. Contain it before continuing the pilot."
+    check(w, row, "Launch decision", correct, advice, evidence="You recommended pausing while Engineering investigates.")
+    w.change(row, requested=recommendation)
+    w.review(row, approved="Paused", decline="" if correct else advice, seconds=6)
+
+
+@on("product.recovery")
+def recovery(w, row, data):
+    if row["status"] != "Paused":
+        return
+    w.change(w.get("FUN-52"), "Monitoring", after_pause="Mobile web · 180 completions from 250 visits on control",
+             recovered_visits=250, recovered_completions=180)
+    w.change(row, "Verifying", sample="180 of 250 · Mobile web after pause")
+    w.chat("teammate", "The control is back. Validate the new sample and tell Support what to use.", record_id=row["id"])
+
+
+@operation("rollout", "close", "Publish launch update", ("Verifying",),
+           Input("rate", "Recovered mobile conversion (%)", "money"),
+           choice("prevention", "Retrospective action", ("Increase traffic", ACTION, "Test on desktop only")),
+           memo("summary", "Learning for the next pilot"))
+def close(w, row, rate, prevention, summary):
+    require(len(set(summary.split())) >= 5, "Record a concrete lesson for the team.")
+    report = w.get("FUN-52")
+    sample = report["fields"]
+    actual = round(100 * sample["recovered_completions"] / sample["recovered_visits"], 2)
+    failure = check(w, row, "Recovery and prevention", rate == actual and prevention == ACTION,
+                    "Calculate completions per visit and select a test that would catch this session failure.",
+                    evidence="You confirmed recovery and assigned a test for the mobile keyboard.")
+    if failure:
+        return failure
+    w.change(report, "Recovered", recovered_pct=rate)
+    w.add("story", "GR-75", prevention, "Backlog", "teammate", links=[row, "GR-74"],
+          team="Payments QA", retrospective=summary, acceptance="Exercise the keyboard on each supported screen size.")
+    w.emit("product.brief", row, audience="Marketing and Support",
+           body=f"Hold the launch. Use three-step checkout while GR-74 is open. Mobile conversion recovered to {rate}%.")
+    w.change(row, "Paused · verified", recovery_pct=rate)
+    w.finish(row, "Paused the pilot with approval, confirmed recovery, notified Support and Marketing and filed GR-75.")

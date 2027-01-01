@@ -7,8 +7,9 @@ import {compliance} from './compliance.js';
 import {finance} from './finance.js';
 import {procurement} from './procurement.js';
 import {engineering} from './engineering.js';
+import {product} from './product.js';
 
-const careerDesks = {accountant: finance, procurement, developer: engineering};
+const careerDesks = {accountant: finance, procurement, developer: engineering, pm: product};
 
 const applications = {
   cybersecurity: [{key: 'cases', name: 'Cases', icon: 'siem', kinds: ['investigation', 'containment', 'finding', 'exposure']}],

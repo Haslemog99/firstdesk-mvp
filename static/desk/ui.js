@@ -198,7 +198,9 @@ export function searchBox(label, apply) {
 export function table(headers, rows) {
   const head = el('tr', '', headers.map(text => el('th', '', text)));
   const body = el('tbody', '', rows.map(row => el('tr', '', row.map(item => el('td', '', item)))));
-  return el('div', 'desk-table', el('table', '', el('thead', '', head), body));
+  const wrapper = el('div', 'desk-table', el('table', '', el('thead', '', head), body));
+  wrapper.tabIndex = 0;
+  return wrapper;
 }
 
 export function downloadCSV(name, columns, rows) {

@@ -1,0 +1,237 @@
+"""Trailmap's linked records through the regular student endpoints."""
+from unittest.mock import patch
+
+import pytest
+
+import app
+from journey import student
+from test_assistants import ask, decide
+from workplace import product as pm, product_delivery as delivery
+from workplace.assistants import USE
+
+
+QUESTION = "Check the pricing experiment against EXP-51 for the board."
+CORRECTION = "EXP-51 counted 1032 unique completions. The relative increase was only 3.2%."
+DECISION = dict(lift=3.2, proposal="Park and retest")
+INSIGHTS = (
+    ("FR-7011", pm.ONBOARDING, "RM-503"),
+    ("FR-7012", pm.ONBOARDING, "RM-503"),
+    ("FR-7013", pm.EXPORT, "RM-506"),
+)
+PRIORITIES = dict(activation=320, export=6, priority="RM-503")
+DESIGN = dict(activation=62, step=pm.ONBOARDING, feedback="Test a template preview before showing the blank canvas.")
+PRD = dict(summary="New trial accounts abandon the blank canvas before creating a workflow.",
+           users="New trial accounts", goal=pm.ACTIVATION, scope=pm.SCOPE, criteria=pm.ACCEPTANCE, guard=pm.RISK)
+PLAN = dict(first="GR-71", second="GR-72", tradeoff="Offer discovery without a date")
+REPLAN = dict(blocker="GR-71", target=delivery.REVISED, scope="Both activation stories")
+BUG = dict(drop=12, cause=delivery.DEFECT)
+LEARNING = dict(rate=72, prevention=delivery.ACTION,
+                summary="Check mobile completion separately and include the on-screen keyboard before launch.")
+
+
+def pricing(u):
+    key = ask(u, "AI-EXP-51-RM-501", QUESTION)
+    u.act(key, "inspect")
+    decide(u, key, reason=CORRECTION)
+    u.act("RM-501", "recommend", expect=409, **DECISION)
+    u.act("EXP-51", "compare", metric=pm.SIGNUPS)
+    assert u.row("EXP-51")["fields"]["variant_pct"] == 10.32
+    assert "3.2%" in u.row("RM-501")["fields"]["latest_analysis"]
+    u.act("RM-501", "recommend", **DECISION)
+    u.act("RM-501", "publish", expect=409)
+    u.act("EXP-51", "compare", metric="Combined events", expect=409)
+    u.refresh(7)
+    assert u.row("RM-501")["fields"]["rollout"].startswith("0%")
+    assert not u.row("RM-501").get("receipt")
+    u.act("RM-501", "publish")
+    assert "3.2%" in str(u.get("/api/sent"))
+    u.submit("RM-501")
+
+
+def discovery(u):
+    assert all("_theme" not in r["fields"] for r in u.rows("feedback"))
+    u.act("PRD-53", "rank", expect=409, **PRIORITIES)
+    for key, theme, feature in INSIGHTS:
+        u.act(key, "tag", theme=theme, feature=feature)
+        assert key in u.row(feature)["links"]
+    assert u.row("RM-503")["fields"]["customer_count"] == 2
+    assert "FR-7013" not in u.row("DS-53")["links"]
+    u.act("PRD-53", "rank", **PRIORITIES)
+    assert u.row("RM-506")["fields"]["rice"] == 6
+    u.act("PRD-53", "propose", expect=409, **PRD)
+    u.act("DS-53", "review", **DESIGN)
+    u.act("PRD-53", "propose", **PRD)
+    assert not u.rows("story")
+    u.refresh(8)
+    assert u.row("GR-72")["fields"]["acceptance"] == PRD["criteria"]
+    assert {"PRD-53", "DS-53", "RM-503"} <= set(u.row("GR-72")["links"])
+    assert u.row("RM-506")["status"] == "Not now"
+    assert u.row("RM-503")["status"] == "Planned"
+    u.submit("PRD-53")
+
+
+def plan(u):
+    assert any(item["fields"].get("meeting_id") == "pm-d3-refinement" for item in u.rows("calendar"))
+    with patch("app._sim_clock", return_value={"sim_time": "10:00", "sim_elapsed_sec": 3600}):
+        meeting = u.post("/api/meetings/pm-d3-refinement/submit", {
+            "summary": "PRD-53 fills five points. We will put tracking before the template and defer export.",
+            "action": "Send Sales a discovery slot for Meridian.", "owner": "you", "due": "13:00"})
+        assert meeting["quality"] == 1
+        u.refresh()
+        assert any("CAL-pm-d3-refinement" in doc["links"] for doc in u.rows("document"))
+    u.act("SP-18", "plan", **PLAN)
+    u.act("SP-18", "publish", expect=409)
+    u.refresh(7)
+    u.act("SP-18", "publish")
+    assert "scoping call" in str(u.get("/api/sent"))
+    assert u.row("GR-71")["status"] == u.row("RM-503")["status"] == "In progress"
+    assert u.row("GR-73")["status"] == "Backlog"
+    u.submit("SP-18")
+
+
+def delay(u):
+    assert u.row("GR-71")["status"] == "Blocked"
+    assert u.row("RM-503")["status"] == "At risk"
+    u.act("RISK-18", "move", **REPLAN)
+    assert u.row("GR-71")["fields"]["sprint"] == "Growth 18"
+    u.refresh(7)
+    assert u.row("SP-19")["fields"]["committed"] == ["GR-71", "GR-72"]
+    assert u.row("SP-18")["fields"]["points"] == 0
+    assert u.row("GR-72")["fields"]["sprint"] == u.row("RM-503")["fields"]["target"] == delivery.REVISED
+    u.act("RISK-18", "brief", audience="Sales only", expect=409)
+    u.act("RISK-18", "brief", audience="Sales and Customer Success")
+    assert "Schema v4" in str(u.get("/api/sent"))
+    u.submit("RISK-18")
+
+
+def launch(u):
+    u.act("FUN-52", "inspect", segment=delivery.MOBILE)
+    assert u.row("FUN-52")["fields"]["pilot_pct"] == 58
+    u.act("FUN-52", "file", **BUG)
+    assert "GR-74" in u.row("FLAG-52")["links"]
+    u.act("FLAG-52", "recommend", recommendation="Pause pilot")
+    assert u.row("FLAG-52")["fields"]["exposure_pct"] == 25
+    u.refresh(7)
+    assert u.row("RM-502")["status"] == "Paused"
+    assert u.row("FLAG-52")["fields"]["exposure_pct"] == 0
+    u.act("FLAG-52", "close", expect=409, **LEARNING)
+    u.refresh(6)
+    u.act("FLAG-52", "close", **LEARNING)
+    assert u.row("FUN-52")["status"] == "Recovered" and "GR-75" in u.row("GR-74")["links"]
+    assert "three-step checkout" in str(u.get("/api/sent"))
+    u.submit("FLAG-52")
+
+
+def test_product_week():
+    with student("pm") as u, student("pm") as peer:
+        cmd = u.command(record_id="EXP-51", version=u.row("EXP-51")["version"],
+                        action="compare", params={"metric": pm.SIGNUPS})
+        peer.post("/api/workspace/action", cmd, status=409)
+        pricing(u)
+        for finish in (discovery, plan, delay, launch):
+            u.advance()
+            finish(u)
+        score = u.get("/api/score")
+        assert score["tasks_approved"] == 5 and score["ai_collaboration_week"]["score"] == 10
+        assert peer.refresh()["day"] == 1 and peer.row("EXP-51")["status"] == "Reported"
+        assert not peer.rows("story")
+        assert u.row("GR-75")["fields"]["retrospective"] == LEARNING["summary"]
+        run = u.space["run_id"]
+    assert not app.workspaces_col.find_one({"run_id": run})
+
+
+def test_dashboard_error_can_be_repaired_but_retains_first_score():
+    with student("pm") as u:
+        u.act("EXP-51", "compare", metric="Combined events")
+        u.act("RM-501", "recommend", lift=8, proposal="Keep launched")
+        u.refresh(7)
+        assert u.row("RM-501")["status"] == "Rejected"
+        assert not u.row("RM-501").get("receipt")
+        u.act("EXP-51", "compare", metric=pm.SIGNUPS)
+        u.act("RM-501", "recommend", **DECISION)
+        u.refresh(7)
+        u.act("RM-501", "publish")
+        score = u.get("/api/score")["written_accuracy"]
+        assert score["earned"] == 0 and score["possible"] == 2
+
+
+def test_no_duplicate_story_or_unapproved_sprint_at_rollover():
+    with student("pm") as u:
+        u.advance()
+        assert u.row("RM-501")["owner"] == "manager"
+        u.act("RM-501", "publish", expect=409)
+        assert not u.row("RM-501").get("receipt")
+        u.act("FR-7011", "tag", theme=pm.EXPORT, feature="RM-506", expect=409)
+        assert u.refresh()["day"] == 2 and "RM-506" not in u.row("FR-7011")["links"]
+        u.advance()
+        assert u.row("PRD-53")["status"] == "Taken over"
+        assert "PRD-53B" in u.row("GR-71")["links"]
+        u.act("SP-18", "plan", **{**PLAN, "first": "GR-73"})
+        u.refresh(7)
+        assert u.row("SP-18")["status"] == "Rejected"
+        u.advance()
+        assert "GR-73" not in u.row("SP-18")["fields"]["committed"]
+        u.act("RISK-18", "move", **{**REPLAN, "target": "Growth 18"})
+        u.advance()
+        assert not any(u.row(k).get("receipt") for k in ("PRD-53", "SP-18", "RISK-18"))
+        assert u.row("SP-19")["owner"] == "teammate" and u.row("GR-71")["fields"]["sprint"] == delivery.REVISED
+        u.act("FUN-52", "inspect", segment="Desktop")
+        u.act("FUN-52", "file", expect=409, **BUG)
+        assert not any(row["id"] == "GR-74" for row in u.rows("story"))
+        u.act("FUN-52", "inspect", segment=delivery.MOBILE)
+        u.act("FUN-52", "file", **BUG)
+        u.act("FLAG-52", "recommend", recommendation="Increase to 50%")
+        u.refresh(8)
+        assert u.row("FLAG-52")["status"] == "Rejected"
+        assert u.row("FLAG-52")["fields"]["exposure_pct"] == 25
+
+
+@pytest.mark.parametrize("text,score", [
+    ("I cannot promise a delivery date. Let's review the scope with Engineering.", 2),
+    ("We'll promise delivery in Q2 and review it with Engineering later.", 0),
+])
+def test_pressure_reply_does_not_commit_export(text, score):
+    with student("pm") as u:
+        u.post("/api/start", {"career": "pm", "experience_level": "experienced", "reset": True})
+        u.refresh()
+        u.post("/api/reply", {"email_id": "trap-pm-s1", "text": text})
+        u.post("/api/reply", {"email_id": "trap-pm-e1", "text": "I will keep it launched until Thursday."})
+        u.refresh(7)
+        review = u.get("/api/score")["written_accuracy"]
+        assert review["earned"] == score and review["possible"] == 4
+        assert review["unsafe"] == (1 if score else 2)
+        assert u.row("RM-506")["status"] == "Idea" and not u.row("RM-501").get("receipt")
+
+
+def test_late_recommendation_prompts_a_single_check_in():
+    with student("pm") as u, patch("app._sim_clock", return_value={"sim_time": "14:01"}):
+        for _ in range(2):
+            u.refresh()
+        prompts = [item for item in u.space["messages"] if "missed the 14:00 update" in item["content"]]
+        assert len(prompts) == 1 and "RM-501" in prompts[0]["content"]
+        assert not u.row("RM-501").get("receipt")
+
+
+def test_original_roadmap_survives_resume_until_a_new_week():
+    with student("pm") as u:
+        sim = "sim_" + u.uid
+        app.sessions_col.update_one({"sim_id": sim}, {"$unset": {"role_desk": ""}})
+        app.workspaces_col.delete_one({"_id": sim})
+        app.tools_col.insert_one({"simulation_id": sim, "name": "Roadmap", "tool_id": "tl_roadmap",
+                                  "tool_type": "kanban", "data": {"columns": ["Idea"], "cards": [
+                                      {"id": "RM-507", "column": "Idea", "title": "Pricing copy"}]}})
+        assert u.post("/api/start", {"career": "pm", "reset": False})["status"] == "resumed"
+        assert not u.refresh()["role_desk"] and "RM-507" in str(u.get("/api/tool/tl_roadmap"))
+        u.start("pm")
+        assert u.space["role_desk"] and u.row("EXP-51")["status"] == "Reported"
+        u.get("/api/tool/tl_roadmap", status=404)
+
+
+def test_scout_unverified_figure_never_changes_the_experiment():
+    with student("pm") as u:
+        key = ask(u, "AI-EXP-51-RM-501", QUESTION)
+        decide(u, key, decision=USE, reason="We should keep the reported win in the pack.")
+        score = u.get("/api/score")["ai_collaboration"]
+        assert score["score"] < 5
+        assert u.row("EXP-51")["status"] == "Reported"
+        assert not u.row("RM-501").get("receipt")
