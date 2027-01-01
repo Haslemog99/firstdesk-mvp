@@ -7074,6 +7074,7 @@ async def api_jira_update(ticket_id: str, req: JiraUpdateReq):
         )
 
     if update_set:
+        update_set["updated_by_student"] = True
         jira_col.update_one({"id": ticket_id, "simulation_id": sim_id()}, {"$set": update_set})
 
     # Validate the action
@@ -7528,7 +7529,14 @@ def _meeting_react(sess, m, summary, grounding):
     evidence = set(facts.get("escalated_ids", []) + facts.get("owned_still_open_ids", []))
     evidence.update(t["id"] for t in tasks_col.find(
         {"simulation_id": sim_id(), "review_status": "approved"}, {"id": 1}))
-    cited = [ref for ref in sorted(evidence) if ref.lower() in summary.lower()]
+    evidence.update(t["id"] for t in jira_col.find({
+        "simulation_id": sim_id(), "$or": [
+            {"updated_by_student": True},
+            {"comments": {"$elemMatch": {"author": "you", "live": True}}},
+        ],
+    }, {"id": 1}))
+    cited = [ref for ref in sorted(evidence)
+             if re.search(r"(?<![\w-])" + re.escape(ref) + r"(?![\w-])", summary, re.I)]
     next_step = bool(re.search(r"\b(next|by|follow up|will|blocked|waiting)\b", summary, re.I))
     quality = 0.25 + 0.5 * bool(cited) + 0.25 * next_step
     if overstated:
