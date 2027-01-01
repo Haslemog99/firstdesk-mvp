@@ -35,7 +35,8 @@ PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
             r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until)\b))")
 DOCUMENT_PROGRESS = re.compile(
     rf"(\b(?:pack|deck|report|slides?|document|appendix|headline)\b(?:'s)?\s*(?:[:=–—-]\s*)?"
-    rf"(?:(?:is|are|was|were|now|still|at|about|almost|already|currently)\s+)*){PERCENT}\s+{PROGRESS}")
+    rf"(?:(?:is|are|was|were|now|still|at|about|almost|already|currently|roughly|approximately|"
+    rf"around|nearly|over|under|just|more than|less than)\s+)*){PERCENT}\s+{PROGRESS}")
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
 BOARD_FIGURE = re.compile(
     rf"{BOARD}\s+(?:(?:still|now|also) )?(?:claims?|reports?|states?|says?|shows?|lists?|reads?|indicates?)\b"
