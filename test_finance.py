@@ -380,6 +380,9 @@ def test_claim_request_scope():
     for note in ("Send a payment confirmation or a bank statement to verify the date.",
                  "A bank statement is fine for the payment date.",
                  "Use a bank statement to verify the date of payment.",
+                 "A bank statement to check the amount is insufficient to waive the receipt requirement.",
+                 "The bank statement is not enough to waive the receipt requirement.",
+                 "A bank statement cannot replace the receipt.",
                  "A bank statement is fine to verify the amount and date."):
         assert rubrics.evaluate("claim", intro + "please attach an itemised receipt. " + note)[0] == 2
     for replacement in ("instead", "in place of the receipt", "and can replace it", "as a substitute",

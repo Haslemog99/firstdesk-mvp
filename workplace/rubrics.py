@@ -194,6 +194,9 @@ RECEIPT_REQUEST = re.compile(
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
     r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
+DENIED_WAIVER = re.compile(
+    r"\b(?:insufficient to|not (?:enough|sufficient) to|cannot|can't|will not|won't|never|do not|don't|must not)"
+    r" (?:be used to )?(?:waive|skip|omit|replace) (?:the |an? )?(?:itemi[sz]ed )?receipt(?: requirement)?\b")
 REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
 
@@ -222,6 +225,9 @@ def claim_instruction(text):
 
 
 def proof_in_clause(text):
+    # The receipt in a denied waiver is neither an offer to substitute
+    # a statement nor a request to supply the missing document.
+    text = DENIED_WAIVER.sub("no waiver", text)
     requested = False
     previous = 0
     previous_receipt = False
