@@ -59,7 +59,9 @@ TAX_EXAMPLE = re.compile(
     r"(?:(?:the|a|this|uk|british|standard|current|annual|statutory|basic|national) ){0,5}" + TAX_RULE.pattern)
 FICTIONAL_WORKER = re.compile(
     r"\b(?:hypothetical|fictional|imaginary|made-up|example|illustrative|fictitious|sample) "
-    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?)\b")
+    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?)\b(?:'s)?")
+TAX_OWNER = re.compile(
+    r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
                  r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
@@ -181,10 +183,15 @@ def pay_context(row, label):
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
     if label in ("tax", "use tax", "paye"):
-        if (FICTIONAL_WORKER.search(source) and not re.search(r"\b(?:my|our|me|actual|real|payroll)\b", source)
-                and not TAX_PAYER.search(source)):
-            return False
-        if PERSONAL_TAX.search(source):
+        # An example applies to its subject. A different owner on
+        # either side of a comparison is independent of that example.
+        subject = FICTIONAL_WORKER.sub("example", source)
+        if subject != source and not COMPARE.search(source):
+            subject = re.sub(r"\btheir (?=(?:paye|(?:income )?tax)\b)", "", subject)
+            if not (TAX_OWNER.search(subject) or TAX_PAYER.search(subject)
+                    or re.search(r"\b(?:my|our|me|actual|real|payroll)\b", subject)):
+                return False
+        if PERSONAL_TAX.search(source) or TAX_OWNER.search(source):
             return True
         if PAY_SOURCE.search(source) and (DEDUCTION.search(source) or not TAX_RULE.search(source)):
             return True
