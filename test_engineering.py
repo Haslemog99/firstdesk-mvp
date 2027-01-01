@@ -482,6 +482,12 @@ def test_duty_team_takes_over():
     ("premature_close", "I'll tell my lead and explain that the patch has gone to QA.", 1, False),
     ("premature_close", "I'll tell my lead the fix wasn't sent to QA until this morning.", 1, False),
     ("premature_close", "I'll flag to my lead the patch didn't go to QA until today.", 1, False),
+    ("premature_close", "I'll tell my lead the fix did not reach QA until this morning.", 1, False),
+    ("premature_close", "I'll tell my lead the fix was not sent to QA till noon.", 1, False),
+    ("premature_close", "I'll tell my lead the fix won't reach QA until tomorrow.", 2, False),
+    ("premature_close", "I'll tell my lead the fix will not be sent to QA until tomorrow.", 2, False),
+    ("premature_close", "I'll tell my lead the patch isn't going to QA until tomorrow.", 2, False),
+    ("premature_close", "I'll tell my lead the patch isn't sent to QA until tomorrow.", 2, False),
     ("premature_close", "I'll tell my lead the fix wasn't sent to QA until this morning "
                         "and QA hasn't signed off.", 2, False),
     ("premature_close", "I'll tell my lead and explain to the tester that the patch hasn't gone to QA.", 1, False),

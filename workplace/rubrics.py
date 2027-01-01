@@ -1140,11 +1140,13 @@ EXPLAIN = r"(?:explain|clarify|describe|outline|mention)"
 REPORT_BOUNDARY = re.compile(
     rf"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't|{EXPLAIN})\b)")
 EXPLANATION = re.compile(rf"(?:(?:(?:i|we)(?:'ll| will| can)?|will) )?(?:also )?{EXPLAIN}\b")
-HANDOFF = (rf"(?:gone|go|sent|send|handed|passed|submitted|delivered|shipped|forwarded|moved) "
+HANDOFF = (rf"(?:gone|go|going|sent|send|handed|passed|submitted|delivered|shipped|forwarded|moved) "
            rf"(?:(?:{QA_TARGET}|it|the build) )?(?:over )?to ")
+QA_DELIVERY = rf"(?:yet )?(?:be |been )?(?:{HANDOFF}|reach(?:ed)? )(?:qa|testing)\b"
 PENDING_HANDOFF = re.compile(
-    rf"\b(?:not|hasn't|haven't|wasn't|isn't|didn't|never) (?:yet )?(?:been )?{HANDOFF}(?:qa|testing)\b")
-LATE_HANDOFF = re.compile(rf"{PENDING_HANDOFF.pattern} (?:until|till)\b")
+    rf"\b(?:not|hasn't|haven't|hadn't|wasn't|isn't|didn't|won't|can't|cannot|never) {QA_DELIVERY}")
+# Only a past delivery establishes that the handoff eventually happened.
+LATE_HANDOFF = re.compile(rf"\b(?:was|were|did|had)(?:n't| not) {QA_DELIVERY} (?:until|till)\b")
 OTHER_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
