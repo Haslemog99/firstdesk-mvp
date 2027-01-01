@@ -332,13 +332,16 @@ KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION = (r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
 DEVICE_RESTRICTION = rf"(?:do )?{EXCLUSION}(?:{MOBILE_TEST} (?:on )?)?{MOBILE_DEVICE}"
-# A list of skipped checks stays together. A new instruction may start
-# with a device ("then on a phone ..."). Keep keyboard transitions,
-# decimal zoom levels and restrictions on the preceding test intact.
-STEP_BOUNDARY = re.compile(
+# A skipped flow governs all its steps. Skipping a single action only
+# affects that action, so a later test can still set up its own device.
+PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
-    rf"\b(?:but|however|instead)\b(?![, ]*{DEVICE_RESTRICTION})|"
-    rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
+    rf"\b(?:but|however|instead)\b(?![, ]*{DEVICE_RESTRICTION})")
+SKIPPED_PLAN = re.compile(
+    r"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| "
+    r"(?:(?:the|this|these|following|entire|whole|both|all) )*"
+    r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b)")
+STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
 EXCLUDED_TRANSITION = re.compile(
     rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
@@ -352,24 +355,34 @@ EXCLUDED_TEST = re.compile(
 OPEN_KEYBOARD = re.compile(
     rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
     r"\b(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b")
+PAYMENT_CHECK = re.compile(
+    MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b")
+
+
+def checks_mobile_payment(plan):
+    """Carry device and keyboard setup forward to the check within one flow."""
+    if SKIPPED_PLAN.search(plan):
+        return False
+    phone = keyboard = False
+    for instruction in STEP_BOUNDARY.split(plan):
+        instruction = EXCLUDED_TRANSITION.sub("", instruction)
+        step = SKIPPED_ASIDE.sub(" ", instruction)
+        if re.search(DEVICE_RESTRICTION, instruction) or EXCLUDED_TEST.search(step):
+            phone = keyboard = False
+            continue
+        if re.search(r"\b(?:desktop|laptop|tablet)\b", step):
+            phone = keyboard = False
+        if re.search(MOBILE_DEVICE, step):
+            phone = True
+        if re.search(r"\bkeyboard\b|\b(?:close|hide|dismiss) it\b", step):
+            keyboard = bool(OPEN_KEYBOARD.search(step))
+        if phone and keyboard and PAYMENT_CHECK.search(step):
+            return True
+    return False
 
 
 def mobile_check(summary):
-    """The test, device and keyboard must belong to the same affirmative instruction."""
     lesson = summary.casefold().replace("’", "'")
-    # Keep a heading with its answer, preserving boundaries between independent steps.
+    # Keep a heading with its answer, preserving boundaries between independent plans.
     lesson = re.sub(r":\s+", ": ", lesson)
-    for instruction in STEP_BOUNDARY.split(lesson):
-        # An excluded transition cannot supply the device or open state.
-        # A skipped subtask can interrupt an otherwise affirmative test.
-        step = EXCLUDED_TRANSITION.sub("", instruction)
-        if re.search(DEVICE_RESTRICTION, step):
-            continue
-        step = SKIPPED_ASIDE.sub(" ", step)
-        if EXCLUDED_TEST.search(step):
-            continue
-        if (re.search(MOBILE_DEVICE, step) and OPEN_KEYBOARD.search(step)
-                and re.search(MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b",
-                              step)):
-            return True
-    return False
+    return any(checks_mobile_payment(plan) for plan in PLAN_BOUNDARY.split(lesson))
