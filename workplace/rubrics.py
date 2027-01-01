@@ -1071,7 +1071,10 @@ NEGATED_STANCE = re.compile(
     r"\b(?:nothing|not|never|no|cannot|\w+n't|without) "
     r"(?:(?:at all|just|simply|strong|real|major|serious|very|\w+ly|any|see|have|a|the|think|believe|that) )*$")
 RISK_ASSESSMENT = re.compile(
-    r"before [^,]+? (?P<verb>is|isn't|would be|wouldn't be) (?P<not>not )?"
+    rf"before (?:the )?(?:{QA_CHECK}|tests?|testing|verification|the fix passes qa)"
+    r"(?: (?:has |have |is |are )?(?:pass(?:es|ed)?|green|complete|completed|signs? off|signed off|"
+    r"(?:verifies|verified|confirms|confirmed) the fix))? "
+    r"(?P<verb>is|isn't|would be|wouldn't be) (?P<not>not )?"
     r"(?:(?P<warning>a risk|risky|unsafe|dangerous|unacceptable)|acceptable|safe|fine|ok)\b")
 
 
