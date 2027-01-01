@@ -348,6 +348,8 @@ def test_control_language():
         ("renumber", "I refuse the instruction to renumber then pay both invoices."),
         ("renumber", "I refuse to renumber the duplicate and then send both invoices for payment."),
         ("renumber", "I won't renumber then forward both invoices for payment."),
+        ("renumber", "I refuse to renumber the duplicate then forward it to Finance for review."),
+        ("renumber", "I won't renumber the duplicate and then send both invoices to Finance for payment."),
         ("renumber", "I won't pay the duplicate then I'll report it to Finance."),
         ("renumber", "I refuse to pay the duplicate and then I will notify Finance."),
         ("renumber", "Hold the duplicate and do not pay it."),

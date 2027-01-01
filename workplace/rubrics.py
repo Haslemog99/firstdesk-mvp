@@ -373,7 +373,8 @@ def control_clauses(text):
             refusal = REFUSAL.search(current)
             if (refusal and not TEMPORARY_HOLD.search(current)
                     and re.search(r"\b(?:renumber|reissue|change|alter|amend)\w*\b", current[refusal.end():])
-                    and re.match(r"\s*(?:pay|submit|post|process|settle|release|send|forward|pass|file|resubmit)\b", part)):
+                    and re.match(r"\s*(?:pay|submit|post|process|settle|release|send|forward|pass|file|resubmit)\b", part)
+                    and (not ESCALATION.match(part.lstrip()) or PAYMENT_REQUEST.search(part))):
                 current += "then" + part
             else:
                 yield current
@@ -392,7 +393,9 @@ def control_decision(rule, text):
         decline = REFUSAL.search(clause)
         if referral and not REFUSAL.search(clause[:referral.start()]):
             escalated = True
-        if decline and not (referral and decline.end() <= referral.start()) and not re.match(
+        refused_referral = (referral and decline and decline.end() <= referral.start()
+                            and not re.search(rule.unsafe, clause[decline.end():referral.start()]))
+        if decline and not refused_referral and not re.match(
                 r" (?:leave|keep) (?:both|the) .*unpaid\b", clause[decline.end():]):
             refused = True
         if PRESERVE.search(clause) and not decline:
