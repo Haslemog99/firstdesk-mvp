@@ -49,7 +49,8 @@ ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchase
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 PERSONAL_TAX = re.compile(
     r"\b(?:my (?:income )?(?:tax|deduction|pay|earnings)|from (?:me|my)|"
-    r"i (?:owe|paid|pay|was charged)|deducted|withheld|take[ -]home)\b")
+    r"(?:i(?:['’]m| am| was)?|am i|was i) (?:owe|paid|pay|paying|charged)|"
+    r"deducted|withheld|take[ -]home)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"

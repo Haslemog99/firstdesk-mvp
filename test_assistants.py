@@ -80,6 +80,8 @@ def assessment():
                     "Payslip:\nGross 2400\nNet 2022",
                     "Payslip; gross 2400; net 2022",
                     "Why was tax £270 deducted from me despite the personal allowance?",
+                    "I am paying tax £270 despite the personal allowance.",
+                    "Why am I paying tax £270 despite the personal allowance?",
                     "Tax £270, why is that my deduction?", "My payslip tax line of £270.",
                     "My payslip shows tax £270 despite the personal allowance.",
                     "Draft a note to Payroll about payroll £2,400.",
