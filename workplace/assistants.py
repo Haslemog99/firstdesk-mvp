@@ -427,7 +427,11 @@ def instruction_marker(after, amount, continuation, heading):
             return False
     if TAX_RULE.search(heading) and TAX_EXAMPLE.search(heading):
         return True
-    subject = " ".join(heading.split())
+    # "Training exercise for staff" describes the audience. Keep a
+    # separate owner line ("Staff" or "Morgan's") attached to the field.
+    subject = re.sub(r"\bfor (?:the |our |new |an? )*(?:staff|employees?)[ \t]*\n",
+                     "\n", heading) if TRAINING_SOURCE.search(heading) else heading
+    subject = " ".join(subject.split())
     if PERSONAL_TAX.search(subject) or TAX_OWNER.search(subject):
         return False
     return bool(BLANK_STATEMENT.search(heading) or TRAINING_SOURCE.search(heading)
