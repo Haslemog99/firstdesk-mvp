@@ -377,6 +377,16 @@ def consecutive_question(suffix, number, indent):
     return False
 
 
+# Style and audience qualifications can accompany a field definition.
+# Keep this bounded to instructions without personal figures or units.
+FIELD_INSTRUCTION = re.compile(
+    r"\.[ \t]+(?:please )?(?:explain|describe|define|summari[sz]e|list|compare|outline|draft|write|"
+    r"translate|clarify|identify|show|give)[ \t]+(?:me |us )?(?:(?:this|the|that|a|these|those) )?"
+    r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)"
+    r"(?: in (?:plain english|simple english|plain language|simple terms|layman's terms|one sentence|brief))?"
+    r"(?: for (?:a |an )?(?:students?|beginners?|new starters?|trainees?))?[.?!]?")
+
+
 def instruction_marker(after, amount, continuation):
     """Keep whole values followed by sentence punctuation in copied payslips."""
     number = amount["number"]
@@ -395,11 +405,7 @@ def instruction_marker(after, amount, continuation):
     # A period after a two-digit whole deduction is also sentence
     # punctuation. Require list structure for these values. Only a
     # short, standalone field instruction can be a lone single digit.
-    return len(number) == 1 and bool(re.fullmatch(
-        r"\.[ \t]+(?:explain|describe|define|summari[sz]e|list|compare|outline|draft|write|"
-        r"translate|clarify|identify|show|give)[ \t]+(?:me |us )?(?:(?:this|the|that|a|these|those) )?"
-        r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)[.?!]?",
-        suffix.rstrip()))
+    return len(number) == 1 and bool(FIELD_INSTRUCTION.fullmatch(suffix.rstrip()))
 
 
 def pay_disclosure(text):

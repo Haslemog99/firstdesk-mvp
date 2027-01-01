@@ -185,6 +185,8 @@ def assessment():
                  "Explain PAYE deducted from your wages below the UK personal allowance (£12,570).",
                  "Tax withheld on your wages below the personal allowance:\n1. Explain this heading",
                  "PAYE deducted from my wages\n1) Explain this heading",
+                 "Blank payslip: PAYE withheld:\n1. Explain this field in plain English.",
+                 "PAYE withheld:\n1. Please explain this heading in simple terms for a new starter.",
                  "PAYE withheld:\n  2. Describe how this is calculated\n  3. Give a worked example.",
                  "PAYE withheld:\n1. How does the tax code\naffect deductions?\n2. Which team can explain them?",
                  "PAYE withheld:\n1. How do tax codes work?\n\n2. What is a tax year?",
