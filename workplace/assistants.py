@@ -133,8 +133,9 @@ def after_period(field, before):
             # A single parenthesised number in a value column is a
             # negative adjustment. A fiscal range has its own syntax.
             prefix = current[:period.start("single")]
+            adjustment = period["label"] and period["label"].startswith(("adjustment", "refund"))
             if (":" in prefix or "=" in prefix or (current != field and not compared)
-                    or (period["label"] and not comparing_years)):
+                    or (adjustment and not comparing_years)):
                 break
         tail = current[period.end():].lstrip(" \t")
         # A unit attached to the last number makes it a value. An
