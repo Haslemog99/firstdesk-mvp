@@ -508,10 +508,13 @@ def control_decision(rule, text):
 # Prohibitions can govern a list, but a new decision starts its own clause.
 CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
+# A comma or standalone "then" can introduce the result of an if-clause.
+# A coordinated action ("and then notify Legal") or deadline belongs to
+# the same instruction. The result itself can start with any imperative.
 RESULT_CLAUSE = re.compile(
-    r"(?:, *|\bthen )(?:(?:you|we|i|they|please|let's|then|request|ask|wait|hold|seek|"
-    r"contact|notify|tell|raise|escalate|refer|extend|postpone|defer|delay|arrange|send|"
-    r"get|apply|do|don't|call|let|check|leave|flag|report|try|take|return|pause|stop)\b)")
+    r"(?:, *|(?<!and )(?<!or )\bthen )"
+    r"(?!(?:and|or|by|at|on|in|before|after|during|within|no later|as soon|next|this|today|tomorrow)\b)"
+    r"(?=[a-z])")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)(,?) (?:therefore|however),? "
     r"(?!(?:please|let's|i|we|you|they)\b)")
