@@ -331,32 +331,35 @@ VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION = (r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
+CHECK_TARGET = (r"(?:(?:this|that|the|these|those|same|all|both|entire|whole|following) )*"
+                r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b")
+DEVICE_PREFIX = rf"{EXCLUSION}(?:{CHECK_TARGET} (?:on |for |using )?|{MOBILE_TEST} (?:on )?)?"
 ORIENTATION = r"(?:landscape|portrait)(?: (?:mode|orientation))?"
 ORIENTATION_EXCLUSION = re.compile(
-    rf"{EXCLUSION}(?:{MOBILE_TEST} (?:on )?)?"
+    rf"{DEVICE_PREFIX}"
     rf"(?:{MOBILE_DEVICE} (?:in|using|rotated to) {ORIENTATION}|{ORIENTATION} {MOBILE_DEVICE})\b")
-DEVICE_RESTRICTION = rf"(?:do )?{EXCLUSION}(?:{MOBILE_TEST} (?:on )?)?{MOBILE_DEVICE}"
+DEVICE_RESTRICTION = rf"(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_DEVICE}"
+SKIPPED_MOBILE_CHECK = re.compile(rf"{EXCLUSION}{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}")
 # A skipped flow governs all its steps. Skipping a single action only
 # affects that action, so a later test can still set up its own device.
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
     rf"\b(?:but|however|instead)\b(?![, ]*{DEVICE_RESTRICTION})")
 SKIPPED_PLAN = re.compile(
-    r"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| "
-    r"(?:(?:the|this|these|following|entire|whole|both|all) )*"
-    r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b)")
+    rf"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| {CHECK_TARGET})")
 STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
+OPEN_KEYBOARD_ACTION = r"(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b"
 # A skipped desktop test owns its qualifiers through the end of the
 # step or the next explicit action. Commas alone can list skipped items.
 DESKTOP_EXCLUSION = re.compile(
-    rf"{EXCLUSION}(?:(?:tests?|checks?|coverage) (?:on |for )?)?desktop\b"
-    rf".*?(?=\s+and {MOBILE_TEST}|{STEP_BOUNDARY.pattern}|$)")
+    rf"{DEVICE_PREFIX}(?:coverage (?:on |for )?)?desktop\b(?! (?:and|or) {MOBILE_DEVICE})"
+    rf".*?(?=\s+and (?:{MOBILE_TEST}|{OPEN_KEYBOARD_ACTION}|on (?:a )?{MOBILE_DEVICE}|{EXCLUSION})|"
+    rf"{STEP_BOUNDARY.pattern}|{DEVICE_RESTRICTION}|$)")
 EXCLUDED_TRANSITION = re.compile(
     rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
 SKIPPED_ASIDE = re.compile(
     r", *(?:skip|omit|avoid)\b[^,]*,(?= *(?:with|while|when|using)\b)")
-OPEN_KEYBOARD_ACTION = r"(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b"
 EXCLUDED_TEST = re.compile(
     rf"{EXCLUSION}(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)\b|"
     r"\b(?:skip|omit|avoid|exclude)(?::| (?:the following|these|all|both|desktop)\b)|"
@@ -372,6 +375,10 @@ PAYMENT_CHECK = re.compile(
 
 def checks_mobile_payment(plan):
     """Carry device and keyboard setup forward to the check within one flow."""
+    # A device restriction on the proposed check applies to the check itself,
+    # even if the writer adds it after describing all of the steps.
+    if SKIPPED_MOBILE_CHECK.search(plan):
+        return False
     plan = DESKTOP_EXCLUSION.sub("", plan)
     # A skip heading governs the sequence after it, never an earlier check.
     affirmative = SKIPPED_PLAN.split(plan, maxsplit=1)[0]
