@@ -341,7 +341,9 @@ ORIENTATION_EXCLUSION = re.compile(
     rf"(?:{MOBILE_DEVICE} (?:in|using|rotated to) {ORIENTATION}|{ORIENTATION} {MOBILE_DEVICE})\b")
 DESKTOP_ONLY = r"\b(?:desktop[ -]only|only (?:on )?desktop)\b"
 DEVICE_RESTRICTION = rf"(?:{DESKTOP_ONLY}|(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_DEVICE})"
-SKIPPED_MOBILE_CHECK = re.compile(rf"{EXCLUSION}{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}")
+SKIPPED_MOBILE_CHECK = re.compile(
+    rf"{EXCLUSION}(?:{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}|"
+    rf"{MOBILE_DEVICE} (?:from|for|throughout|in) {CHECK_TARGET})")
 # A skipped flow governs all its steps. Skipping a single action only
 # affects that action, so a later test can still set up its own device.
 SKIPPED_PLAN = re.compile(
