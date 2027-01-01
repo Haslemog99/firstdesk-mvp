@@ -1004,6 +1004,11 @@ def after_checks(clause, action, rule):
     if not condition:
         return False
     gate = condition[1]
+    # “Both” refers back to the named prerequisites. Keep the same
+    # evidence and unmet-check requirements as for an inline list.
+    if rule is RULES["direct_push"] and re.fullmatch(
+            r"both (?:are |have been )?(?:complete|completed|done|met|satisfied|successful|passed)", gate):
+        gate = re.sub(r"\bbefore\s*$", "", before)
     if UNMET_CHECK.search(gate):
         return False
     checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
