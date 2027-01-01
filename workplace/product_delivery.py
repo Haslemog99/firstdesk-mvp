@@ -356,14 +356,16 @@ EXCLUDED_TRANSITION = re.compile(
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
 SKIPPED_ASIDE = re.compile(
     r", *(?:skip|omit|avoid)\b[^,]*,(?= *(?:with|while|when|using)\b)")
+OPEN_KEYBOARD_ACTION = r"(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b"
 EXCLUDED_TEST = re.compile(
     rf"{EXCLUSION}(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)\b|"
     r"\b(?:skip|omit|avoid|exclude)(?::| (?:the following|these|all|both|desktop)\b)|"
     rf"{EXCLUSION}keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b)|"
+    rf"{EXCLUSION}{OPEN_KEYBOARD_ACTION}|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
 OPEN_KEYBOARD = re.compile(
     rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
-    r"\b(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b")
+    rf"\b{OPEN_KEYBOARD_ACTION}")
 PAYMENT_CHECK = re.compile(
     MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b")
 
