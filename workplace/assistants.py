@@ -113,6 +113,9 @@ VALUE = re.compile(
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"{FIELD_SEPARATOR}[(\[]?\s*(?P<unit>{CURRENCY})?\s*[-−+]?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
+INSTALMENTS = re.compile(
+    rf"\binstal{{1,2}}ments?\b\s*(?:of|:|=|at)?\s*{CURRENCY}?\s*{NUMBER}|"
+    rf"{CURRENCY}?\s*{NUMBER}\s+(?:each|per instal{{1,2}}ment)\b")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 # "Per the handbook" cites a source. Only a rate with a pay interval
@@ -283,6 +286,9 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         if HEADING.search(before):
             bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
+            # A year heading can still introduce a monetary breakdown.
+            if label == "paye" and INSTALMENTS.search(suffix):
+                return True
             # The verb must describe this value. A later question about
             # how PAYE is deducted does not turn a year into an amount.
             pay = PAY_SOURCE.match(suffix.lstrip())
