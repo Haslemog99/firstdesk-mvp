@@ -329,7 +329,11 @@ MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|s
 EXCLUDED_TEST = re.compile(
     rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
     rf"(?:(?:the|on|a|testing|checking) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE}|keyboard\b)|"
-    r"\b(?:desktop only|only (?:on )?desktop|keyboard[ -](?:is )?(?:closed|hidden|dismissed))\b")
+    r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
+OPEN_KEYBOARD = re.compile(
+    r"\bkeyboard[ -](?:is |both )?(?:(?:closed|hidden|dismissed) (?:and|then) )?"
+    r"(?:open|shown|visible|displayed|raised|up)\b|"
+    r"\b(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b")
 
 
 def mobile_check(summary):
@@ -340,7 +344,7 @@ def mobile_check(summary):
     for step in re.split(r"[.!?;\n]|\b(?:but|however|instead)\b", lesson):
         if EXCLUDED_TEST.search(step):
             continue
-        if (re.search(MOBILE_DEVICE, step) and re.search(r"\bkeyboard\b", step)
+        if (re.search(MOBILE_DEVICE, step) and OPEN_KEYBOARD.search(step)
                 and re.search(MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b",
                               step)):
             return True
