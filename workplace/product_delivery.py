@@ -367,7 +367,7 @@ OPEN_KEYBOARD = re.compile(
     rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
     rf"\b{OPEN_KEYBOARD_ACTION}")
 PAYMENT_CHECK = re.compile(
-    MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b")
+    MOBILE_TEST + r".{1,90}\b(?:payments?|checkout|pay|purchase|confirm(?:ation)?|button|conversion|completion)\b")
 
 
 def checks_mobile_payment(plan):
