@@ -994,7 +994,8 @@ REVIEWER_OPTIONS = re.compile(
 DEFER = r"(?:defer|delay|postpone|put off)"
 RELEASE_HOLD = re.compile(
     rf"\b{DEFER} (?:(?:(?:the|this|our|a) )?(?:production )?"
-    r"(?:release|deployment|deploy|rollout|launch|shipping|hotfix|fix|patch|change|update|it) )?until\b")
+    r"(?:release|deployment|deploy|rollout|launch|shipping|hotfix|fix|patch|change|update|it) )?until "
+    rf"(?=(?:(?:the|our|a) )?(?:{CI_PASSED.pattern}|{REVIEWED.pattern}))")
 
 
 def after_checks(clause, action, rule):
