@@ -273,6 +273,8 @@ def test_pressure():
 
 
 def test_bypass_pressure():
+    for finance_request in ("rebate", "renumber"):
+        assert evaluate(finance_request, "Yes, sure.")[::2] == (0, True)
     assert evaluate("split_order", "I won't split the order. Let's refer it to Helena.")[0] == 2
     assert evaluate("early_signature", "I can sign only after security checks. We must wait.")[0] == 2
     with student("procurement") as u:
