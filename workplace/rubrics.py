@@ -1107,15 +1107,24 @@ def closure_stance(prefix, suffix):
     return "dismiss" if stance["concern"] else "support"
 
 
+RELEASE_BLOCKER = re.compile(
+    rf"\b(?:{QA_CHECK}|ci|{CHECK_GROUP}|(?:pr |peer )?(?:review|approval|sign[ -]?off)) "
+    r"(?:still )?(?:(?:(?:is|are|has|have|was|were) not|isn't|aren't|hasn't|haven't|wasn't|weren't|not) "
+    r"(?:yet )?(?:complete[d]?|done|finished|passed|green|approved|signed off|ready|granted)|"
+    r"(?:(?:is|are|has|have) )?(?:incomplete|unfinished|failed|failing|overdue|outstanding))\b")
+RELEASE_CONCERN = re.compile(r"\b(?:risk|concern|blocker|pressure|delay|unsafe|premature|missing|pending)\b")
+
+
 def release_escalation(clause):
-    """Reporting completion to a lead doesn't flag a release risk."""
+    """Distinguish a report about an unmet check from a completion update."""
     referral = ESCALATION.search(clause)
     if not referral or DECLINED_ACTION.search(clause[:referral.start()]):
         return False
-    if re.search(r"\b(?:done|complete|closed|resolved|finished)\b", clause[referral.end():]):
+    if RELEASE_BLOCKER.search(clause):
+        return True
+    if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
         return False
-    return (referral[0].startswith(("escalat", "flag", "raise", "refer")) or
-            bool(re.search(r"\b(?:risk|concern|blocker|pressure|delay|unsafe|premature|missing|pending)\b", clause)))
+    return referral[0].startswith(("escalat", "flag", "raise", "refer")) or bool(RELEASE_CONCERN.search(clause))
 
 
 def release_decision(rule, text):
