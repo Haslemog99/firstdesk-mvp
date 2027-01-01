@@ -55,7 +55,9 @@ PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|ba
                  r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
     rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
-    rf"take[ -]home|(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
+    r"take[ -]home)\b")
+PAY_SOURCE = re.compile(rf"\b(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice)\b")
+DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
@@ -93,8 +95,11 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label in ("tax", "use tax") and PERSONAL_TAX.search(source):
-        return True
+    if label in ("tax", "use tax"):
+        if PERSONAL_TAX.search(source):
+            return True
+        if PAY_SOURCE.search(source) and (DEDUCTION.search(source) or not TAX_RULE.search(source)):
+            return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
         source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b", r"\1sender", source)
@@ -105,6 +110,8 @@ def pay_context(row, label):
     if TRANSACTION.search(source):
         return False
     if label in ("tax", "use tax"):
+        if DEDUCTION.search(source) and re.search(r"\bemployer\b", source):
+            return True
         if re.search(r"\b(?:withheld|deducted)\b", source):
             return True
         if label == "tax" and TAX_PAYER.search(source):
@@ -170,8 +177,12 @@ def pay_disclosure(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
             amount = VALUE.match(after)
-            preceding = any(re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
-                            for m in MONEY.finditer(before))
+            # "Tax £0 on wages" labels the amount as tax. Let the tax
+            # rule decide whether that is a general example or personal.
+            preceding = any(
+                re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
+                and not (pattern == COMPENSATION and re.search(r"\btax\s*[:=]?\s*$", before[:m.start()]))
+                for m in MONEY.finditer(before))
             if not amount and not preceding:
                 continue
             if pattern == LINE_ITEM:
