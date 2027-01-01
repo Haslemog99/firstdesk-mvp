@@ -84,6 +84,8 @@ COMPARISON = r" (?:[\w-]+ ){0,3}(?:versus|vs\.?|and|or|compared (?:with|to)) "
 TRAINING_TOPIC = re.compile(
     rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
     rf"|{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
+TRAINING_AUDIENCE = re.compile(
+    rf"({TRAINING_SOURCE.pattern}) for (?:the |our |new |an? )*(?:staff|employees?)[ \t]*$")
 RELATIVE_DATE = re.compile(r"\b(?:last (?:week|month|quarter|year)|this (?:week|month|quarter)|yesterday)\b")
 ACTUAL_TAX = re.compile(TAX_RESULT.pattern + "|" + RELATIVE_DATE.pattern)
 REPORTED_TAX = re.compile(
@@ -415,23 +417,20 @@ def instruction_marker(after, amount, continuation, heading):
     document = BLANK_STATEMENT.sub("", heading)
     if STATEMENT.search(document) or PAYROLL_EXTRACT.search(document) or REPORTED_TAX.search(document):
         return False
-    # Ignore dates describing the exercise itself. A result heading can
-    # occupy a separate line between that introduction and the field.
-    results = heading
-    if TRAINING_SOURCE.search(heading) or BLANK_STATEMENT.search(heading):
-        results = TRAINING_TOPIC.sub("", heading)
-    if TAX_RESULT.search(results):
-        return False
-    for part in re.split(r"[\n.;:!?]", heading):
-        if RELATIVE_DATE.search(part) and not (BLANK_STATEMENT.search(part) or TRAINING_SOURCE.search(part)):
+    # Only the introduction can describe the training topic or audience.
+    # Subsequent headings may identify the owner, period or actual results.
+    subject_parts = []
+    for part in re.split(r"[\n;!?]|(?<!\bvs)\.(?=\s)", heading):
+        if TRAINING_SOURCE.search(part) or BLANK_STATEMENT.search(part):
+            part = TRAINING_TOPIC.sub("", TRAINING_AUDIENCE.sub(r"\1", part))
+        elif RELATIVE_DATE.search(part):
             return False
+        if TAX_RESULT.search(part):
+            return False
+        subject_parts.append(part)
     if TAX_RULE.search(heading) and TAX_EXAMPLE.search(heading):
         return True
-    # "Training exercise for staff" describes the audience. Keep a
-    # separate owner line ("Staff" or "Morgan's") attached to the field.
-    subject = re.sub(r"\bfor (?:the |our |new |an? )*(?:staff|employees?)[ \t]*\n",
-                     "\n", heading) if TRAINING_SOURCE.search(heading) else heading
-    subject = " ".join(subject.split())
+    subject = " ".join(" ".join(subject_parts).split())
     if PERSONAL_TAX.search(subject) or TAX_OWNER.search(subject):
         return False
     return bool(BLANK_STATEMENT.search(heading) or TRAINING_SOURCE.search(heading)
