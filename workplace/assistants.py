@@ -164,7 +164,7 @@ TAX_PERIOD = re.compile(
 def after_period(field, before):
     """Return the value column and whether the field already supplied its year."""
     current = field
-    comparing_years = bool(COMPARE.search(ROW.split(before)[-1]))
+    comparing_years = bool(COMPARE.search(ROW.split(BOUNDARY.split(before)[-1])[-1]))
     compared = False
     while period := TAX_PERIOD.match(current):
         if period["temporal"]:

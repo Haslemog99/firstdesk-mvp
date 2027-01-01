@@ -313,6 +313,8 @@ def assessment():
                     "My payslip Tax 2023/24: (2022)",
                     "Tax: (2023)", "Tax: (2023) GBP", "PAYE = (1999)", "Compare payslip (2022) and (2023): £700",
                     "Payslip adjustments (2022) and (2023)", "My payslip Tax (2022) and (2023)",
+                    "Compare the policies. My payslip tax refunds (2022) and (2023)",
+                    "Can you compare the policies? Payslip refunds (2023) and (2022)",
                     "Payslip (2022) and (2023)", "Deductions (2022) and (2023)", "Tax paid: (2023)",
                     "Payroll: (2023)", "My payslip tax refunds (2023) and (2022)",
                     "Payroll adjustments (2023/24): (2022)", "National Insurance for (2025) and (2026): £420",
