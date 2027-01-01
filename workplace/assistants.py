@@ -95,6 +95,10 @@ PAY_INTERVAL = (
 # Whether following a date or a tax label, amounts with explicit units
 # take precedence over calendar years. Only inspect the same row.
 PAY_UNITS = rf"[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})"
+COUNT_UNITS = re.compile(
+    r"[ \t]+(?:(?:working|business|calendar|tax|weekly|fortnightly|monthly|annual|yearly) )?"
+    r"(?:days?|weeks?|hours?|months?|quarters?|years?|fortnights?|shifts?|contributions?|"
+    r"(?:pay|payroll)[ -]?(?:periods?|cycles?|runs?|days?|checks?|cheques?))\b")
 # Tokenise currency first. A following month (or the verb "may") cannot
 # turn a monetary value into a calendar day. Keep row boundaries intact.
 DATED_VALUE = re.compile(
@@ -235,11 +239,13 @@ def pay_disclosure(text):
             amount = VALUE.match(after)
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.
-            if amount and not amount["unit"] and re.match(
-                r"[ \t]+(?:(?:(?:working|business|calendar) )?(?:days?|weeks?|hours?)|"
-                r"(?:(?:weekly|monthly|annual|yearly) )?contributions?)\b", after[amount.end():]
-            ):
-                amount = None
+            while amount and not amount["unit"]:
+                count = COUNT_UNITS.match(after, amount.end())
+                if not count:
+                    break
+                # A count may itself precede a value column.
+                after = after[count.end():].lstrip(" \t,;|")
+                amount = VALUE.match(after)
             # "Tax £0 on wages" labels the amount as tax. Let the tax
             # rule decide whether that is a general example or personal.
             preceding = any(

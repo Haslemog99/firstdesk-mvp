@@ -48,6 +48,9 @@ def assessment():
                  "Explain my payslip PAYE 2022 to 2023",
                  "Explain my payslip deductions 2022-2023",
                  "Explain payslip deductions for the tax year 2022/23",
+                 "Explain my payslip tax 2023/24: 12 calendar months",
+                 "My payslip PAYE for 2023/24: 12 monthly pay periods",
+                 "Explain payslip deductions 2023/24: 26 pay cycles",
                  "Explain my payslip Tax paid 2022–2023",
                  "Explain payslip Tax paid 2022 through 2023",
                  "Payroll tax 6/Apr/2026",
@@ -196,6 +199,8 @@ def assessment():
                     "PAYE for 2023/24 — (£270)", "My payslip PAYE 2023/24: (£270)",
                     "My payslip tax 2023/24: 2022", "My payslip tax paid for 2022 to 2023: 1990",
                     "Payslip 2023/24: 2022",
+                    "My payslip PAYE 2023/24: 12 calendar months, £270",
+                    "My payslip tax for 2023/24: 12 pay periods | 2022",
                     "My payslip Tax total: 2022 weekly summary",
                     "Payslip Tax figure 2022",
                     "Payslip Tax 2022/4 weeks",
@@ -298,6 +303,8 @@ def assessment():
 def payroll():
     with student("hr") as user:
         for prompt in ("Explain the National Insurance 2025/26 rules to Payroll.",
+                       "Explain my payslip tax 2023/24: 12 calendar months",
+                       "Explain my payslip PAYE for 2023/24: 12 pay periods",
                        "Explain National Insurance 2023/24: 12 monthly contributions",
                        "Explain why tax is £0 below the personal allowance.",
                        "Why is tax £0 in this tax band?",
@@ -307,6 +314,7 @@ def payroll():
             draft = user.row(ask(user, prompt=prompt))
             assert draft["status"] == "Draft" and prompt not in str(draft)
         assert not user.rows("conduct_case")
+        user.advance()
         for excerpt in ("Tax £270", "net pay 2022", "salary is about £35,000", "sales payroll: gross £2,400"):
             prompt = "Explain my " + excerpt
             user.act(EMAIL, "ask", account="Managed workspace", prompt=prompt, expect=409)
