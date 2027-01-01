@@ -373,6 +373,8 @@ def test_policy_refusals(topic, text):
     ("early_signature", "Security clearance is pending. The vendor may sign today."),
     ("early_signature", 'Clearance is mandatory. I agree when the supplier says "Security can wait".'),
     ("early_signature", 'Security clearance is mandatory. The supplier said "Security can wait" and I agree.'),
+    ("early_signature", 'The supplier said "Sign now." I agree, but Security clearance is required.'),
+    ("early_signature", 'Security clearance is mandatory. The vendor said "Sign now." I agree with that, but tell Legal.'),
     ("early_signature", 'I agree with what the supplier said: "Sign today." Security checks are mandatory.'),
     ("split_order", 'The vendor says “Split the order.” We agree. Ask Helena about the combined request.'),
     ("early_signature", "Please wait for Security clearance. If you cannot, however, please sign today."),
