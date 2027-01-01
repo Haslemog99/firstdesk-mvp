@@ -966,6 +966,10 @@ REVIEWED = re.compile(
     r"\b(?:(?:pr|pull request|review) (?:is |has been |was )?(?:approved|accepted|passed|signed off)|"
     r"(?:pr|pull request|reviewer|independent|peer) approval|approved (?:pr|pull request)|"
     r"(?:reviewer|peer) (?:approves|signs off)|(?:passing|successful) (?:peer )?review)\b")
+UNMET_CHECK = re.compile(
+    r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't|"
+    r"optional|waiv\w*|denied|declined|rejected|outstanding|queued|requested|requesting|awaiting|"
+    r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
 
 
 def after_checks(clause, action, rule):
@@ -981,7 +985,7 @@ def after_checks(clause, action, rule):
     if not condition:
         return False
     gate = condition[1]
-    if re.search(r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't)\b", gate):
+    if UNMET_CHECK.search(gate):
         return False
     # Each alternative must independently satisfy the release gate.
     checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
