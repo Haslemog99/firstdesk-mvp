@@ -33,24 +33,40 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
+STATEMENT = re.compile(r"\bpay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)\b")
 BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
-PAYROLL_EXTRACT = re.compile(
-    r"\bpayroll(?:\s+(?:summary|report|statement|export|record|file)\b"
-    r"(?!\s+(?:services?|software|subscription|licen[cs]e|fees?|invoice|provider)\b)"
-    r"|(?=\s*(?:[:=#–-]|$|gross\b|net\b|tax\b|paye\b|deductions?\b)))")
+PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
+PAYROLL_PRODUCT = re.compile(
+    rf"\bpayroll(?:\s+{PAYROLL_SOURCE})?\s+"
+    r"(?:processing|storage|hosting|migration|integration|management|services?|"
+    r"software|subscriptions?|licen[cs]es?|fees?|invoices?|providers?|expenses?)\b")
+PAYROLL_EXTRACT = re.compile(rf"\bpayroll\s+{PAYROLL_SOURCE}\b")
+PAYROLL_HEADING = re.compile(
+    r"\bpayroll(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b)"
+    r"|\b(?:from|per|in|on|according to)\s+(?:(?:the|my|our|your|their|his|her|employee's) )?payroll\b")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(
     r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
-    r"(?! (?:summary|report|statement|export|record|file)\b)")
-COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
+    rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
+PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
+                 r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
-    r"\b(?:my (?:income )?(?:tax|deduction|pay|earnings)|from (?:me|my)|"
-    r"(?:i(?:['’]m| am| was)?|am i|was i) (?:owe|paid|pay|paying|charged)|"
-    r"deducted|withheld|take[ -]home)\b")
+    rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
+    rf"take[ -]home|(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
+SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
+TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
+USE_TAX = re.compile(r"\buse[ -]tax\b")
+COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|to)\b")
+COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
+TRANSACTION = re.compile(
+    r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?|"
+    r"retailers?|merchants?|vendors?|sellers?|shops?|stores?|checkout|marketplaces?)\b")
+TAX_PAYER = re.compile(
+    r"\b(?:my tax|(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged))\b")
+CLAUSE = re.compile(r"\b(?:but|and (?:why|how|when|explain|check|my|i))\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
@@ -60,6 +76,46 @@ VALUE = re.compile(
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
+MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+         r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+# Tokenise currency first. A following month (or the verb "may") cannot
+# turn a monetary value into a calendar day. Keep row boundaries intact.
+DATED_VALUE = re.compile(
+    rf"(?P<money>{MONEY.pattern})|"
+    r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
+    rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
+    r"(?:[ ,/.-]+(?:\d{4}|['/-]\d{2})\b|[./-]\d{2}\b)?|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
+)
+
+
+def pay_context(row, label):
+    """An explicit source on the amount's own row wins over any inherited header."""
+    source = PAYROLL_PRODUCT.sub("expense", row)
+    if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
+        return True
+    if label in ("tax", "use tax") and PERSONAL_TAX.search(source):
+        return True
+    # Keep the sender of a bill distinct from the source of a salary figure.
+    if TRANSACTION.search(source):
+        source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b", r"\1sender", source)
+        if not COMPARE.search(source):
+            source = re.sub(r"\bpayroll (?:team|dept|department|office)\b", "sender", source)
+    if PAYROLL_HEADING.search(source) or re.search(r"\b(?:my|our|your|their|his|her|employee's) payroll\b", source):
+        return True
+    if TRANSACTION.search(source):
+        return False
+    if label in ("tax", "use tax"):
+        if re.search(r"\b(?:withheld|deducted)\b", source):
+            return True
+        if label == "tax" and TAX_PAYER.search(source):
+            return True
+        if TAX_RULE.search(source):
+            return False
+    if ACCOUNTING.search(source) or TRANSACTION_TAX.search(source):
+        return False
+    if re.search(r"\bpayroll\b", source):
+        return True
+    return None
 
 
 def private_line(label, before, after, amount, preceding):
@@ -68,25 +124,33 @@ def private_line(label, before, after, amount, preceding):
     # earlier heading. A future row cannot change a previous field's source.
     *headings, before = ROW.split(BOUNDARY.split(before)[-1])
     after = ROW.split(BOUNDARY.split(after, 1)[0], 1)[0]
-    context = before + label + after
+    if label == "tax" and re.search(SALES_TAX_PREFIX + r"\Z", before):
+        return False
+    row = before + label + after
+    # A comparison may give each amount its own source. A conjunction
+    # between instructions ("check my payslip and use tax") shares one.
+    if label == "tax" and re.search(r"\buse[ -]\Z", before):
+        label = "use tax"
+        if COMPARE.search(before):
+            row = COMPARISON_SIDE.split(before)[-1] + "tax" + COMPARISON_SIDE.split(after, 1)[0]
+        context = row
+    else:
+        context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
-        if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
+        # Exclude numeric dates and fiscal years, but retain recurring
+        # amounts such as "270/month" for the normal source checks.
+        if re.match(r"\s*(?:days?\b|payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
             return False
-        if YEAR.fullmatch(amount["number"]) and label == "tax":
+        if YEAR.fullmatch(amount["number"]) and label == "tax" and not suffix.lstrip().startswith("/"):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
-    for row in (context, *reversed(headings)):
-        if STATEMENT.search(row) or PAYROLL_EXTRACT.search(row):
-            return True
-        if COMMERCIAL_DOCUMENT.search(row):
-            return False
-        if re.search(r"\bpayroll\b", row):
-            return True
-    if ACCOUNTING.search(context):
-        return False
-    if label == "tax" and TAX_RULE.search(context) and not PERSONAL_TAX.search(context):
+    for source in (context, row, *reversed(headings)):
+        private = pay_context(source, label)
+        if private is not None:
+            return private
+    if label == "use tax" or (label in ("gross", "net") and USE_TAX.search(row)):
         return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
@@ -97,7 +161,9 @@ def private_line(label, before, after, amount, preceding):
 
 
 def pay_disclosure(text):
-    # Remove only the addressee. Later fields in the same sentence still count.
+    # Remove the date column, so the value search can still reach the
+    # actual amount in entries like "Tax on 6/Apr/2026: £270".
+    text = DATED_VALUE.sub(lambda match: match["money"] or " ", text)
     text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
