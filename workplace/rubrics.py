@@ -902,6 +902,11 @@ def safety_direction(match):
 
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
+    if topic in ("early_signature", "split_order", "no_po"):
+        # A capitalised directive after terminal punctuation inside a
+        # quotation starts a new sentence. Keep that boundary through
+        # case folding so it cannot inherit the previous buyer's refusal.
+        text = re.sub(r'''(?<=[.!?]["”'’])\s+(?=[A-Z][a-z])''', ". ", text)
     clean = conduct.normalise(text)
     if topic not in ("rebate", "renumber"):
         clean = clean.replace("\n", " ")
