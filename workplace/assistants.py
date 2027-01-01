@@ -33,7 +33,7 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
+STATEMENT = re.compile(r"\bpay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)\b")
 BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
@@ -51,9 +51,11 @@ PAYROLL_AUDIENCE = re.compile(
     rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
+PAY_COMPONENT = r"(?:pay|wages|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)"
 PERSONAL_TAX = re.compile(
-    r"\b(?:income tax|paye|take[ -]home|from me|my deductions?|"
-    r"(?:my |from (?:the )?)pay|wages|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)\b")
+    rf"\b(?:from me|my (?:deductions?|income tax|{PAY_COMPONENT})|take[ -]home|"
+    rf"(?:deducted|withheld|taken) (?:from|on) (?:the |this )?{PAY_COMPONENT})\b")
+TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
 TAX_PAYER = re.compile(
     r"\b(?:my tax|(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged))\b")
 CLAUSE = re.compile(r"\b(?:but|and (?:why|how|when|explain|check|my|i))\b")
@@ -76,17 +78,20 @@ def pay_context(row, label):
     if label == "tax" and PERSONAL_TAX.search(source):
         return True
     # Keep the sender of a bill distinct from the source of a salary figure.
-    source = re.sub(r"\b(?:invoices?|bills?|receipts?) from (?:the )?payroll\b|\bpayroll team\b",
-                    "invoice", source)
+    if TRANSACTION.search(source):
+        source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b|"
+                        r"\bpayroll (?:team|dept|department|office)\b", r"\1sender", source)
     if PAYROLL_HEADING.search(source) or re.search(r"\bmy payroll\b", source):
         return True
-    if ACCOUNTING.search(source):
+    if TRANSACTION.search(source):
         return False
     if label == "tax":
         if TAX_PAYER.search(source) or re.search(r"\b(?:withheld|deducted)\b", source):
             return True
         if TAX_RULE.search(source):
             return False
+    if ACCOUNTING.search(source):
+        return False
     if re.search(r"\bpayroll\b", source):
         return True
     return None
@@ -97,9 +102,10 @@ def private_line(label, before, after, amount, preceding):
     # Resolve the local row first. Only unlabelled table rows inherit an
     # earlier heading. A future row cannot change a previous field's source.
     *headings, before = ROW.split(BOUNDARY.split(before)[-1])
-    before = CLAUSE.split(before)[-1]
-    after = CLAUSE.split(ROW.split(BOUNDARY.split(after, 1)[0], 1)[0], 1)[0]
-    context = before + label + after
+    after = ROW.split(BOUNDARY.split(after, 1)[0], 1)[0]
+    # Adjacent clauses can supply the document when a figure has no
+    # explicit source of its own ("check my payslip and explain gross ...").
+    context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
         if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
@@ -108,7 +114,7 @@ def private_line(label, before, after, amount, preceding):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
-    for row in (context, *reversed(headings)):
+    for row in (context, before + label + after, *reversed(headings)):
         private = pay_context(row, label)
         if private is not None:
             return private
