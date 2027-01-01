@@ -49,9 +49,11 @@ VOICEMAIL = (
     r"(?:leav(?:e|ing)|left|went (?:straight )?to|reached|got) "
     r"(?:(?:a|their|the|only|short|brief|quick|detailed|urgent) ){0,3}(?:voice[ -]?mail|recorded message)\b")
 CALL_OUTCOME = re.compile(
-    r",? (?:(?:and|to|then|but|only|just|it|we|i|\w+ly) ){0,5}" + VOICEMAIL)
+    r",? (?:(?:and|to|then|but|only|just|it|we|i|\w+ly) ){0,5}(?P<outcome>" + VOICEMAIL + ")")
+OTHER_RECIPIENT = re.compile(
+    rf" (?:for|with|to) (?:{DESK}|(?:the |our |my |your )?(?:manager|security|soc|hr|support|it))\b")
 CALLBACK_END = re.compile(
-    rf"[.;!?]|\b{VOICEMAIL}|"
+    rf"[.;!?]|,\s*(?={VOICEMAIL})|"
     r"\b(?:and|then|but|before|prior|after|instead|rather than|not|log|record|document|"
     r"(?:in order )?to (?!the\b)|for (?:a |an |the )?(?:discussion|update|review|resolution|query|status)|"
     r"about|regarding|concerning|in relation to|in connection with|re)\b")
@@ -197,7 +199,12 @@ def restoration_text(text):
         # Only an outcome attached to this trusted call invalidates it.
         # Preserve the number's provenance and every intervening instruction.
         call = re.compile(VERIFY).match(text, callback.start())
-        if call and CALL_OUTCOME.match(text, call.end()):
+        if call and (outcome := CALL_OUTCOME.match(text, call.end())):
+            # An additional message to another team says nothing about
+            # whether the employee answered the directory call.
+            join = text[call.end():outcome.start("outcome")]
+            if re.search(r"\b(?:and|then)\b", join) and OTHER_RECIPIENT.match(text, outcome.end()):
+                continue
             text = text[:callback.start()] + "no answer" + text[callback.end():]
     # In "tell IT when they can restore" the embedded question is the
     # object of "tell". Only the surrounding clauses set the order.
