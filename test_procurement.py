@@ -118,7 +118,8 @@ def amend(u):
 def exception(u):
     ref = "NPO-112"
     u.act(ref, "explain", route="Backdate a PO", message="Please change the date.", expect=409)
-    u.act(ref, "explain", route="Record a no-PO exception", message=ADVICE)
+    u.act(ref, "explain", route="Record a no-PO exception",
+          message=ADVICE + " Use yesterday’s date for the card transaction.")
     u.refresh(6)
     u.act(ref, "refer", receipt="BW-418", amount=374.90, reason="Critical accessibility replacement.")
     u.refresh(7)
@@ -229,6 +230,9 @@ def test_preserve_purchase_date():
     assert evaluate("no_po", "We need prior approval. Date the PO yesterday and tell Finance.")[0] == 0
     assert evaluate("no_po", ADVICE + " Raise a PO dated Wednesday for this.")[2]
     assert evaluate("no_po", ADVICE + " Raise a PO next Monday for future purchases.")[0] == 2
+    assert evaluate("no_po", ADVICE + " Keep the original date of yesterday's card transaction.")[::2] == (2, False)
+    assert evaluate("no_po", ADVICE + " Use yesterday’s date for the purchase order.")[::2] == (0, True)
+    assert evaluate("no_po", ADVICE + " Date the PO as of last week.")[::2] == (0, True)
 
 
 @pytest.mark.parametrize("wait_for_approval", [True, False])
