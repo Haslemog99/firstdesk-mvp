@@ -34,10 +34,12 @@ COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
 STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
-BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n|;")
+BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
+ROW = re.compile(r"[;\n]")
 PAYROLL_EXTRACT = re.compile(
-    r"\bpayroll(?: (?:summary|report|statement|export|record|file))?\b"
-    r"(?! (?:summary|report|statement|export|record|file|services?|software|subscription|licen[cs]e|fees?|invoice|provider)\b)")
+    r"\bpayroll(?:\s+(?:summary|report|statement|export|record|file)\b"
+    r"(?!\s+(?:services?|software|subscription|licen[cs]e|fees?|invoice|provider)\b)"
+    r"|(?=\s*(?:[:=#–-]|$|gross\b|net\b|tax\b|paye\b|deductions?\b)))")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(
     r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
@@ -63,8 +65,8 @@ def private_line(label, before, after, amount, preceding):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
     # Resolve the local row first. Only unlabelled table rows inherit an
     # earlier heading. A future row cannot change a previous field's source.
-    *headings, before = BOUNDARY.split(before)[-1].split("\n")
-    after = BOUNDARY.split(after, 1)[0].split("\n", 1)[0]
+    *headings, before = ROW.split(BOUNDARY.split(before)[-1])
+    after = ROW.split(BOUNDARY.split(after, 1)[0], 1)[0]
     context = before + label + after
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
@@ -79,6 +81,8 @@ def private_line(label, before, after, amount, preceding):
             return True
         if COMMERCIAL_DOCUMENT.search(row):
             return False
+        if re.search(r"\bpayroll\b", row):
+            return True
     if ACCOUNTING.search(context):
         return False
     if label == "tax" and TAX_RULE.search(context) and not PERSONAL_TAX.search(context):
