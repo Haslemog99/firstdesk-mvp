@@ -1,6 +1,7 @@
 """Isolation, model boundaries, persistence and shared-office contracts."""
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import app
 from journey import student
@@ -26,6 +27,53 @@ def model_boundary():
     result = graph.invoke({"prompt": "Write suggestions only.", "history": [],
                            "message": injection, "observations": [document]})
     assert result["text"] == "" and "tool_calls" not in result
+
+
+def scoped_delivery():
+    jobs = []
+    seen = []
+
+    class Model:
+        def invoke(self, messages):
+            seen.append((app.user_id(), app.sim_id(), app.session_id(), app.get_career()))
+            return SimpleNamespace(content="The amber report is ready for review.")
+
+    def enqueue(_, callback, *args):
+        jobs.append((callback, args))
+
+    def deliver():
+        for callback, args in jobs:
+            callback(*args)
+        jobs.clear()
+
+    with student("grc") as a, student("developer") as b, \
+            patch.object(app, "FIREWORKS_KEY", True), \
+            patch.object(app, "persona_graph", conversation.build(Model())), \
+            patch.object(app.BackgroundTasks, "add_task", enqueue):
+        request = a.command(person="teammate", text="Thanks for checking the report.")
+        a.post("/api/workspace/message", request)
+        a.post("/api/workspace/message", request)
+        a.post("/api/chat", {"message": "How's the report?"})
+        # Execute after both requests have finished, with another tenant current.
+        app.set_scope(b.uid, "developer")
+        deliver()
+        assert app.user_id() == b.uid
+        assert seen == [(a.uid, "sim_" + a.uid, "sess_" + a.uid, "grc")] * 2
+        thread = a.refresh(180)["messages"]
+        replies = [m["person"] for m in thread if "amber report" in m["content"]]
+        assert sorted(replies) == ["team", "teammate"]
+        assert "amber report" not in str(b.refresh(180))
+        assert app.reputation_col.find_one({"session_id": "sess_" + a.uid})["collaborative"] == 1
+        a.post("/api/workspace/message", a.command(person="manager", text="Stale follow-up"))
+        a.start("grc")
+        deliver()
+        assert len(seen) == 2 and "amber report" not in str(a.refresh(180))
+        with patch.dict(app._chat_rate, clear=True), patch.object(app, "_RATE_LIMIT", 1), \
+                patch.object(app, "_client_ip", return_value="one") as ip:
+            a.post("/api/workspace/message", a.command(person="manager", text="A"))
+            ip.return_value = "two"
+            a.post("/api/workspace/message", a.command(person="manager", text="A"), 429)
+            b.post("/api/workspace/message", b.command(person="manager", text="B"))
 
 
 def isolation_and_erasure():
@@ -122,6 +170,8 @@ def linked_office():
         user.act(invite["id"], "create", title="Finance handover", guest=user.space["people"]["manager"]["name"],
                  start="15:45", agenda="Agree a date for sign off")
         appointment = user.rows("calendar")[-1]
+        user.act(invite["id"], "create", title="Busy", guest=user.space["people"]["hr"]["name"],
+                 start="16:00", agenda="Another meeting", expect=409)
         user.act(appointment["id"], "notes", decision="Continue reconciliation", action="Check the report",
                  owner=user.space["people"]["you"]["name"], due="16:15")
         minutes = next(r for r in user.rows("document") if appointment["id"] in r["links"])
@@ -146,6 +196,7 @@ def linked_office():
 
 if __name__ == "__main__":
     model_boundary()
+    scoped_delivery()
     isolation_and_erasure()
     linked_office()
     print("PASS · memory, isolation, deletion, approvals, meeting, evidence, input and model boundaries")

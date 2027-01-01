@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from .people import STYLES
+
+log = logging.getLogger(__name__)
 
 
 class Turn(TypedDict, total=False):
@@ -38,11 +41,15 @@ def build(model):
         data = json.dumps({"observations": turn["observations"], "history": turn["history"],
                            "incoming": turn["message"]}, ensure_ascii=False)
         response = model.invoke([("system", turn["prompt"]), ("human", data)])
+        if getattr(response, "tool_calls", None):
+            log.info("persona.reply_rejected reason=tool_calls count=1")
+            return {"text": ""}
         return {"text": response.content if isinstance(response.content, str) else ""}
 
     def validate(turn):
         text = turn["text"].strip()
         if re.search(r"<[^>]+>|firstdesk://|https?://|\b(tool_calls?|function_call)\b", text, re.I):
+            log.info("persona.reply_rejected reason=unsafe_text count=1")
             return {"text": ""}
         return {"text": text[:2000]}
 

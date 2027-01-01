@@ -23,6 +23,7 @@ import re
 import random
 import logging
 import contextvars
+from workplace.scope import JobScope, _career_var, get_career, session_id, set_scope, sim_id, user_id
 import asyncio
 import threading
 from collections import defaultdict, deque
@@ -241,20 +242,6 @@ def _ensure_bootstrap():
         log.exception("bootstrap.failed kind=%s msg=%s", type(e).__name__, e)
         raise HTTPException(503, f"Database unavailable. Is MongoDB running? ({type(e).__name__})")
 
-# ── PER-REQUEST SCOPE (multi-tenant safe) ─────────────────────────
-# Every concurrent request gets its own sim_id() / session_id() / career via
-# contextvars. The auth middleware sets them at the start of each request.
-# Tools and endpoints read them through the helper functions below.
-_user_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("user_id", default=None)
-_sim_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("sim_id", default="sim_anon")
-_session_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("session_id", default="sess_anon")
-_career_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("career", default=None)
-
-def sim_id() -> str: return _sim_id_var.get()
-def session_id() -> str: return _session_id_var.get()
-def get_career() -> Optional[str]: return _career_var.get()
-def user_id() -> Optional[str]: return _user_id_var.get()
-
 def _ls_config(run_name: str) -> dict:
     """LangSmith run tags + metadata. Safe to pass even when tracing is off."""
     career = get_career() or "none"
@@ -269,14 +256,6 @@ def _ls_config(run_name: str) -> dict:
             "app_version": os.environ.get("APP_VERSION", "0.1.0"),
         },
     }
-
-def set_scope(user_id_val: str, career: Optional[str] = ...) -> None:
-    """Set per-request scope. Called by auth middleware once per request."""
-    _user_id_var.set(user_id_val)
-    _sim_id_var.set(f"sim_{user_id_val}")
-    _session_id_var.set(f"sess_{user_id_val}")
-    if career is not ...:
-        _career_var.set(career)
 
 # ── PER-USER CACHES ──────────────────────────────────────────────
 _USER_CACHE_LIMIT = 200  # bounded; LRU-evict beyond this
@@ -446,15 +425,22 @@ def _ip_hourly_ok(kind: str, request: Request) -> bool:
     q.append(now)
     return True
 
-def _check_rate_limit(key: str) -> bool:
+_chat_rate_lock = threading.Lock()
+
+
+def _allow_message(request):
     now = time.time()
-    q = _chat_rate[key]
-    while q and now - q[0] > _RATE_WINDOW_SEC:
-        q.popleft()
-    if len(q) >= _RATE_LIMIT:
-        return False
-    q.append(now)
+    with _chat_rate_lock:
+        queues = [_chat_rate["student:" + user_id()], _chat_rate["ip:" + _client_ip(request)]]
+        for queue in queues:
+            while queue and now - queue[0] > _RATE_WINDOW_SEC:
+                queue.popleft()
+            if len(queue) >= _RATE_LIMIT:
+                return False
+        for queue in queues:
+            queue.append(now)
     return True
+
 
 async def _rate_limit_janitor() -> None:
     """Periodic cleanup so the rate-limit dict can't grow unbounded."""
@@ -462,9 +448,10 @@ async def _rate_limit_janitor() -> None:
         try:
             await asyncio.sleep(_RATE_STALE_SEC)
             now = time.time()
-            stale = [k for k, q in _chat_rate.items() if not q or now - q[-1] > _RATE_STALE_SEC]
-            for k in stale:
-                _chat_rate.pop(k, None)
+            with _chat_rate_lock:
+                stale = [k for k, q in _chat_rate.items() if not q or now - q[-1] > _RATE_STALE_SEC]
+                for k in stale:
+                    _chat_rate.pop(k, None)
             # _reset_rate is keyed on whatever address was submitted, before we
             # know the account exists, so it would otherwise grow without bound.
             # Its window is an hour, so anything older carries no information.
@@ -1373,32 +1360,33 @@ def _review_evidence_missing(t: dict) -> list[str]:
     return missing
 
 
-def _review_pending_tasks(sm, sid, generation):
+def _review_pending_tasks():
     """Only server-verified facts may release credit. Models can draft messages."""
-    with workplace.simulation_lock(sm):
-        session = sessions_col.find_one({"session_id": sid, "sim_id": sm})
-        if not session or (session.get("run_id") or session.get("started_at")) != generation:
-            return
-        for t in tasks_col.find({"simulation_id": sm, "review_status": "pending_review"}):
-            missing = _review_evidence_missing(t)
-            specs = _expected_artifacts_for(t)
-            if not specs:
-                proof = t.get("submission", {})
-                if proof.get("document"):
-                    specs = [f"file {proof['document']} v{proof['version']}"]
-                else:
-                    missing.append("a shared file with your work attached in Tasks")
-            if missing:
-                manager_review_task.func(t["id"], "needs_rework", "I still need " + ", ".join(missing))
+    for t in tasks_col.find({"simulation_id": sim_id(), "review_status": "pending_review"}):
+        missing = _review_evidence_missing(t)
+        specs = _expected_artifacts_for(t)
+        if not specs:
+            proof = t.get("submission", {})
+            if proof.get("document"):
+                specs = [f"file {proof['document']} v{proof['version']}"]
             else:
-                references = ", ".join(_ARTIFACT_LABELS.get(k, k) for k in specs)
-                manager_review_task.func(t["id"], "approved", f"Checked {references} for {t['title']}.")
+                missing.append("a shared file with your work attached in Tasks")
+        if missing:
+            manager_review_task.func(t["id"], "needs_rework", "I still need " + ", ".join(missing))
+        else:
+            references = ", ".join(_ARTIFACT_LABELS.get(k, k) for k in specs)
+            manager_review_task.func(t["id"], "approved", f"Checked {references} for {t['title']}.")
+
+
+def _current_scope():
+    session = sessions_col.find_one({"session_id": session_id(), "sim_id": sim_id()},
+                                    {"run_id": 1, "started_at": 1}) or {}
+    return JobScope.capture(session.get("run_id") or session.get("started_at"))
 
 
 def _queue_manager_review(background: BackgroundTasks) -> None:
-    session = sessions_col.find_one({"session_id": session_id()}) or {}
-    background.add_task(_review_pending_tasks, sim_id(), session_id(),
-                        session.get("run_id") or session.get("started_at"))
+    _current_scope().enqueue(background, sessions_col, _review_pending_tasks)
+
 
 def _seed_accountant_artifacts(cfg):
     """Career-specific Sage data (spreadsheets, invoices, system events).
@@ -4976,10 +4964,7 @@ async def auth_and_scope(request: Request, call_next):
         _invalidate_user_cache(_uid)
         return _err("unauthorized", "Your session ended. Sign in again.", status=401)
     # Per-request scope: contextvars are isolated to this request's task.
-    set_scope(_uid)
-    saved_career = prog.get("current_career")
-    if saved_career:
-        _career_var.set(saved_career)
+    set_scope(_uid, prog.get("current_career"))
     request.state.user = user
     return await call_next(request)
 
@@ -5433,6 +5418,8 @@ def _erase_user(uid, _sim_id):
     scenarios_col.delete_many({"$or": [{"submitted_by": uid},
                                      {"source_job_ext_id": {"$regex": "^user:" + re.escape(uid) + ":"}}]})
     _jd_rate.pop(uid, None)
+    with _chat_rate_lock:
+        _chat_rate.pop("student:" + uid, None)
     users_col.delete_one({"user_id": uid})
     _invalidate_user_cache(uid)
     log.info("auth.account_deleted user=%s totals=%s", uid, deleted)
@@ -5603,6 +5590,18 @@ def move_message(email_id: str, req: FolderMove):
     return {"folder": req.folder}
 
 
+def _observe_message(text):
+    observe_tone(text)
+    check_escalations()
+
+
+def _queue_message(background, w, job, text):
+    if job:  # A duplicate request has already queued its work.
+        scope = JobScope.capture(w.state["run_id"])
+        scope.enqueue(background, sessions_col, _observe_message, text)
+        scope.enqueue(background, sessions_col, _personalise_reply, job, remote=True)
+
+
 def _personalise_reply(job):
     if not FIREWORKS_KEY or not job or not job.get("prompt"):
         return
@@ -5621,7 +5620,7 @@ def _conversation(person):
 
 @app.post("/api/workspace/message")
 def office_message(req: OfficeMessage, request: Request, background: BackgroundTasks):
-    if not _check_rate_limit(_client_ip(request)):
+    if not _allow_message(request):
         raise HTTPException(429, "Please wait a moment before sending another message.")
     history = _conversation(req.person)
     w, job = _workspace(lambda w: comms.send(w, req.person, req.text, history,
@@ -5630,9 +5629,7 @@ def office_message(req: OfficeMessage, request: Request, background: BackgroundT
                                             draft_id=req.draft_id),
                         run_id=req.run_id, request_id=req.request_id)
     _touch_activity()
-    background.add_task(_personalise_reply, job)
-    background.add_task(observe_tone, req.text)
-    background.add_task(check_escalations)
+    _queue_message(background, w, job, req.text)
     return _office_view(w)
 
 
@@ -5743,8 +5740,7 @@ async def start_career(req: CareerReq, request: Request):
 
 @app.post("/api/chat")
 async def chat(req: ChatReq, request: Request, background: BackgroundTasks):
-    user = request.state.user
-    if not _check_rate_limit(_client_ip(request)):
+    if not _allow_message(request):
         raise HTTPException(429, "Slow down — too many messages. Please wait a moment.")
     if not get_career():
         raise HTTPException(409, "Choose a career first.")
@@ -5754,16 +5750,6 @@ async def chat(req: ChatReq, request: Request, background: BackgroundTasks):
     sessions_col.update_one({"session_id": sid}, {"$inc": {"interaction_count": 1}})
     _touch_activity()
     actions_col.insert_one({"simulation_id": sm, "action": req.message[:200], "ts": datetime.utcnow().isoformat()})
-    # Tone classifier + escalation run async — they're observability, not on the hot reply path.
-    # We pass the captured scope explicitly because BackgroundTasks runs in a fresh contextvars copy.
-    def _observe_and_escalate(msg: str, sm_: str, sid_: str, career_: Optional[str], uid_: str):
-        _sim_id_var.set(sm_)
-        _session_id_var.set(sid_)
-        _career_var.set(career_)
-        _user_id_var.set(uid_)
-        observe_tone(msg)
-        check_escalations()
-    background.add_task(_observe_and_escalate, req.message, sm, sid, career, user["user_id"])
     # Check system events
     session = sessions_col.find_one({"session_id": sid})
     ic = session.get("interaction_count", 0) if session else 0
@@ -5787,7 +5773,7 @@ async def chat(req: ChatReq, request: Request, background: BackgroundTasks):
         return comms.send(w, role, req.message, get_chat_history(), team=True)
 
     w, job = _workspace(send)
-    background.add_task(_personalise_reply, job)
+    _queue_message(background, w, job, req.message)
     return {"queued": True, "message_id": job["id"], "run_id": w.state["run_id"]}
 
 @app.post("/api/email/{email_id}/read")
@@ -5839,7 +5825,9 @@ async def api_sent():
 
 @app.post("/api/reply")
 async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks):
-    """Direct email reply — bypasses chat. Marks replied, observes tone, generates an in-character follow-up."""
+    """Send a reply and schedule a follow-up in the same conversation."""
+    if not _allow_message(request):
+        raise HTTPException(429, "Please wait a moment before sending another message.")
     if not get_career():
         return {"error": "No career active"}
     e = emails_col.find_one({"id": req.email_id, "simulation_id": sim_id()})
@@ -5855,31 +5843,18 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                             "ts": datetime.utcnow().isoformat()})
     person = next((role for role in people.STYLES
                    if CAREER_CONFIGS[get_career()][role]["email"] == e.get("from_email")), None)
+    scope = _current_scope()
     if person:
         _, job = _workspace(lambda w: comms.send(w, person, req.text, _conversation(person),
                                                 subject=e["subject"], thread_id=e.get("thread_id", e["id"]),
-                                                reply=True, mailbox=e.get("mailbox", "Personal")))
-        background.add_task(_personalise_reply, job)
-    # Tone observer, escalations and the in-character follow-up are all LLM
-    # calls — run them off the request path so the reply returns immediately.
-    # The follow-up email lands a moment later, like real mail.
-    def _post_reply_llm(msg_: str, e_: dict, sm_: str, sid_: str, career_: Optional[str], uid_: str):
-        _sim_id_var.set(sm_)
-        _session_id_var.set(sid_)
-        _career_var.set(career_)
-        _user_id_var.set(uid_)
-        # The task outlives the request — if the user reset or restarted the
-        # sim in between, its inbox was cleared (or a new sim reused the same
-        # email ids), and this doc is gone or replaced. Skip everything so a
-        # stale follow-up can't land in a fresh simulation.
-        cur = emails_col.find_one({"id": e_["id"], "simulation_id": sm_}, {"_id": 1})
-        if not cur or cur["_id"] != e_.get("_id"):
-            return
-        try:
-            observe_tone(msg_)
-            check_escalations()
-        except Exception:
-            log.exception("reply.observe_failed")
+                                                reply=True, mailbox=e.get("mailbox", "Personal")),
+                            run_id=scope.generation)
+        scope.enqueue(background, sessions_col, _personalise_reply, job, remote=True)
+    scope.enqueue(background, sessions_col, _observe_message, req.text)
+
+    def _post_reply_llm(msg_: str, e_: dict):
+        sm_ = sim_id()
+        career_ = get_career()
         cfg = CAREER_CONFIGS[career_]
         skip = e_.get("category") in ("system", "info") or e_.get("from_role") in (cfg["hr"]["role"], cfg["director"]["role"])
         if not skip and not person and FIREWORKS_KEY:
@@ -5896,7 +5871,8 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                                     category="followup")
             except Exception:
                 log.exception("reply.followup_failed")
-    background.add_task(_post_reply_llm, req.text, dict(e), sim_id(), session_id(), get_career(), request.state.user["user_id"])
+    if not person and FIREWORKS_KEY:
+        scope.enqueue(background, sessions_col, _post_reply_llm, req.text, dict(e), remote=True)
     return {"status": "sent", "email_id": req.email_id}
 
 @app.post("/api/reset")
