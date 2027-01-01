@@ -10,7 +10,7 @@ from test_procurement import ADVICE, CHOICE, CORRECTION, QUESTION, SCREEN
 def source(page):
     page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=buying]").press("Enter")
-    page.locator('.is-front .desk-row[data-id="RQ-2401"]').press("Space")
+    page.locator('.desk-row[data-id="RQ-2401"]').press("Space")
     submit(page, "Request quotes", centre="ENG-42", quantity=20)
     check(page, "Bids received")
     click(page, "Build comparison")

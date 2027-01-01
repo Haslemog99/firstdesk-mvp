@@ -12,14 +12,14 @@ from workplace import product as pm, product_delivery as delivery
 def experiment(page):
     page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=roadmap]").press("Enter")
-    page.locator('.is-front .desk-row[data-id="RM-501"]').press("Space")
+    page.locator('.desk-row[data-id="RM-501"]').press("Space")
     verify_suggestion(page, "Scout", QUESTION, CORRECTION, shot="scout", audit=audit_screen)
     record(page, "analytics", "EXP-51")
     submit(page, "Compare variants", metric=pm.SIGNUPS)
     check(page, "10.32")
     audit_screen(page)
     screenshot(page, "experiment")
-    page.locator(".is-front .desk-reading .desk-record").filter(has_text="RM-501").press("Enter")
+    page.locator(".desk-reading .desk-record").filter(has_text="RM-501").press("Enter")
     check(page, "3.2% relative lift")
     submit(page, "Request decision", **DECISION)
     check(page, "Correct board pack")
@@ -51,7 +51,7 @@ def research(page):
 
 def planning(page):
     open_app(page, "calendar")
-    page.locator(".is-front .desk-row").filter(has_text="Sprint proposal for Sales").press("Enter")
+    page.locator(".desk-row").filter(has_text="Sprint proposal for Sales").press("Enter")
     check(page, "13:00")
     check(page, "SP-18")
     record(page, "delivery", "SP-18")

@@ -13,12 +13,12 @@ from test_finance import OFFICE, OPERATIONS, RETURN, TRAVEL, VARIANCE
 def payables(page):
     page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=calendar]").press("Enter")
-    page.locator(".is-front .desk-row").filter(has_text="BACS release update · AP-302").press("Enter")
+    page.locator(".desk-row").filter(has_text="BACS release update · AP-302").press("Enter")
     check(page, "11:30")
     page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=bills]").press("Enter")
     expect(page.locator(".is-front .app-content")).to_be_focused()
-    page.locator('.is-front .desk-row[data-id="AP-302"]').press("Space")
+    page.locator('.desk-row[data-id="AP-302"]').press("Space")
     check(page, "AP-302")
     audit_screen(page, ".is-front .app-content")
     verify_suggestion(page, "Crossfoot", "Check for a duplicate invoice for AP against the portal.",
@@ -27,7 +27,7 @@ def payables(page):
     submit(page, "Void duplicate", original="AP-301")
     check(page, "Void")
     record(page, "bills", "AP-304")
-    page.locator(".is-front .desk-reading .desk-record").filter(has_text="SCAN-AP-304").click()
+    page.locator(".desk-reading .desk-record").filter(has_text="SCAN-AP-304").click()
     check(page, "PO-4093")
     record(page, "bills", "AP-304")
     submit(page, "Complete capture", order="PO-4093", net=510, rate="Standard 20%", gross=612)

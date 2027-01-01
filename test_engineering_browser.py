@@ -11,13 +11,13 @@ from workplace.releases import STABLE
 def voucher(page):
     page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=board]").press("Enter")
-    page.locator('.is-front .desk-row[data-id="BUG-301"]').press("Space")
+    page.locator('.desk-row[data-id="BUG-301"]').press("Space")
     verify_suggestion(page, "Splice", QUESTION, CORRECTION, shot="splice", audit=audit_screen)
     record(page, "board", "BUG-301")
     click(page, "Replay support request")
     check(page, "FAIL Support replay")
     submit(page, "Create branch", name="fix/BUG-301-delivery")
-    page.locator(".is-front .desk-reading .desk-record").filter(has_text="SRC-301").press("Enter")
+    page.locator(".desk-reading .desk-record").filter(has_text="SRC-301").press("Enter")
     submit(page, "Edit and test", formula=FORMULA)
     check(page, "6/6 tests passed")
     audit_screen(page)
@@ -41,7 +41,7 @@ def voucher(page):
 
 def repair(page):
     open_app(page, "ci")
-    page.locator(".is-front .desk-row").filter(has_text="PR-1287").first.press("Enter")
+    page.locator(".desk-row").filter(has_text="PR-1287").first.press("Enter")
     check(page, "frozen lockfile")
     audit_screen(page)
     screenshot(page, "pipeline")

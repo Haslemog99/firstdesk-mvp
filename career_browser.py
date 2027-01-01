@@ -10,6 +10,21 @@ from scripts.check import test_server as local_server
 from test_desktop import desktop, open_app, review
 
 
+class CareerPage:
+    """Keep app selectors on the active window as the student switches tools."""
+
+    def __init__(self, page):
+        self.page = page
+        self.active = page.locator(".os-window.is-front")
+
+    def locator(self, selector, **options):
+        root = self.active if selector.startswith(".desk-") else self.page
+        return root.locator(selector, **options)
+
+    def __getattr__(self, name):
+        return getattr(self.page, name)
+
+
 @contextmanager
 def career_page(monkeypatch, career):
     with ExitStack() as stack, sync_playwright() as p:
@@ -23,7 +38,7 @@ def career_page(monkeypatch, career):
             env = stack.enter_context(local_server())
             monkeypatch.setenv("TEST_BASE_URL", env["TEST_BASE_URL"])
         with desktop(browser, career) as page:
-            yield page
+            yield CareerPage(page)
         browser.close()
 
 
