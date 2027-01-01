@@ -332,7 +332,9 @@ def pay_disclosure(text):
     text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
-            before = text[max(0, label.start() - 50):label.start()]
+            # Preserve introductory qualifiers through the employer and
+            # reporting verb. private_line scopes this to a sentence and row.
+            before = text[max(0, label.start() - (180 if pattern == LINE_ITEM else 50)):label.start()]
             after = text[label.end():label.end() + 80]
             source_field = after
             has_period = False
