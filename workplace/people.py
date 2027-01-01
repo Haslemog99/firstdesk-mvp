@@ -152,7 +152,7 @@ def monitor_deadlines(w, tasks):
     noted = w.state.setdefault("nudged", [])
     for task in tasks:
         due = str(task.get("deadline", ""))
-        if task["id"] in noted or task.get("status") in ("done", "completed"):
+        if task.get("follow_up") or task["id"] in noted or task.get("status") in ("done", "completed"):
             continue
         if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", due):
             continue
@@ -254,6 +254,8 @@ def acknowledge(w, row, data):
 
 @on("person.reply")
 def send_reply(w, row, data):
+    if data.get("proposal"):
+        w.emit("assignment.proposed", None, proposal=data["proposal"], offered=data["offered"])
     if data.get("email"):
         w.mail(w.actor, data["subject"], data["text"], thread_id=data["thread_id"],
                mailbox=data.get("mailbox", "Personal"))

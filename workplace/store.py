@@ -7,6 +7,7 @@ from pymongo.errors import DuplicateKeyError
 
 from tool_dispatch import ActionError, require
 from .engine import Workspace, new_state
+from .intents import chase
 
 
 # Bound memory while serializing delivery and resets on the single-worker app.
@@ -59,6 +60,7 @@ class Store:
                         seed_day(workspace)
                     workspace.changed = True
                 workspace.tick()
+                chase(workspace)
                 result = None
                 if command and (not request_id or request_id not in state["handled"]):
                     result = command(workspace)
@@ -123,6 +125,11 @@ class Store:
                 "expected_artifacts": ["workspace_record:" + data["record_id"]],
             }
             insert("tasks", **{**defaults, **data})
+        elif kind == "follow_up":
+            self.db["tasks"].update_one(
+                {**scope, "run_id": run_id, "id": data["id"], "follow_up": True},
+                {"$set": data},
+            )
         elif kind == "action":
             insert("user_actions", kind="workspace", tool=data["tool"],
                    record_id=data["record_id"], action=f"tool:{data['tool']}:{data['action']}")

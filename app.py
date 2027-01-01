@@ -3374,7 +3374,7 @@ def _mark_task_done(task_id: str):
     task back, does not pay it again.
     """
     transitioned = tasks_col.update_one(
-        {"id": task_id, "simulation_id": sim_id(), "status": {"$ne": "done"},
+        {"id": task_id, "simulation_id": sim_id(), "status": {"$ne": "done"}, "follow_up": {"$ne": True},
          "review_status": {"$nin": ["approved", "pending_review", "reviewing"]}},
         {"$set": {"status": "done", "review_status": "pending_review",
                   "completed_at": datetime.utcnow().isoformat()}},
@@ -3939,7 +3939,7 @@ def _compute_eod():
     sim = sim_id()
     day = int(s.get("current_day") or 1)
     visible = {"simulation_id": sim, "$or": [{"day": {"$lte": day}}, {"day": {"$exists": False}}]}
-    ts = list(tasks_col.find(visible))
+    ts = list(tasks_col.find({**visible, "follow_up": {"$ne": True}}))
     done = [t for t in ts if t.get("status") in ("done", "completed")]
     approved = [t for t in done if t.get("review_status") == "approved"]
     pending_review = [t for t in done if t.get("review_status") == "pending_review"]
@@ -3953,7 +3953,7 @@ def _compute_eod():
     # Completion rate (10) + quality (10) + timeliness (5).
     n_tasks = max(1, len(ts))
     completion_rate = len(done) / n_tasks
-    workspace = workspaces_col.find_one({"_id": sim}, {"records": 1}) or {}
+    workspace = workspaces_col.find_one({"_id": sim}, {"records": 1, "delivery_notes": 1}) or {}
     outcomes = [{"id": row["id"], "title": row["title"], **row["receipt"]}
                 for row in workspace.get("records", {}).values() if row.get("receipt")]
     reviewed = [t for t in done if t.get("review_status") in ("approved", "rejected")]
@@ -4094,6 +4094,7 @@ def _compute_eod():
     grade, label = _grade_for(total)
 
     notes = [n.get("note", "") if isinstance(n, dict) else str(n) for n in (s.get("performance_notes") or [])]
+    notes.extend(workspace.get("delivery_notes", []))
     return {
         "simulation_id": sim, "type": "end_of_day_review", "career": career,
         "run_id": s.get("run_id") or s.get("started_at"), "day": day,
@@ -5498,7 +5499,8 @@ def _personalise_reply(job):
         result = persona_graph.invoke(job, config=_ls_config("colleague_reply"))
         text = result["text"]
         if text:
-            _workspace(lambda w: comms.replace_reply(w, job["id"], text), run_id=job["run_id"])
+            _workspace(lambda w: comms.replace_reply(w, job["id"], text, result.get("proposal"),
+                                                     job.get("offered")), run_id=job["run_id"])
     except Exception as ex:
         log.warning("colleague.reply_failed kind=%s", type(ex).__name__)
 
@@ -5844,6 +5846,8 @@ def api_complete_task(task_id: str, background: BackgroundTasks, document: str =
     t = tasks_col.find_one({"id": task_id, "simulation_id": sim_id()}, {"_id": 0})
     if not t or t.get("day", 1) > _current_day():
         return _err("not_found", "Task not found.", status=404)
+    if t.get("follow_up"):
+        raise ActionError("Send the handover on the linked calendar item.")
     if not _expected_artifacts_for(t) and t.get("status") != "done":
         w, _ = _workspace()
         require(document, "Attach a shared working file to this task.")
@@ -6192,7 +6196,7 @@ async def api_next_day():
 
     # 2) Mark prior-day incomplete tasks + unreplied actionable emails as overdue
     overdue_tasks = tasks_col.update_many(
-        {"simulation_id": _sim, "status": {"$ne": "done"},
+        {"simulation_id": _sim, "status": {"$ne": "done"}, "follow_up": {"$ne": True},
          "$or": [{"day": {"$lte": cur}}, {"day": {"$exists": False}}]},
         {"$set": {"overdue": True}},
     ).modified_count

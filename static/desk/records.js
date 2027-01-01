@@ -126,7 +126,8 @@ export function records(desk, config) {
     list.replaceChildren(...visible.map(row => {
       const line = el('div', 'desk-line', el('span', 'desk-ref', row.id), pill(row.status));
       const item = button([line, el('strong', '', row.title),
-        el('span', 'desk-small', title(row.kind) + ' · ' + desk.name(row.owner))], () => select(row.id), 'desk-row');
+        el('span', 'desk-small', (row.fields.start ? 'Day ' + (row.fields.due_day || row.day) + ' · ' + row.fields.start : title(row.kind)) +
+          ' · ' + desk.name(row.owner))], () => select(row.id), 'desk-row');
       item.dataset.id = row.id;
       return item;
     }));

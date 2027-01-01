@@ -5,7 +5,7 @@ import {chat} from './chat.js';
 import {mail} from './mail.js';
 
 const office = [
-  {key: 'calendar', name: 'Calendar', icon: 'calendar', kinds: ['calendar']},
+  {key: 'calendar', name: 'Calendar', icon: 'calendar', kinds: ['calendar', 'assignment']},
   {key: 'files', name: 'Files', icon: 'learn', kinds: ['document']},
   {key: 'people', name: 'Directory', icon: 'people', kinds: ['directory']},
   {key: 'self', name: 'My HR', icon: 'hr', kinds: ['profile', 'leave']},

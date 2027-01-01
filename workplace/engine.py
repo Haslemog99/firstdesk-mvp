@@ -238,7 +238,10 @@ def assign(w, row, data):
     w.project("task", id=row["task_id"], record_id=row["id"],
               evidence_version=row["version"], **data)
     w.log("work.assigned", f"{row['id']} added to Tasks · due {data['deadline']}", row)
-    w.later(90, "manager.follow_up", row, actor="manager")
+    if data.get("daily"):
+        row["daily"] = True
+    if not data.get("follow_up"):
+        w.later(90, "manager.follow_up", row, actor="manager")
 
 
 @on("work.recorded")

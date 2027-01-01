@@ -1,5 +1,5 @@
 """Direct conversations and mail use the same directory, clock and private memories."""
-from . import people
+from . import intents, people
 from .engine import identifier
 from tool_dispatch import require
 
@@ -55,15 +55,19 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
             email=is_email, subject=subject if subject.lower().startswith("re:") else "Re: " + subject,
             thread_id=thread_id or ref, parent_id=ref, mailbox=mailbox)
     return {"id": ref, "prompt": people.context(w, person), "run_id": w.state["run_id"],
+            "offered": intents.offers(w, person),
             "observations": w.state["memories"].get(person, [])[-10:],
             "message": f"{subject}\n{text}".strip(), "history": history[-16:]}
 
 
-def replace_reply(w, message_id, text):
+def replace_reply(w, message_id, text, proposal=None, offered=None):
     # A provider timeout or restart leaves the already-queued contextual response intact.
     for item in w.state["scheduled"]:
         if item["topic"] == "person.reply" and item["data"]["parent_id"] == message_id:
             item["data"]["text"] = text[:2000]
+            if proposal and proposal["record_id"] in (offered or {}):
+                key = proposal["record_id"]
+                item["data"].update(proposal=proposal, offered={key: offered[key]})
             w.changed = True
             return
 

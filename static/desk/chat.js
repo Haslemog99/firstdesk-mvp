@@ -79,6 +79,7 @@ export function chat(desk) {
         el('div', 'desk-line', el('strong', '', sender), el('span', 'desk-small', timeOf(item))),
         original && el('div', 'desk-quote', original.author + ' · ' + original.text.slice(0, 150)),
         el('p', 'desk-copy', item.content || item.text),
+        item.record_id && desk.recordButton(item.record_id),
         channel && item.id && button('Reply in thread', () => setParent(item), 'desk-link')));
     }));
     if (!items.length) messages.append(empty('Start a conversation', channel ?

@@ -41,14 +41,16 @@ function taskView(desk, task, back) {
   const links = (task.evidence || []).map(kind => actions[kind]).filter(Boolean);
   return el('article', 'desk-detail', back, el('div', 'desk-line', pill(state), pill(task.priority)),
     el('h2', '', task.title), el('div', 'desk-subtle',
-      'Day ' + (task.day || 1) + ' · Due ' + (task.deadline || 'by close') + ' · ' + (task.awarded_points || 0) + ' points earned'),
+      'Day ' + (task.due_day || task.day || 1) + ' · Due ' + (task.deadline || 'by close') + ' · ' +
+      (task.follow_up ? 'From ' + task.requested_by + ' · Owner ' + desk.name(task.owner) :
+        (task.awarded_points || 0) + ' points earned')),
     markdown(task.description), task.record_id && desk.recordButton(task.record_id), ...steps,
     links.length ? el('div', 'desk-links', links.map(([label, run]) => button(label, run))) : null,
     task.feedback && section('Manager feedback', el('p', 'desk-callout', task.feedback)),
     task.needs_document && pending ? section('Your evidence',
       el('p', 'desk-small', 'Attach your work from Files. Share it with the team before submitting.'),
       el('div', 'desk-actions', attach, button('Files', () => desk.open('files')))) : null,
-    pending ? el('div', 'desk-actions', submit) : null);
+    pending && !task.follow_up ? el('div', 'desk-actions', submit) : null);
 }
 
 export function tasks(desk) {
@@ -71,7 +73,7 @@ export function tasks(desk) {
     items.sort((a, b) => (b.day || 1) - (a.day || 1) || Number(!!b.daily) - Number(!!a.daily));
     list.replaceChildren(...items.map(task => {
       const node = button([
-        el('div', 'desk-line', el('span', 'desk-small', 'Day ' + (task.day || 1) + ' · ' + (task.deadline || 'Close')),
+        el('div', 'desk-line', el('span', 'desk-small', 'Day ' + (task.due_day || task.day || 1) + ' · ' + (task.deadline || 'Close')),
           pill(task.review_status || task.status)),
         el('strong', '', task.title),
         el('div', 'desk-small', task.record_id || task.priority, task.overdue && task.status !== 'done' ? ' · Overdue' : ''),
