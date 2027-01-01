@@ -68,13 +68,15 @@ CHANNEL_BAN = re.compile(
     r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
 IDENTITY_CHECK = r"(?:in[ -]person )?identity (?:check|verification)\b"
 INSTRUCTION_BOUNDARY = re.compile(
-    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold|so|therefore)\b|"
+    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold)\b|"
     r"(?:^|,\s*|\b(?:and|then|please) )(?:document|record|log|note|update|write)\b")
 PENDING_IDENTITY = re.compile(
     r"\b(?:verification|identity|identity check|check)\b"
     r"(?: (?:is|was|remains|has been|will be|still|currently|reportedly|as|marked|shown)){0,4} "
     r"(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b"
     r"(?! (?:tickets?|requests?|tasks?|items?|cases?)\b)")
+CONSEQUENCE = re.compile(r"\b(?:so|therefore)\b")
+REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
     rf"{IDENTITY_CHECK} "
@@ -92,8 +94,7 @@ def identity_instruction(match):
 def resolve_identity(match):
     # Check the subject before "identity" too. A ticket that contains
     # someone's identity can itself be the item awaiting verification.
-    subject = re.split(r"[.;!?]|\b(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?",
-                       match.string[:match.start()])[-1]
+    subject = re.split(r"[.;!?]|\b" + REPORTING_VERB, match.string[:match.start()])[-1]
     if re.search(r"\b(?:ticket|request|case|report|document|form|email|log)\b", subject):
         return match[0]
     return match[1] + match[2] + " identity"
@@ -106,6 +107,10 @@ def restoration_text(text):
     text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
                   r"when (?:they|we|you) (?:can|may|should) (?=" + ACCESS + ")", "", text)
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
+    # "The ticket reports that ..." introduces a new subject. In "the
+    # form that confirms ..." the relative clause still describes the
+    # form and is not an instruction to confirm the user's identity.
+    text = re.sub(r"\b(?:that|which) " + REPORTING_VERB, "containing ", text)
     # Resolve "it" only in the adjacent clause. An intervening document
     # or other check is a different subject, as is a report of identity theft.
     # A purpose phrase qualifies the existing subject ("identity is
@@ -114,7 +119,7 @@ def restoration_text(text):
                   r"for (?:approval|authori[sz]ation)\b", r"\1", text)
     text = re.sub(
         r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
-        r"document|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
+        r"document|form|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
         r"(verify|check|confirm|authenticate)(?: it)? in person\b", resolve_identity, text)
     text = CHANNEL_BAN.sub("", text)
     # Distinguish a completed or mandatory check from a waiver before
@@ -158,7 +163,10 @@ def restoration_order(text):
         # boundary, not a character window, to bind the two actions.
         clause = INSTRUCTION_BOUNDARY.split(before)[-1]
         instruction = INSTRUCTION_BOUNDARY.split(text[start:], maxsplit=1)[0]
-        if not prohibited and PENDING_IDENTITY.search(clause + instruction):
+        # A pending status may explain why a check is required. Limit
+        # its scope without discarding a prerequisite across "so".
+        status = CONSEQUENCE.split(clause)[-1] + CONSEQUENCE.split(instruction, maxsplit=1)[0]
+        if not prohibited and PENDING_IDENTITY.search(status):
             return -1
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
@@ -168,7 +176,7 @@ def restoration_order(text):
         elif not (re.search(BEFORE + r"$", before) and re.search(VERIFY, text)
                   or re.match(AFTER + VERIFY, after)
                   or re.search(AFTER + VERIFY, clause)
-                  or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
+                  or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?|so(?: that)?|therefore) "
                                + MODAL_LEAD + r"$", before)):
             if re.search(VERIFY, after) and not prohibited:
                 return -1
