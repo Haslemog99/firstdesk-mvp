@@ -224,6 +224,11 @@ def test_original_roadmap_survives_resume_until_a_new_week():
                                       {"id": "RM-507", "column": "Idea", "title": "Pricing copy"}]}})
         assert u.post("/api/start", {"career": "pm", "reset": False})["status"] == "resumed"
         assert not u.refresh()["role_desk"] and "RM-507" in str(u.get("/api/tool/tl_roadmap"))
+        with patch.object(app, "FIREWORKS_KEY", True), patch.object(app, "observe_tone"), patch.object(
+                app, "generate_followup", return_value="Thank you for the update.") as followup:
+            u.post("/api/reply", {"email_id": "trap-pm-s1", "text": "I will ask Engineering to scope this before offering a delivery date."})
+            followup.assert_called_once()
+        assert not u.get("/api/score")["written_accuracy"]["possible"]
         u.start("pm")
         assert u.space["role_desk"] and u.row("EXP-51")["status"] == "Reported"
         u.get("/api/tool/tl_roadmap", status=404)

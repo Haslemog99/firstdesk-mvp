@@ -5127,7 +5127,9 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                 "developer": workplace.engineering.CONTROL_REQUESTS,
                 "pm": workplace.product.CONTROL_REQUESTS,
                 "procurement": workplace.procurement.CONTROL_REQUESTS}.get(get_career(), {})
-    if e.get("level_trap") and req.email_id in controls:
+    if e.get("level_trap") and req.email_id in controls and sessions_col.find_one(
+            {"session_id": session_id(), "sim_id": sim_id(), "run_id": scope.generation, "role_desk": True},
+            {"_id": 1}):
         ref, topic = controls[req.email_id]
 
         def handle_pressure(w):
