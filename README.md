@@ -7,14 +7,16 @@ AI-driven workplace simulator. Practise a real first day in a job — Outlook, S
 - LangChain + LangGraph multi-agent supervisor over Fireworks DeepSeek
 - LangSmith tracing (optional — set `LANGSMITH_API_KEY`)
 - MongoDB Atlas
-- Single-file frontend (vanilla JS)
+- Vanilla JS desktop and interview modules
+
+Run the API as **one Uvicorn worker on one replica**, as configured in Procfile and Railway. A per-simulation process lock serialises workspace writes, outbox delivery, reset and account deletion. Scaling out requires distributed coordination for erasure and delivery first.
 
 ## Local setup
 ```bash
 cp .env.example .env          # then fill in secrets
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-bash run.sh
+uvicorn app:app --workers 1
 ```
 Then open http://localhost:8000.
 

@@ -111,7 +111,6 @@ def main():
     FLAWED = {"AC-02": ("EV-0041", "wrong_period"),
               "CFG-01": ("EV-0042", "insufficient_source"),
               "GV-01": ("EV-0043", "missing_approver")}
-    CLEAN = {"AC-02": "EV-0044", "CFG-01": "EV-0045", "GV-01": "EV-0046"}
 
     for cid, (evid, reason) in FLAWED.items():
         got = ev(cid, evid)

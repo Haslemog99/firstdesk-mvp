@@ -1,0 +1,180 @@
+"""Shared desk endpoints, registered with server-owned services at startup."""
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from tool_dispatch import require
+from . import comms, people
+from .scope import session_id, sim_id
+from .validation import SafeStr
+
+
+class OfficeRequest(BaseModel, extra="forbid"):
+    run_id: str = Field(..., min_length=1, max_length=64)
+    request_id: str = Field(..., pattern=r"^[a-zA-Z0-9_-]{8,64}$")
+
+
+class RecordAction(OfficeRequest):
+    record_id: str = Field(..., pattern=r"^[a-zA-Z0-9_-]{1,110}$")
+    version: int = Field(..., ge=1, strict=True)
+    action: str = Field(..., pattern=r"^[a-z_]{1,40}$")
+    params: dict[str, str | int | float] = Field(default_factory=dict, max_length=15)
+
+
+class OfficeMessage(OfficeRequest):
+    person: str = Field(..., pattern="^(manager|teammate|it|hr|client|director)$")
+    text: SafeStr = Field(..., min_length=1, max_length=2000)
+    subject: SafeStr = Field("", max_length=180)
+    cc: str = Field("", pattern="^(manager|teammate|it|hr|client|director)?$")
+    attachment: str = Field("", pattern=r"^[A-Za-z0-9_-]{0,110}$")
+    mailbox: str = Field("Personal", pattern="^(Personal|Team)$")
+    draft_id: str = Field("", pattern=r"^[a-zA-Z0-9_-]{0,64}$")
+
+
+class FolderMove(BaseModel):
+    folder: str = Field(pattern=r"^(inbox|archive|trash)$")
+
+
+def build_router(
+    *,
+    workspace,
+    snapshot,
+    queue_message,
+    allow_message,
+    conversation,
+    ai_enabled,
+    touch_activity,
+    current_day,
+    memory_col,
+    tasks_col,
+    emails_col,
+):
+    router = APIRouter()
+
+    def office_view(w):
+        view = w.public()
+        messages = list(
+            memory_col.find({"session_id": session_id()}, {"_id": 0})
+            .sort("ts", -1)
+            .limit(120)
+        )
+        view["messages"] = list(reversed(messages))
+        view["ai_enabled"] = ai_enabled()
+        view["pending_replies"] = [
+            ("team" if item["data"].get("team") else item["actor"])
+            for item in w.state["scheduled"]
+            if item["topic"] == "person.reply"
+        ]
+        return view
+
+    @router.get("/api/workspace")
+    def read_workspace():
+        """Read a snapshot. Only POST processes deliveries and deadline reminders."""
+        return office_view(snapshot())
+
+    @router.post("/api/workspace/tick")
+    def tick():
+        def check_deadlines(w):
+            tasks = tasks_col.find(
+                {
+                    "simulation_id": sim_id(),
+                    "day": {"$lte": w.day},
+                    "status": "pending",
+                },
+                {"_id": 0},
+            )
+            people.monitor_deadlines(w, tasks)
+
+        w, _ = workspace(check_deadlines)
+        return office_view(w)
+
+    @router.post("/api/workspace/action")
+    def office_action(req: RecordAction):
+        w, result = workspace(
+            lambda w: w.act(req.record_id, req.version, req.action, req.params),
+            run_id=req.run_id,
+            request_id=req.request_id,
+        )
+        touch_activity()
+        return {**office_view(w), "message": result or "Already saved."}
+
+    @router.post("/api/workspace/drafts")
+    def save_mail_draft(req: OfficeMessage):
+        def save(w):
+            drafts = w.state.setdefault("drafts", {})
+            if req.draft_id:
+                require(req.draft_id in drafts, "This draft is no longer available.")
+            if req.attachment:
+                w.get(req.attachment, "document")
+            key = req.draft_id or req.request_id
+            require(
+                key in drafts or len(drafts) < 30,
+                "Send or delete an existing draft first.",
+            )
+            drafts[key] = {
+                **req.model_dump(exclude={"request_id", "run_id"}),
+                "id": key,
+                "time": w.clock,
+                "day": w.day,
+            }
+            w.changed = True
+
+        w, _ = workspace(save, run_id=req.run_id, request_id=req.request_id)
+        return office_view(w)
+
+    @router.delete("/api/workspace/drafts/{draft_id}")
+    def discard_mail_draft(draft_id: str, run_id: str):
+        def discard(w):
+            w.changed = bool(w.state.get("drafts", {}).pop(draft_id, None)) or w.changed
+
+        w, _ = workspace(discard, run_id=run_id)
+        return office_view(w)
+
+    @router.post("/api/email/{email_id}/folder")
+    def move_message(email_id: str, req: FolderMove):
+        result = emails_col.update_one(
+            {
+                "simulation_id": sim_id(),
+                "id": email_id,
+                "$or": [{"day": {"$exists": False}}, {"day": {"$lte": current_day()}}],
+            },
+            {"$set": {"folder": req.folder}},
+        )
+        if not result.matched_count:
+            raise HTTPException(404, "Message not found.")
+        return {"folder": req.folder}
+
+    @router.post("/api/workspace/message")
+    def office_message(
+        req: OfficeMessage, request: Request, background: BackgroundTasks
+    ):
+        if not allow_message(request):
+            raise HTTPException(
+                429, "Please wait a moment before sending another message."
+            )
+        history = conversation(req.person)
+        w, job = workspace(
+            lambda w: comms.send(
+                w,
+                req.person,
+                req.text,
+                history,
+                subject=req.subject,
+                cc=req.cc,
+                attachment=req.attachment,
+                mailbox=req.mailbox,
+                draft_id=req.draft_id,
+            ),
+            run_id=req.run_id,
+            request_id=req.request_id,
+        )
+        touch_activity()
+        queue_message(background, w, job, req.text)
+        return office_view(w)
+
+    @router.get("/api/workspace/draft/{person}/{record_id}")
+    def office_draft(person: str, record_id: str):
+        draft = comms.draft(snapshot(), person, record_id)
+        return {"draft": draft[:2000]}
+
+    return router

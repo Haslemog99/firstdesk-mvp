@@ -1,0 +1,105 @@
+// Review content is rendered with text nodes, including all student quotations.
+const reviewDimensions = [
+  ['professionalism', 'Professionalism', 10],
+  ['task_execution', 'Task execution', 25],
+  ['communication', 'Correspondence', 10],
+  ['prioritisation', 'Prioritisation', 20],
+  ['independence', 'Independence', 15],
+  ['pushback_judgment', 'Pushback & judgement', 10],
+  ['speed_efficiency', 'Speed & efficiency', 10],
+];
+
+function reviewItem(tag, className, value) {
+  const item = document.createElement(tag);
+  item.className = className;
+  if (value !== undefined) item.textContent = value;
+  return item;
+}
+
+function showCoaching(feedback) {
+  const box = document.getElementById('eodCoaching');
+  box.replaceChildren();
+  box.append(reviewItem('h3', '', 'Professionalism · ' + feedback.score + '/10'));
+  for (const item of feedback.examples) {
+    box.append(reviewItem('div', 'eod-source', 'Day ' + item.day + ' · ' + item.time + ' · ' + item.channel),
+      reviewItem('blockquote', '', '“' + item.quote + '”'), reviewItem('p', '', item.advice));
+  }
+  if (!feedback.count) {
+    box.append(reviewItem('p', '', 'Send an update to your team to demonstrate communication and judgement.'));
+  }
+  if (feedback.missed) {
+    box.append(reviewItem('p', '', 'You missed ' + feedback.missed +
+      ' deadline(s) without warning. Tell your manager the record ID and revised ETA before the deadline.'));
+  }
+  if (feedback.trusted) box.append(reviewItem('p', '', 'Your manager trusts you to handle routine follow-ups independently.'));
+  for (const note of feedback.notes) {
+    box.append(reviewItem('p', 'eod-case', 'Day ' + note.day + ' · ' + note.id + ' · ' + note.outcome +
+      ' · ' + note.reason + ' · −' + note.impact + ' at final review'));
+  }
+}
+
+function renderReview(result) {
+  const score = result.total_score;
+  const level = document.getElementById('eodLvl');
+  level.className = 'eod-level ' + (score >= 80 ? 'Excellent' : score >= 60 ? 'Good' : score >= 40 ? 'Satisfactory' : 'Needs');
+  level.textContent = result.label;
+  document.getElementById('eodSub').textContent = result.day === 5 ?
+    'Day 5 · Final performance review' : 'Day ' + result.day + ' · Performance review';
+  const grade = document.getElementById('eodGrade');
+  grade.textContent = result.grade;
+  grade.style.display = 'inline-flex';
+  document.getElementById('tbsc').textContent = score + ' pts';
+  document.getElementById('eodMeta').textContent = [result.experience_level + ' mode',
+    result.time_taken_minutes + ' min real', 'Sim ' + result.sim_time_at_review,
+    result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
+  showCoaching(result.professionalism);
+  const dimensions = document.getElementById('eodDims');
+  for (const [key, label, max] of reviewDimensions) {
+    const value = result.dimensions[key];
+    const item = reviewItem('div', 'eod-dim');
+    const top = reviewItem('div', 'top');
+    top.append(reviewItem('div', 'name', label), reviewItem('div', 'pts', value + '/' + max));
+    const bar = reviewItem('div', 'bar');
+    const fill = reviewItem('div', 'fill');
+    fill.style.width = Math.round(value / max * 100) + '%';
+    bar.append(fill);
+    item.append(top, bar, reviewItem('div', 'desc', result.breakdown[key]));
+    dimensions.append(item);
+  }
+  for (const [key, label] of [['tasks_completed', 'Tasks'], ['emails_replied', 'Emails replied'],
+    ['tasks_approved', 'Tasks approved'], ['reviewed_points', 'Reviewed points']]) {
+    const row = reviewItem('div', 'row');
+    row.append(reviewItem('div', 'l', label), reviewItem('div', 'v', result[key]));
+    document.getElementById('eodBd').append(row);
+  }
+  if (result.manager_notes?.length) {
+    document.getElementById('eodNotes').style.display = 'block';
+    document.getElementById('eodNotesList').replaceChildren(...result.manager_notes.map(n => reviewItem('li', '', n)));
+  }
+  const next = document.getElementById('eodNextDayBtn');
+  if (result.day < 5) {
+    next.textContent = 'Continue to Day ' + (result.day + 1);
+    next.style.display = 'inline-flex';
+    next.disabled = false;
+  }
+  animateCount('eodNum', score, 400);
+}
+
+async function ed() {
+  const modal = document.getElementById('eod');
+  const level = document.getElementById('eodLvl');
+  level.className = 'eod-level';
+  level.textContent = 'Calculating';
+  document.getElementById('eodNum').textContent = '…';
+  for (const id of ['eodBd', 'eodDims', 'eodMeta', 'eodCoaching']) document.getElementById(id).replaceChildren();
+  for (const id of ['eodGrade', 'eodNotes', 'eodNextDayBtn']) document.getElementById(id).style.display = 'none';
+  modal.classList.add('on');
+  openModalA11y('eod');
+  modal.querySelector('.eod-mod').scrollTop = 0;
+  try {
+    renderReview(await api.post('/api/simulation/review', {}));
+  } catch (error) {
+    document.getElementById('eodNum').textContent = '—';
+    level.textContent = 'Review unavailable. Close and try again.';
+  }
+}

@@ -7,7 +7,10 @@ AST-extracts the seed builders + enrichment + read-strip helpers from app.py
 so the test needs no Mongo, no FastAPI, no env — same discipline as
 test_noise_alerts.py / test_edr_telemetry.py.
 """
-import ast, re, sys, json, copy
+import ast
+import re
+import sys
+import json
 
 SRC = open("app.py").read()
 
@@ -43,7 +46,8 @@ REQUIRED_PERIOD_MONTHS = {"07", "08", "09"}   # Q3 = Jul–Sep
 
 fails = []
 def check(c, m):
-    if not c: fails.append(m)
+    if not c:
+        fails.append(m)
 
 controls = controls_seed()
 all_ev = [(c["control_id"], e) for c in controls for e in c.get("evidence_items", [])]
@@ -116,10 +120,12 @@ def scan_gt(o, path=""):
     hits = []
     if isinstance(o, dict):
         for k, v in o.items():
-            if k in GT_KEYS: hits.append(path + "." + k)
+            if k in GT_KEYS:
+                hits.append(path + "." + k)
             hits += scan_gt(v, path + "." + k)
     elif isinstance(o, list):
-        for i, v in enumerate(o): hits += scan_gt(v, f"{path}[{i}]")
+        for i, v in enumerate(o):
+            hits += scan_gt(v, f"{path}[{i}]")
     return hits
 public = [public_control(enrich(d, "sim_x", 1), 1) for d in controls_seed()]
 leaks = scan_gt(public)
@@ -132,7 +138,9 @@ check(len(pub_ev) == 6 and all("artifact" in e for e in pub_ev), "[5] evidence a
 def day_gated(docs, cur):
     return [d for d in docs if d.get("day", 1) <= cur]
 mixed = [enrich(controls_seed()[0], "sim_x", 1)]           # day 1
-future = dict(enrich(controls_seed()[1], "sim_x", 1)); future["day"] = 3; future["control_id"] = "FUT-99"
+future = dict(enrich(controls_seed()[1], "sim_x", 1))
+future["day"] = 3
+future["control_id"] = "FUT-99"
 mixed.append(future)
 visible_d1 = day_gated(mixed, 1)
 check(all(d["control_id"] != "FUT-99" for d in visible_d1), "[6] day-3 doc visible at current_day 1")
