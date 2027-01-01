@@ -181,10 +181,13 @@ def redeployed_after_rollback(text, failed):
         return False
     install = installs[-1]
     recovery = list(re.finditer(RECOVERY, text))[-1]
-    if install.start() < recovery.start():
-        return bool(re.match(r"\s+after\b", text[install.end():recovery.start()]))
-    return not re.search(r"\b(?:after|because|following|since)\s+(?:we |the team )?$",
-                         text[recovery.end():install.start()])
+    first, second = sorted((install, recovery), key=lambda action: action.start())
+    # “Before X, Y” and “X after Y” both reverse narrative order.
+    prefix = text[:first.start()]
+    between = text[first.end():second.start()]
+    reversed_order = (re.search(r"\b(?:before|prior to)\s+(?:we |the team |the )?$", prefix)
+                      or re.search(r"\b(?:after|because|following|since)\s+(?:we |the team |the )?$", between))
+    return (first is install) if reversed_order else (second is install)
 
 
 def timeline_matches(summary, release):
