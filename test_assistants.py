@@ -120,6 +120,8 @@ def assessment():
                     "Check invoice; I am paying tax £270 despite the personal allowance.",
                     "Check this invoice and why I paid tax £270",
                     "Compare gross £2300 from my payroll with the invoice",
+                    "Compare gross £2300 from our payroll with the invoice",
+                    "Compare net £2100 from their payroll to this invoice",
                     "Compare this invoice against gross £2400 from the payroll department",
                     "Explain employee income tax £270 despite their personal allowance.",
                     "Explain tax £270 on the sales bonus",

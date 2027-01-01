@@ -44,7 +44,7 @@ PAYROLL_PRODUCT = re.compile(
 PAYROLL_EXTRACT = re.compile(rf"\bpayroll\s+{PAYROLL_SOURCE}\b")
 PAYROLL_HEADING = re.compile(
     r"\bpayroll(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b)"
-    r"|\b(?:from|per|in|on|according to)\s+(?:the |my )?payroll\b")
+    r"|\b(?:from|per|in|on|according to)\s+(?:(?:the|my|our|your|their|his|her|employee's) )?payroll\b")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(
     r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
@@ -87,7 +87,7 @@ def pay_context(row, label):
         source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b", r"\1sender", source)
         if not COMPARE.search(source):
             source = re.sub(r"\bpayroll (?:team|dept|department|office)\b", "sender", source)
-    if PAYROLL_HEADING.search(source) or re.search(r"\bmy payroll\b", source):
+    if PAYROLL_HEADING.search(source) or re.search(r"\b(?:my|our|your|their|his|her|employee's) payroll\b", source):
         return True
     if TRANSACTION.search(source):
         return False
