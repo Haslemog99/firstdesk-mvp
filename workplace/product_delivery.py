@@ -360,9 +360,11 @@ KEYBOARD_CLOSED = (rf"{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismiss
 # applies to later steps. Adverbs alone don't establish a new instruction.
 DISMISS_INSTRUCTION = (rf"(?:(?:i|we)(?:'ll| will)? )?(?:(?:finally|afterwards?|subsequently) )?"
                        rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
+BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
+BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
 STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
-    rf"\bbefore +(?={DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})|"
+    rf"(?={BEFORE_CLOSE})|"
     rf"(?:, *(?:and )?|(?P<coordinated>\band\b) *)(?={DISMISS_INSTRUCTION})")
 PREREQUISITE = re.compile(r"\b(?:after|once|when|until)\b")
 # A skipped repeat doesn't change the keyboard state, but waiting for
@@ -409,6 +411,17 @@ SKIPPED_PURCHASE = re.compile(
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 
 
+def ordered_step(step):
+    # "Before it closes, verify payment" checks the current state and
+    # only then changes it for subsequent instructions.
+    before = BEFORE_CHECK.match(step)
+    if before:
+        yield step[before.end():]
+        yield before[0]
+    else:
+        yield step
+
+
 def payment_steps(plan):
     """Keep the prerequisites of a check together until the next instruction."""
     start = 0
@@ -421,9 +434,9 @@ def payment_steps(plan):
             # the keyboard is visible and close it" the condition is complete.
             if condition and not re.search(KEYBOARD_VISIBLE, step[condition.end():]):
                 continue
-        yield step
+        yield from ordered_step(step)
         start = boundary.end()
-    yield plan[start:]
+    yield from ordered_step(plan[start:])
 
 
 def checks_mobile_payment(plan):
