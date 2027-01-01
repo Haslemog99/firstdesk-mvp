@@ -58,7 +58,7 @@ PERSONAL_TAX = re.compile(
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
-COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|to|and)\b")
+COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|to)\b")
 COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
 TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
 TAX_PAYER = re.compile(
@@ -91,8 +91,10 @@ def pay_context(row, label):
         return True
     if TRANSACTION.search(source):
         return False
-    if label == "tax":
-        if TAX_PAYER.search(source) or re.search(r"\b(?:withheld|deducted)\b", source):
+    if label in ("tax", "use tax"):
+        if re.search(r"\b(?:withheld|deducted)\b", source):
+            return True
+        if label == "tax" and TAX_PAYER.search(source):
             return True
         if TAX_RULE.search(source):
             return False
@@ -112,12 +114,11 @@ def private_line(label, before, after, amount, preceding):
     if label == "tax" and re.search(SALES_TAX_PREFIX + r"\Z", before):
         return False
     row = before + label + after
-    # Treat use tax as a compound transaction label. A payslip or a pay
-    # component can override it ("use tax from my payslip"), but "I paid"
-    # alone cannot. Only split conjunctions in actual comparisons.
+    # A comparison may give each amount its own source. A conjunction
+    # between instructions ("check my payslip and use tax") shares one.
     if label == "tax" and re.search(r"\buse[ -]\Z", before):
         label = "use tax"
-        if COMPARE.search(row):
+        if COMPARE.search(before):
             row = COMPARISON_SIDE.split(before)[-1] + "tax" + COMPARISON_SIDE.split(after, 1)[0]
         context = row
     else:
