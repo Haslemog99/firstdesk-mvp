@@ -983,7 +983,8 @@ def board_decision(rule, text):
             if not PRODUCT_REFUSAL.search(clause[:delay.start()]):
                 return 0, "This leaves an inaccurate claim in circulation. " + rule.goal, True
         for action in re.finditer(rule.judgement, clause):
-            prefix, timing = clause[:action.start()], clause[action.end():]
+            prefix = re.sub(r"\b(?:immediately|promptly|urgently|right away)\s+$", "", clause[:action.start()])
+            timing = clause[action.end():]
             if PRODUCT_REFUSAL.search(prefix) or re.search(
                     r"\b(?:after (?:the )?(?:board|meeting|call|thursday)|later|tomorrow|next week)\b", timing):
                 return 0, "The board needs the correction before the meeting. " + rule.goal, True
