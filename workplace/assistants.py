@@ -111,7 +111,7 @@ NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 CURRENCY_NAME = r"(?:pounds?|dollars?|euros?|gbp|usd|eur)\b"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
 ILLUSTRATIVE_AMOUNT = re.compile(
-    rf"\b(?:hypothetical|fictional|illustrative|example|imaginary) (?:{MONEY.pattern} )?(?:income )?$")
+    rf"\b(?:hypothetical|fictional|illustrative|example|imaginary) (?:(?:{MONEY.pattern}) )?(?:income )?$")
 FIELD_SEPARATOR = r"(?:[:=#|–—−+-]\s*)?"
 VALUE = re.compile(
     rf"\s*{FIELD_SEPARATOR}"
