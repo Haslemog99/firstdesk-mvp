@@ -81,8 +81,11 @@ def apply(w, raw, offered, *, automatic=False):
         require(intent.day is None and intent.time is None, "Unexpected deadline.")
         require(bool(intent.owner) == (action == "reassign"), "Unexpected owner.")
     if action == "assign_task":
-        require(not any(r["status"] != "Done" and r["fields"]["_sender"] == actor
-                        for r in w.linked(row, "assignment")), "Already assigned.")
+        for existing in w.linked(row, "assignment"):
+            if existing["status"] != "Done" and existing["fields"]["_sender"] == actor:
+                if automatic:
+                    return existing
+                raise ActionError("Already assigned.")
     if action == "reassign":
         require(actor in ("manager", "director") and row["owner"] != intent.owner
                 and w.people[intent.owner].get("active", True), "Invalid delegation.")

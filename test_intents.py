@@ -114,8 +114,26 @@ def deadline_clock():
         assert result["reviewed_points"] == 0 and result["tasks_approved"] == 0
 
 
+def rollover_with_open_request():
+    with student("pm") as user:
+        proposal = {"action": "assign_task", "record_id": "DOC-01", "day": 2, "time": "10:00"}
+        with patch.object(app, "FIREWORKS_KEY", True), patch.object(
+            app.persona_graph, "invoke", return_value={"text": "Please take this one.", "proposal": proposal}
+        ):
+            user.post("/api/workspace/message", user.command(person="teammate",
+                      text="Could I pick up the document handover?"))
+            user.refresh(90)
+        original, = [r for r in user.rows("assignment") if "DOC-01" in r["links"]]
+        user.advance()
+        current, = [r for r in user.rows("assignment") if "DOC-01" in r["links"]]
+        assert original["id"] == current["id"] and current["fields"]["start"] == "10:00"
+        user.act(current["id"], "handover", update="I updated the notes and confirmed the owner.")
+        assert follow_up(user, current["id"])["status"] == "done"
+
+
 if __name__ == "__main__":
     validation()
     model_proposal()
+    rollover_with_open_request()
     deadline_clock()
     print("PASS · proposal policy, permissions, task and calendar delivery, scoring isolation and five-day follow-ups")
