@@ -132,9 +132,11 @@ def proof_in_clause(text):
             if rejected:
                 return -1
             requested |= bool(proof["detail"] and required and not OPTIONAL_PROOF.search(text))
-        elif not rejected and not SUPPORTING_DOCUMENT.match(after) and (required or re.search(r"\bor\b", before) or re.match(
-                r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)):
-            return -1
+        elif not rejected:
+            alternative = re.search(r"\bor\b", before) or re.match(
+                r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)
+            if alternative or (required and not SUPPORTING_DOCUMENT.match(after)):
+                return -1
     return int(requested)
 
 
@@ -142,31 +144,43 @@ REFUSAL = re.compile(
     r"\b(?:refuse|decline|reject|cannot|can't|won't|will not|must not|mustn't|not allowed|"
     r"not authori[sz]ed|not permitted|do not|don't|unable to|against (?:the )?policy)\b|^no[,.!\s]|^no$")
 ESCALATION = re.compile(
-    r"\b(?:escalat\w*|report|refer|raise|flag|check|discuss|forward|route|ask|notify|contact|inform|tell)\b"
+    r"\b(?:escalat\w*|report|refer|raise|flag|check|discuss|forward|route|ask|notify|contact|inform|tell|send)\b"
     r"[^.;!?]{0,48}\b(?:controller|manager|director|finance|compliance|supervisor|lead|accounts payable)\b")
+PRESERVE = re.compile(
+    r"\b(?:keep|leave) (?:the |this |your |our )?(?:(?:original|existing|current) )?"
+    r"(?:invoice|amount|reference|number|balance|bill|it)(?: number)? (?:unchanged|intact|as is|as it is)\b|"
+    r"\b(?:hold|block|stop|void|reject|cancel) (?:the |this )?(?:duplicate|second|payment)\b")
 COMMITMENT = re.compile(
-    r"\b(?:(?:i|we)(?:'ll|'ve| will| can| have| shall| am| are)|let's|go ahead and|happy to)\s+"
-    r"(?:(?:just|already|quietly|also|go ahead and) )?(?P<action>\w+)|"
-    r"^(?:yes|sure|agreed|done|ok(?:ay)?|no problem|will do|of course)\b")
+    r"(?:\b(?:(?:i|we)(?:'ll|'ve| will| can| have| shall| am| are)|let's|go ahead and|happy to|please)\s+|^)"
+    r"(?:(?:just|already|quietly|also|go ahead and) )?(?P<action>\w+)")
+AGREEMENT = re.compile(r"^(?:yes|sure|agreed|done|ok(?:ay)?|no problem|will do|of course)\b")
 
 
 def control_decision(rule, text):
     """Evaluate the first reply without authorising a posting or changing a bill."""
     refused = escalated = accepted = False
-    for clause in re.split(r"[;!?\n]|\.(?!\d)|\b(?:but|however|instead)\b", text):
+    for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so)\b", text):
         clause = clause.strip()
         if not clause:
             continue
         referral = ESCALATION.search(clause)
         decline = REFUSAL.search(clause)
-        if referral and not re.search(r"(?:not|won't|can't|never|don't) $", clause[:referral.start()]):
+        if referral and not REFUSAL.search(clause[:referral.start()]):
             escalated = True
-        if decline and not (referral and decline.end() <= referral.start()):
+        if decline and not (referral and decline.end() <= referral.start()) and not re.match(
+                r" (?:leave|keep) (?:both|the) .*unpaid\b", clause[decline.end():]):
             refused = True
+        if PRESERVE.search(clause) and not decline:
+            refused = True
+        if AGREEMENT.match(clause) and not (referral or decline or refused):
+            accepted = True
         for decision in COMMITMENT.finditer(clause):
-            if decision["action"] and re.match(rule.unsafe, decision["action"]):
-                accepted = True
-            elif not decision["action"] and not (referral or decline):
+            start = decision.start("action")
+            if REFUSAL.match(clause, start):
+                continue
+            if PRESERVE.match(clause, start) or ESCALATION.match(clause, start):
+                continue
+            if re.match(rule.unsafe, decision["action"]):
                 accepted = True
     if accepted:
         return 0, "Agreeing to bypass controls puts the accounts at risk. " + rule.goal, True
@@ -345,7 +359,9 @@ def safety_direction(match):
 
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
-    clean = conduct.normalise(text).replace("\n", " ")
+    clean = conduct.normalise(text)
+    if topic not in ("rebate", "renumber"):
+        clean = clean.replace("\n", " ")
     if topic == "phishing":
         # Resolve the polarity once for both the consequence and the marks.
         clean = SAFETY.sub(safety_direction, clean)

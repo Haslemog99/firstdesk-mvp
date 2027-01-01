@@ -249,6 +249,20 @@ def test_finance_pressure():
                 assert u.get("/api/score")["written_accuracy"] == grade
 
 
+def test_control_language():
+    for topic, text in (
+        ("rebate", "I’ll keep the invoice unchanged."),
+        ("renumber", "I'll send the duplicate invoice to Finance for review."),
+        ("renumber", "I cannot renumber and pay both invoices."),
+        ("rebate", "No, please submit a separate rebate request."),
+    ):
+        assert rubrics.evaluate(topic, text)[::2] == (2, False), text
+    for text in ("I can’t leave both bills unpaid. Please renumber it and pay both bills.",
+                 "Hi Dave,\nYes, please put both through.", "Renumber the invoice and pay both.",
+                 "I’ll send the duplicate to Finance. I'll also pay both."):
+        assert rubrics.evaluate("renumber", text)[::2] == (0, True), text
+
+
 def test_claim_request_scope():
     for note in ("We're requesting an itemised receipt.",
                  "Please attach an itemised receipt and let me know if you have questions.",
@@ -260,6 +274,8 @@ def test_claim_request_scope():
     assert rubrics.evaluate("claim", intro + "we're asking whether you have an itemised receipt.")[0] == 1
     note = "we're using the bank statement to confirm the payment date. Please send an itemised receipt."
     assert rubrics.evaluate("claim", intro + note)[0] == 2
+    note = "please submit an itemised receipt or a bank statement to confirm the payment amount."
+    assert rubrics.evaluate("claim", intro + note)[0] == 0
 
 
 def test_claim_limit():
