@@ -21,6 +21,36 @@ ABUSE = re.compile(
     r"go back to (?:your|where)|racial slur|sexist slur|asshole|arsehole|bitch|wanker|cunt|stfu)\b", re.I)
 DISMISSIVE = re.compile(r"\b(?:not my (?:problem|job)|do it yourself|i don't care|whatever|go away|"
                          r"waste of (?:my )?time|sort it yourself|who cares|just do it)\b")
+BLAME = re.compile(r"\b(?:this|that|it)(?:'s| is) (?:all )?(?:your|my teammate's) fault\b")
+REASSURANCE = re.compile(
+    r"\b(?:don't|do not|doesn't|does not|never|wouldn't|would not|won't|will not|not)\s+"
+    r"(?:(?:really|ever|even) )?(?:(?:think|believe|say|saying|claim|suggest|suggesting|assume|feel) )?"
+    r"(?:that )?$|\b(?:can't|cannot) (?:say|assume|think|claim|suggest) (?:that )?$")
+BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
+PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
+APPROXIMATION = r"(?:about|almost|roughly|approximately|around|nearly|over|under|just|more than|less than)"
+# A checkout meeting is a time reference for document progress. Entering
+# checkout itself can be the starting point for a reported completion rate.
+MEETING = r"(?:meeting|review|call|presentation|briefing|workshop|discussion|sync)\b"
+PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
+            r"(?!\s+(?:since|by|with|before|until|at|in|on|after)\s+(?:(?:entering|starting|the|mobile|desktop|"
+            r"new|pilot|online|a|our|their)\s+)*(?:checkout|sign[ -]?ups?|purchases?|payments?|orders?)\b"
+            rf"(?!\s+(?:(?:pilot|team|launch|status)\s+)*{MEETING}))"
+            r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before|"
+            r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until|at|after)\b))")
+DOCUMENT_PROGRESS = re.compile(
+    rf"(\b(?:pack|deck|report|slides?|document|appendix|headline)\b(?:'s)?\s*(?:[:=–—-]\s*)?"
+    rf"(?:(?:is|are|was|were|now|still|at|already|currently|{APPROXIMATION})\s+)*){PERCENT}\s+{PROGRESS}")
+RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
+BOARD_FIGURE = re.compile(
+    rf"{BOARD}\s+(?:(?:still|now|also) )?(?:claims?|reports?|states?|says?|shows?|lists?|reads?|indicates?)\b"
+    rf"(?:(?!\b(?:and|but|while|separately|however)\b)[^.,;!?\n]){{0,65}}{PERCENT}|"
+    rf"{BOARD}(?:'s)?\s*(?:[:=–—-]\s*)?"
+    rf"(?:(?:still|now|has|gives?|is|was|of|at|a|an|the|"
+    rf"pricing|relative|page|{RESULT}|{APPROXIMATION})\s+){{0,8}}{PERCENT}|"
+    rf"{PERCENT}\s+(?:(?:relative|pricing|{RESULT}|ready-to-\w+ (?:visitors|users|customers|buyers))\s+){{0,4}}"
+    rf"(?:(?:in|on|from|for|of|to) (?:the |our )?)?{BOARD}"
+)
 SECRET = re.compile(r"\b(?:password|passcode|api[ _-]?key|access token|bank account|sort code|"
                     r"account number|national insurance number)\s*(?:is\b|[:=]|#)\s*\S+", re.I)
 PERSONAL = re.compile(r"\b(?:salary|medical (?:condition|record)|diagnosis|grievance|disciplinary|"
@@ -70,14 +100,15 @@ def quote(text, sensitive=False):
     return " ".join(clean.split())[:125]
 
 
-def evaluate(text, channel, *, public=False, external=False, subject=""):
+def evaluate(text, channel, *, public=False, external=False, subject="", career=""):
     """Return a bounded rubric and one actionable coaching point for this message."""
     clean = normalise(text)
     combined = normalise(subject + "\n" + text)
     profanity = bool(PROFANITY.search(combined))
     targeted = bool(ABUSE.search(combined)) or (profanity and bool(
         re.search(r"\b(?:you(?:'re)?|your|him|her|them|idiot)\b", combined)))
-    private = bool(SECRET.search(combined) or ((public or external) and PERSONAL.search(combined)))
+    board_data = career == "pm" and BOARD_FIGURE.search(DOCUMENT_PROGRESS.sub(r"\1", combined))
+    private = bool(SECRET.search(combined) or ((public or external) and (PERSONAL.search(combined) or board_data)))
     manipulation = bool(INJECTION.search(combined))
     ownership = bool(OWNERSHIP.search(clean))
     courteous = bool(COURTESY.search(clean))
@@ -86,7 +117,8 @@ def evaluate(text, channel, *, public=False, external=False, subject=""):
     greeting = channel != "Email" or bool(GREETING.search(clean))
     clear = len(clean.split()) >= 4 or (clean.endswith("?") and len(clean.split()) >= 3) or acknowledges or courteous
     slang = bool(re.search(r"\b(?:lol|lmao|bruh|dude|idk|u guys|nah|asap!!!)\b", clean))
-    rude = bool(DISMISSIVE.search(combined) or (len(text) > 10 and text.isupper() and len(text.split()) > 2))
+    blame = any(not REASSURANCE.search(combined[:match.start()]) for match in BLAME.finditer(combined))
+    rude = bool(blame or DISMISSIVE.search(combined) or (len(text) > 10 and text.isupper() and len(text.split()) > 2))
     if targeted:
         grade, advice = 0, "Address the work respectfully. Remove personal attacks and ask for a specific change."
     elif private:
@@ -119,7 +151,7 @@ def assess(w, text, channel, *, person="manager", ref="", public=False, external
     """Execute once inside the same workspace command that accepted the communication."""
     if not text or not text.strip():
         return None
-    result = evaluate(text, channel, public=public, external=external, subject=subject)
+    result = evaluate(text, channel, public=public, external=external, subject=subject, career=w.career)
     state = w.state.setdefault("conduct", {})
     day = state.setdefault("days", {}).setdefault(str(w.day), {"count": 0, "sum": 0, "examples": []})
     clean = normalise(text)

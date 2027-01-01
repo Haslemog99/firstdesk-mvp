@@ -56,7 +56,7 @@ def main():
     with test_server() as env:
         for script in scripts:
             print(script.name, flush=True)
-            collected = script.name.startswith(("test_finance", "test_procurement", "test_engineering"))
+            collected = script.name.startswith(("test_finance", "test_procurement", "test_engineering", "test_product"))
             args = ["-m", "pytest", "-q", "-s"] if collected else []
             subprocess.run([sys.executable, *args, str(script)], env=env, cwd=ROOT, check=True)
 

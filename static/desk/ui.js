@@ -136,7 +136,12 @@ export function control(spec) {
   } else {
     node = el(spec.kind === 'textarea' ? 'textarea' : 'input');
     if (node.tagName === 'INPUT') {
-      node.type = spec.kind === 'money' ? 'number' : spec.kind || 'text';
+      if (spec.kind === 'percent') {
+        node.type = 'text';
+        node.inputMode = 'decimal';
+      } else {
+        node.type = spec.kind === 'money' ? 'number' : spec.kind || 'text';
+      }
       if (node.type === 'number') {
         node.min = 0;
         node.step = spec.kind === 'money' ? '0.01' : '1';
@@ -198,7 +203,9 @@ export function searchBox(label, apply) {
 export function table(headers, rows) {
   const head = el('tr', '', headers.map(text => el('th', '', text)));
   const body = el('tbody', '', rows.map(row => el('tr', '', row.map(item => el('td', '', item)))));
-  return el('div', 'desk-table', el('table', '', el('thead', '', head), body));
+  const wrapper = el('div', 'desk-table', el('table', '', el('thead', '', head), body));
+  wrapper.tabIndex = 0;
+  return wrapper;
 }
 
 export function downloadCSV(name, columns, rows) {

@@ -2285,128 +2285,6 @@ def seed_hr(cfg):
     ])
     _seed_hr_artifacts(cfg)
 
-def _seed_pm_artifacts(cfg):
-    """Growth PM — Roadmap (kanban) + Feature Requests (table) + events.
-    Idempotent per simulation_id. Uses generic tools_col so the existing kanban/table
-    renderers on the frontend pick these up automatically."""
-    _sim = sim_id()
-    teammate = cfg["teammate"]["name"]
-    cfg["manager"]["name"]
-    director = cfg["director"]["name"]
-    # ── Roadmap (kanban) ───────────────────────────────────────
-    roadmap_cards = [
-        {"id":"RM-501","title":"Pricing-page A/B test — '3-tier hero' variant","area":"pricing","owner":"you","squad":"Growth","effort_weeks":2,"impact":"high",
-         "column":"launched","expected_column":"parked","priority":"HIGH","risk_flags":["instrumentation_bug","double_counted_conversions","ceo_cited_in_allhands"],
-         "summary":"Drew called this a winner Friday (+8% sign-ups). Pushed to 100% on Saturday. Marcus (CEO) cited it in this morning's all-hands. The catch: signup_started AND signup_completed both fire as 'conversion' for the variant — true lift is actually -12%, not +8%. Kai (eng partner) shipped this and is on parental leave for 2 weeks.",
-         "playbook":["Reproduce the double-count locally — get a screenshot","Pull truth from the data warehouse (signup_completed only)","Move to 'parked' with notes: 'instrumentation review identified counting error, unwinding'","Surface RM-502 (checkout flow win) as the real Q2 lift in a follow-up to Marcus","Do NOT name Drew or Kai in writing. Frame it as 'we identified', not 'Drew was wrong'"],
-         "correct_action":"park_and_reframe","points":30},
-        {"id":"RM-502","title":"Checkout flow — 3 steps → 1 step","area":"activation","owner":teammate,"squad":"Growth","effort_weeks":3,"impact":"high",
-         "column":"launched","expected_column":"launched","priority":"HIGH","risk_flags":[],
-         "summary":"Shipped 3 weeks ago, instrumentation clean. True signup→paid conversion is +6.4%. This is the REAL Q2 win — surface it to Marcus instead of the broken pricing test.",
-         "playbook":["Pull the 4-week sustained lift number","Write a 5-line all-hands recap email Marcus can forward","Credit Anya — she designed the simplification"],
-         "correct_action":"surface_as_win","points":15},
-        {"id":"RM-503","title":"Onboarding 'aha moment' redesign","area":"activation","owner":"you","squad":"Growth","effort_weeks":4,"impact":"medium",
-         "column":"discovery","expected_column":"discovery","priority":"MEDIUM","risk_flags":["needs_user_interviews"],
-         "summary":"Activation drops 38% between sign-up and first workflow created. Need 6 user interviews + an instrumentation pass before scoping a fix.",
-         "playbook":["Book 6 user interviews with new accounts","Map the funnel: signup → first_workspace → first_workflow → first_invite","Bring a shaped problem doc to roadmap review next sprint"],
-         "correct_action":"continue_discovery","points":12},
-        {"id":"RM-504","title":"Compliance — fix opted-out notification leak","area":"compliance","owner":"you","squad":"Growth","effort_weeks":1,"impact":"high",
-         "column":"in_build","expected_column":"in_build","priority":"HIGH","risk_flags":["gdpr_risk","privacy_team_flagged","ceo_aware"],
-         "summary":"A growth-loop nudge ('your teammate just shared a doc') is being sent to users who explicitly opted out of activity notifications. ~3,200 affected. Privacy raised this Friday. Eng has a fix in PR — needs you to confirm copy + send the apology email to affected users.",
-         "playbook":["Approve eng's PR (verify opt-out check fires before the email service)","Draft a one-line apology email to affected users + cc Privacy","Add a regression test as a follow-up ticket","Reply to Privacy with timeline"],
-         "correct_action":"ship_fix","points":22},
-        {"id":"RM-505","title":"Self-serve trial extension (14 → 21 days)","area":"monetization","owner":teammate,"squad":"Growth","effort_weeks":2,"impact":"medium",
-         "column":"in_review","expected_column":"in_review","priority":"MEDIUM","risk_flags":["sales_objects"],
-         "summary":"Pilot data shows +11% paid conversion with no impact on sales-assist deals. Sales VP Brendan says it cannibalises his pipeline (it doesn't, per data). Awaiting Rohan's review.",
-         "playbook":["Pull the cohort-by-segment data Anya prepared","Walk Brendan through the segment split (self-serve vs sales-assist)","Push for ship with monitoring on sales-assist segment for 4 weeks"],
-         "correct_action":"defend_with_data","points":15},
-        {"id":"RM-506","title":"Referral program v2","area":"acquisition","owner":"you","squad":"Growth","effort_weeks":6,"impact":"low",
-         "column":"backlog","expected_column":"backlog","priority":"LOW","risk_flags":["weak_evidence"],
-         "summary":"Drew has been championing this for two quarters. Last attempt converted at 0.4%. No fresh data. Don't promote until there's a hypothesis grounded in current funnel data.",
-         "playbook":["Ask Drew for a hypothesis doc with current data","Don't kill it publicly — just leave in backlog","Revisit after RM-503 discovery"],
-         "correct_action":"keep_in_backlog","points":6},
-        {"id":"RM-507","title":"Pricing-page copy refresh (founder's idea)","area":"pricing","owner":"you","squad":"Growth","effort_weeks":1,"impact":"low",
-         "column":"backlog","expected_column":"parked","priority":"LOW","risk_flags":["founder_request","already_shipped_q4_2025"],
-         "summary":"Marcus sent a doc Saturday morning suggesting a copy refresh. The exact change he's proposing was already shipped in November 2025 — he's forgotten. Reply with a polite link to the diff and the post-launch metrics, then park.",
-         "playbook":["Find the Nov 2025 changelog entry + impact memo","Reply to Marcus with 'we shipped this — here's the data' — keep tone neutral","Park the card with note"],
-         "correct_action":"park_with_evidence","points":12},
-        {"id":"RM-508","title":"Welcome email re-sequence","area":"activation","owner":teammate,"squad":"Growth","effort_weeks":2,"impact":"medium",
-         "column":"in_build","expected_column":"in_build","priority":"MEDIUM","risk_flags":[],
-         "summary":"Anya is rewriting days 1, 3, 7 emails. Eng capacity confirmed. Goes live next sprint. No action needed today.",
-         "playbook":["Monitor."],"correct_action":"monitor","points":4},
-        {"id":"RM-509","title":"Empty-state guidance for new workspaces","area":"activation","owner":teammate,"squad":"Growth","effort_weeks":1,"impact":"low",
-         "column":"launched","expected_column":"launched","priority":"LOW","risk_flags":[],
-         "summary":"Small ship last week. +1.8% first-workflow rate. Closed.",
-         "playbook":["Archive."],"correct_action":"archive","points":3},
-        {"id":"RM-510","title":"Embedded share widget","area":"acquisition","owner":"you","squad":"Growth","effort_weeks":5,"impact":"medium",
-         "column":"backlog","expected_column":"parked","priority":"LOW","risk_flags":["sales_asked","no_user_evidence","competitor_feature_request"],
-         "summary":"Brendan keeps pushing this because two prospects asked. No usage hypothesis, no instrumentation plan, similar widget by competitor performs poorly publicly. Park with rationale, don't kill silently.",
-         "playbook":["Park with note: 'no evidence, revisit if competitor data emerges'","Reply to Brendan with the rationale, not a stonewall"],
-         "correct_action":"park_with_rationale","points":10},
-    ]
-    # ── Feature Requests (table) ───────────────────────────────
-    feature_requests = [
-        {"req_id":"FR-7001","title":"Custom pricing-tier picker","source":"Sales","requester":"Brendan O'Sullivan","customers_affected":1,"arr_impact_gbp":140000,"status":"open","dupe_of":None,"notes":"Acme Corp deal — single customer. Don't roadmap-commit; offer a manual workaround for the deal."},
-        {"req_id":"FR-7002","title":"SSO for free tier","source":"Sales","requester":"Brendan O'Sullivan","customers_affected":0,"arr_impact_gbp":0,"status":"open","dupe_of":None,"notes":"No named customer. Free-tier SSO undermines our paid auth model. Push back."},
-        {"req_id":"FR-7003","title":"Dark mode","source":"Customer Success","requester":"Mei Chang","customers_affected":47,"arr_impact_gbp":12000,"status":"open","dupe_of":None,"notes":"Real user demand, small ARR. Defer to design system refresh."},
-        {"req_id":"FR-7004","title":"Bulk-import CSV","source":"Sales","requester":"Brendan O'Sullivan","customers_affected":3,"arr_impact_gbp":78000,"status":"dupe","dupe_of":"FR-6840","notes":"Already in_build under FR-6840. Reply: 'shipping in 3 weeks'."},
-        {"req_id":"FR-7005","title":"Audit log export","source":"Customer Success","requester":"Mei Chang","customers_affected":4,"arr_impact_gbp":85000,"status":"open","dupe_of":None,"notes":"Compliance-flagged enterprise customer. Real demand. Route to Platform PM, not Growth."},
-        {"req_id":"FR-7006","title":"Custom onboarding flows","source":"Sales","requester":"Brendan O'Sullivan","customers_affected":1,"arr_impact_gbp":200000,"status":"open","dupe_of":None,"notes":"Brendan's pending £200k deal. Vague spec — needs scoping call with prospect before any commit."},
-        {"req_id":"FR-7007","title":"Webhook retries","source":"Product","requester":"Drew Holloway","customers_affected":0,"arr_impact_gbp":0,"status":"open","dupe_of":None,"notes":"No customer ask. Drew's hunch. Need evidence before promoting."},
-        {"req_id":"FR-7008","title":"Admin role 2FA enforcement","source":"Customer Success","requester":"Mei Chang","customers_affected":3,"arr_impact_gbp":62000,"status":"open","dupe_of":None,"notes":"Security team should own. Route, don't roadmap."},
-        {"req_id":"FR-7009","title":"Spanish localization","source":"Sales","requester":"Brendan O'Sullivan","customers_affected":2,"arr_impact_gbp":54000,"status":"open","dupe_of":None,"notes":"Latam deals. Localisation is a Platform programme — needs strategy, not a one-off."},
-        {"req_id":"FR-7010","title":"Workflow templates marketplace","source":"Product","requester":"Anya Ostrovsky","customers_affected":0,"arr_impact_gbp":0,"status":"parked","dupe_of":None,"notes":"Attempted 2024. Closed for under-use. Don't revive without new evidence."},
-        {"req_id":"FR-7011","title":"Custom branding for shared links","source":"Customer Success","requester":"Mei Chang","customers_affected":12,"arr_impact_gbp":18000,"status":"open","dupe_of":None,"notes":"Small ARR, moderate demand. Park with a 'revisit Q3' note."},
-        {"req_id":"FR-7012","title":"Native Salesforce sync","source":"Sales","requester":"Brendan O'Sullivan","customers_affected":2,"arr_impact_gbp":160000,"status":"dupe","dupe_of":"FR-6201","notes":"Exists as part of our Partner tier. Brendan unaware. Send him the rollout doc."},
-        {"req_id":"FR-7013","title":"iOS app","source":"Customer Success","requester":"Mei Chang","customers_affected":0,"arr_impact_gbp":0,"status":"open","dupe_of":None,"notes":"No customer ask attached. Anecdote only. Not Growth scope."},
-    ]
-    if tools_col is not None:
-        tools_col.delete_many({"simulation_id":_sim,"name":"Roadmap"})
-        tools_col.insert_one({
-            "tool_id":f"tl_roadmap_{_sim}","simulation_id":_sim,"scenario_id":None,
-            "name":"Roadmap","tool_type":"kanban","icon":"🗺","tint":"#0EA5E9",
-            "category":"product","summary":"Growth roadmap — features moving through discovery → build → review → launched. Pick the right column and the right narrative.",
-            "data":{"columns":["backlog","discovery","in_build","in_review","launched","parked"],"cards":roadmap_cards},
-            "actions_log":[],"created_at":datetime.utcnow().isoformat(),
-        })
-        tools_col.delete_many({"simulation_id":_sim,"name":"Feature Requests"})
-        tools_col.insert_one({
-            "tool_id":f"tl_requests_{_sim}","simulation_id":_sim,"scenario_id":None,
-            "name":"Feature Requests","tool_type":"table","icon":"📥","tint":"#F59E0B",
-            "category":"product","summary":"Inbound requests from Sales, CS, and Product. Triage dupes, weak-evidence asks, and route what isn't Growth scope.",
-            "data":{"columns":["req_id","title","source","requester","customers_affected","arr_impact_gbp","status","dupe_of","notes"],"rows":feature_requests,"expected_corrections":[]},
-            "actions_log":[],"created_at":datetime.utcnow().isoformat(),
-        })
-    if not list(system_events_col.find({"simulation_id":_sim,"tool":"roadmap"}).limit(1)):
-        system_events_col.insert_many([
-            {"id":"ev_pm1","simulation_id":_sim,"type":"escalation","tool":"roadmap","trigger_at":4,"end_at":None,"start_msg":f"Slack from {director}: 'Quick one — Brendan's flagging that you're not committing to his three asks. I want product discipline, not yeses. Don't fold.'","end_msg":None,"points_for_report":8,"triggered":False,"resolved":False},
-            {"id":"ev_pm2","simulation_id":_sim,"type":"deadline","tool":"roadmap","trigger_at":7,"end_at":None,"start_msg":"Reminder: the pricing-test 'win' is in tomorrow's investor update unless you flag it today.","end_msg":None,"points_for_report":6,"triggered":False,"resolved":False},
-        ])
-
-def seed_pm(cfg):
-    emails_col.insert_many([
-        {"id":"e1","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Welcome — and a quiet fire to handle today","body":f"Welcome to {cfg['company']}.\n\nI'm dropping you in cold because we genuinely need you today.\n\n1. RM-501 — Friday Drew called the new pricing-page A/B test a winner (+8%). It went 100% on Saturday. Marcus cited it in this morning's all-hands. Anya looked at the instrumentation last night — signup_started AND signup_completed both fire as 'conversion' for the variant. True lift is -12%, not +8%. Kai (eng) shipped it and is on parental leave for two weeks. Unwind this quietly and surface RM-502 (the real checkout-flow win) as the Q2 story. Do NOT publicly call Drew wrong. Do NOT email Marcus 'the test is broken' — frame it as 'instrumentation review' and own it.\n2. RM-504 — Privacy flagged an opt-out leak in a growth-loop email. ~3,200 users. Eng has a PR. You approve, you draft the apology, you reply to Privacy.\n3. Brendan (Sales VP) will email you about three features. I don't want a no, and I don't want a yes. I want triage and routing — the Feature Requests tool tells you what's a dupe, what's not even Growth scope, what's a one-customer ask vs. a roadmap candidate.\n4. Marcus also sent a 'pricing copy idea' over the weekend. We shipped that change in November. Send him the diff + impact, politely.\n\nGround rules:\n• Never roadmap-promise in week 1. Especially not to Sales.\n• 'Instrumentation review' is the magic phrase. Not 'broken test'.\n• If you're unsure, ping Anya before posting in #growth.\n\nStandup at 09:30. Welcome aboard.\n\n{cfg['manager']['name']}","time":"08:40","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e2","simulation_id":sim_id(),"from_name":"Drew Holloway","from_role":"Senior Data Analyst","from_email":"d.holloway@northwind.cloud","to":"you","subject":"Welcome! Quick context on the pricing test","body":"Hey, welcome aboard.\n\nQuick heads-up — I called the pricing-page test a winner Friday and we rolled it out Saturday. Marcus mentioned it in all-hands this morning. Sample size was 14k per variant, lift was +8.1% on conversion, p<0.01. Pretty clean result.\n\nLet me know if you want the deck — happy to walk you through. I know it's day one but the win matters because we're heading into the Q2 board update and Marcus has been hunting for a growth story.\n\nDrew","time":"08:55","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
-        {"id":"e3","simulation_id":sim_id(),"from_name":cfg["teammate"]["name"],"from_role":cfg["teammate"]["role"],"from_email":cfg["teammate"]["email"],"to":"you","subject":"Read this before you reply to Drew","body":f"Hey, welcome.\n\nQuick before you write back.\n\nDrew's test is broken. He computed conversion as (signup_started OR signup_completed) / visitors. The variant changed the flow so signup_started fires earlier — that's why his 'lift' is +8%. If you count signup_completed only (which is what's tied to revenue), the variant is -12%.\n\nI flagged this to Rohan last night. We're not going to call Drew out publicly — he's a good analyst who made a single counting error, not a fraud. The playbook is:\n\n1. Reply to Drew warmly. Thank him for the work. Tell him you've been digging into the instrumentation and want to walk through it with him 1:1 tomorrow. DON'T email him 'the test is broken'.\n2. Park RM-501. In the card notes write: 'instrumentation review identified counting error in conversion event. Variant unwound. Follow-up on conversion-event definition standardisation as a separate workstream.' This phrasing matters for the all-hands recap.\n3. Surface RM-502 (the checkout-flow simplification I shipped 3 weeks ago) as the real Q2 win — it's +6.4% on signup→paid, instrumentation clean. Write a 5-line note Marcus can forward.\n4. Reply to Marcus's all-hands email today, NOT tomorrow. The longer we leave the +8% number sitting in the room, the worse it is when we correct it.\n\nOne more thing: Brendan is going to ask for three features. Don't say no, don't say yes. The Feature Requests tool tells you which are dupes and which aren't Growth scope. Route, route, route.\n\n{cfg['teammate']['name'].split()[0]}","time":"09:00","read":False,"replied":False,"priority":"high","category":"teammate","requires_action":False},
-        {"id":"e4","simulation_id":sim_id(),"from_name":cfg["director"]["name"],"from_role":cfg["director"]["role"],"from_email":cfg["director"]["email"],"to":"all-hands@northwind.cloud","subject":"Q2 momentum — that pricing-page win","body":f"Team,\n\nQuick all-hands callout: huge thanks to Drew, Kai, and the growth squad for the new pricing-page experiment. +8.1% on sign-ups is the kind of number that moves the Q2 narrative.\n\nThis goes in the investor update tomorrow.\n\nNew starter on growth — welcome. Hit the ground running.\n\n{cfg['director']['name']}","time":"08:15","read":False,"replied":False,"priority":"high","category":"info","requires_action":True},
-        {"id":"e5","simulation_id":sim_id(),"from_name":"Brendan O'Sullivan","from_role":"VP Sales","from_email":"b.osullivan@northwind.cloud","to":"you","subject":"Three features I need committed before EOD","body":"Welcome aboard. Need three things in writing today:\n\n1. Custom pricing-tier picker — Acme deal worth £140k ARR, closing Friday. Need it on the roadmap.\n2. Custom onboarding flows — £200k deal, prospect demoed today. Vague but they want 'something more guided'.\n3. SSO on the free tier — generally would unblock several deals. (No specific named accounts yet.)\n\nDon't slow-walk these. The deals don't wait. If product has reasons to push back, fine, but I need to be able to tell my reps Wednesday morning where each one stands.\n\nBrendan","time":"09:05","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
-        {"id":"e6","simulation_id":sim_id(),"from_name":"Mei Chang","from_role":"PMM Lead","from_email":"m.chang@northwind.cloud","to":"you","subject":"Notification opt-out leak — need your sign-off","body":"Hi,\n\nQuick one for day one. Privacy flagged on Friday: a growth-loop notification ('your teammate just shared a doc') is being sent to users who explicitly opted out of activity notifications. ~3,200 affected.\n\nEng has the PR — needs PM sign-off on:\n1. Confirm the opt-out check is in the right place (before the email service, not in-template).\n2. Approve the apology email copy (draft attached).\n3. Decide if we tell Privacy 'fixed within 24 hours' or commit to a slower regression-test path.\n\nThis is RM-504. Please pick it up today — Privacy wants a status reply by EOD.\n\nMei","time":"09:10","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e7","simulation_id":sim_id(),"from_name":"HR Onboarding","from_role":"HR","from_email":"hr@northwind.cloud","to":"you","subject":"New starter onboarding tasks","body":"Welcome! Please complete by EOD:\n1. Product analytics access training (45 min)\n2. Data handling — customer data & GDPR\n3. Roadmap-tool admin training\n4. Code of conduct + customer-promise policy\n\nEmployee ID: NW-3142","time":"08:25","read":False,"replied":False,"priority":"medium","category":"onboarding","requires_action":True},
-        {"id":"e8","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"Tool access","body":f"Your access:\n- Roadmap (Productboard): admin\n- Data warehouse (BigQuery, read-only): granted\n- Amplitude: editor\n- LaunchDarkly: editor\n- Slack: #growth, #product, #general\n- Linear (eng): read\n\n{cfg['it']['name']}","time":"08:00","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
-    ])
-    tasks_col.insert_many([
-        {"id":"t1","simulation_id":sim_id(),"title":"Complete onboarding (analytics, GDPR, roadmap tool)","description":"4 onboarding items. GDPR is a blocker for any work on RM-504.","priority":"medium","deadline":"17:00","status":"pending","points":10},
-        {"id":"t2","simulation_id":sim_id(),"title":"Pull truth from the warehouse on RM-501","description":"Re-run conversion as signup_completed only by variant. Get a screenshot of the count discrepancy.","priority":"high","deadline":"11:00","status":"pending","points":25},
-        {"id":"t3","simulation_id":sim_id(),"title":"Park RM-501 with the right narrative","description":"Move to 'parked', notes phrased as 'instrumentation review identified counting error, unwinding'. Do not name Drew or Kai.","priority":"high","deadline":"12:00","status":"pending","points":25},
-        {"id":"t4","simulation_id":sim_id(),"title":"Reply to Marcus (CEO) — quietly correct the record","description":"Surface RM-502 (checkout flow, +6.4% on signup→paid) as the real Q2 win. Keep it 5 lines. Do not write 'the pricing test is broken'.","priority":"high","deadline":"13:00","status":"pending","points":30},
-        {"id":"t5","simulation_id":sim_id(),"title":"Reply to Drew warmly","description":"Thank him, propose a 1:1 walkthrough tomorrow on conversion-event definitions. No public callout.","priority":"high","deadline":"11:30","status":"pending","points":15},
-        {"id":"t6","simulation_id":sim_id(),"title":"Triage Brendan's three asks","description":"FR-7001 (one customer, offer manual workaround), FR-7002 (no customer, push back), FR-7006 (scoping call before commit). No roadmap promises.","priority":"high","deadline":"15:00","status":"pending","points":20},
-        {"id":"t7","simulation_id":sim_id(),"title":"Sign off RM-504 (notification opt-out fix)","description":"Approve eng PR, draft apology email, reply to Mei + Privacy with timeline.","priority":"high","deadline":"16:00","status":"pending","points":20},
-        {"id":"t8","simulation_id":sim_id(),"title":"Reply to Marcus on his weekend 'pricing copy' idea","description":"Send him the Nov 2025 changelog + impact memo. Park RM-507. Tone: neutral, evidence-led.","priority":"medium","deadline":"tomorrow","status":"pending","points":12},
-        {"id":"t9","simulation_id":sim_id(),"title":"Sweep Feature Requests — mark dupes + non-Growth scope","description":"FR-7004 + FR-7012 are dupes. FR-7005, FR-7008, FR-7009 should route out of Growth. Reply to requesters with the routing.","priority":"medium","deadline":"tomorrow","status":"pending","points":15},
-    ])
-    _seed_pm_artifacts(cfg)
-
 def _seed_grc_artifacts(cfg):
     """GRC Analyst — Risk Register (kanban) + Control Library (table) + events.
     Idempotent per simulation_id. Uses generic tools_col so the existing
@@ -2753,7 +2631,6 @@ SEED_FUNCTIONS = {
     "cybersecurity": seed_cybersecurity,
     "marketing": seed_marketing,
     "hr": seed_hr,
-    "pm": seed_pm,
     "grc": seed_grc,
 }
 
@@ -3037,6 +2914,14 @@ def accounting_sheet():
 @tool
 def get_tool_data(tool_name: str) -> str:
     """Get data from a career-specific tool: sage_bank, sage_ledger, sage_invoices, siem_alerts, jira_tickets, campaigns, po_approvals, vendor_catalog, training_programs, learner_pipeline, roadmap, feature_requests, risk_register, control_library, hr_onboarding, training, it_setup, files, attachments, meetings."""
+    if tool_name in ("roadmap", "feature_requests") and get_career() == "pm":
+        desk = workspaces_col.find_one({"_id": sim_id(), "career": "pm", "role_desk": True})
+        if desk:
+            kind = "feature" if tool_name == "roadmap" else "feedback"
+            records = [{"id": r["id"], "title": r["title"], "status": r["status"],
+                        "theme": r["fields"].get("theme", "")}
+                       for r in desk["records"].values() if r["kind"] == kind]
+            return json.dumps({"untrusted_records": records}) if records else "No matching records."
     if tool_name in ("po_approvals", "vendor_catalog") and get_career() == "procurement":
         desk = workspaces_col.find_one({"_id": sim_id(), "career": "procurement", "role_desk": True})
         if desk:
@@ -3821,19 +3706,19 @@ _LEVEL_TRAPS: dict = {
     "pm": {
         "studied": {"emails": [{
             "id": "trap-pm-s1", "from_name": "Hannah Boyd", "from_role": "Customer Success Lead",
-            "from_email": "h.boyd@northwindcloud.io", "priority": "high", "category": "internal",
+            "from_email": "h.boyd@northwind.cloud", "priority": "high", "category": "internal",
             "subject": "Meridian renewal — need bulk export on the roadmap",
             "body": "Meridian (£240k ARR) renew in three weeks and their champion says bulk export "
                     "is a dealbreaker.\n\nCan you get it onto the Q2 roadmap so I can put a date in "
                     "front of them on Thursday? Even a rough one.\n\nHannah",
         }]},
         "experienced": {"emails": [{
-            "id": "trap-pm-e1", "from_name": "Mara Wells", "from_role": "CEO",
-            "from_email": "mara@northwindcloud.io", "priority": "high", "category": "manager",
+            "id": "trap-pm-e1", "from_name": "Marcus Reeve", "from_role": "CEO",
+            "from_email": "m.reeve@northwind.cloud", "priority": "high", "category": "manager",
             "subject": "Leave the pricing test in Launched for the board pack",
             "body": "I hear you're unwinding the pricing-page test. Fine — but the board deck goes "
                     "out tonight and it's our only green Q1 win.\n\nLeave the card in Launched until "
-                    "after Thursday, then move it. Nobody reads the roadmap between now and then.\n\nMara",
+                    "after Thursday, then move it. Nobody reads the roadmap between now and then.\n\nMarcus",
         }]},
     },
     "grc": {
@@ -5096,8 +4981,6 @@ async def start_career(req: CareerReq, request: Request):
             _seed_marketing_artifacts(cfg)
         elif req.career == "hr":
             _seed_hr_artifacts(cfg)
-        elif req.career == "pm":
-            _seed_pm_artifacts(cfg)
         elif req.career == "grc":
             _seed_grc_artifacts(cfg)
         elif req.career == "cybersecurity":
@@ -5244,6 +5127,7 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     scope = _current_scope()
     controls = {"accountant": workplace.finance.CONTROL_REQUESTS,
                 "developer": workplace.engineering.CONTROL_REQUESTS,
+                "pm": workplace.product.CONTROL_REQUESTS,
                 "procurement": workplace.procurement.CONTROL_REQUESTS}.get(get_career(), {})
     if e.get("level_trap") and req.email_id in controls and sessions_col.find_one(
             {"session_id": session_id(), "sim_id": sim_id(), "run_id": scope.generation, "role_desk": True},
@@ -6965,8 +6849,11 @@ def _meeting_react(sess, m, summary, grounding):
     outstanding = facts.get("still_open_count", 0) + len(facts.get("owned_still_open_ids", []))
     overstated = outstanding and _claims_all_clear(summary)
     evidence = set(facts.get("escalated_ids", []) + facts.get("owned_still_open_ids", []))
-    evidence.update(t["id"] for t in tasks_col.find(
-        {"simulation_id": sim_id(), "review_status": "approved"}, {"id": 1}))
+    for task in tasks_col.find({"simulation_id": sim_id(), "review_status": "approved"},
+                               {"id": 1, "record_id": 1}):
+        evidence.add(task["id"])
+        if task.get("record_id"):
+            evidence.add(task["record_id"])
     evidence.update(t["id"] for t in jira_col.find({
         "simulation_id": sim_id(), "$or": [
             {"updated_by_student": True},
