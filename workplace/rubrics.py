@@ -1133,11 +1133,6 @@ DISREGARD = (
     r"(?:(?:that|which) )?(?:(?:we|i|you|they) (?:can|could|should|would) |to )"
     r"(?:(?:safely|just|simply|afford to) )*"
     r"(?:ignore|dismiss|accept|overlook|disregard|take(?! into (?:account|consideration)\b| seriously\b))\b")
-DENIED_CONCERN = re.compile(
-    rf"\b(?:no|without|not|isn't|aren't|(?:don't|do not|didn't) (?:see|find|have)) "
-    rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}"
-    rf"(?! {DISREGARD})|"
-    rf"{RELEASE_CONCERN.pattern} (?:is |has been )?(?:gone|resolved|cleared|ruled out|mitigated)\b")
 EXPLAIN = r"(?:explain|clarify|describe|outline|mention)"
 REPORT_BOUNDARY = re.compile(
     rf"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't|{EXPLAIN})\b)")
@@ -1153,6 +1148,16 @@ PENDING_HANDOFF = re.compile(
 LATE_HANDOFF = re.compile(
     rf"\b(?:was|were|did|had|has|have)(?:n't| not) (?:yet )?(?:been )?(?!going\b|reaching\b)"
     rf"{QA_DELIVERY} (?:until|till)\b")
+# A denial includes its complement ("no risk that the fix won't reach QA").
+# Stop at the next independent claim, which may identify a different blocker.
+DENIED_DELAY = (
+    rf"(?:(?:that|of) )?(?:(?:{QA_TARGET}|it|the build|we|i) )?"
+    rf"(?:(?:will|is|has|have|was|did) )?(?:{PENDING_HANDOFF.pattern}|missing (?:qa|testing)\b)")
+DENIED_CONCERN = re.compile(
+    rf"\b(?:no|without|not|isn't|aren't|(?:don't|do not|didn't) (?:see|find|have)) "
+    rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}"
+    rf"(?! {DISREGARD})(?: {DENIED_DELAY})?|"
+    rf"{RELEASE_CONCERN.pattern} (?:is |has been )?(?:gone|resolved|cleared|ruled out|mitigated)\b")
 OTHER_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
