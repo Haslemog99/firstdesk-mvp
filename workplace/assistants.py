@@ -167,7 +167,7 @@ def after_period(field, before):
     current = field
     # Dotted initials may modify the document under comparison. Preserve
     # that prefix locally without joining unrelated sentences for amounts.
-    prefix = re.sub(r"\b([a-z]\.){2,}[ \t]*$", "", before)
+    prefix = re.sub(rf"({COMPARE.pattern}(?: the)? )\b(?:[a-z]\.){{2,}}(?=\s)", r"\1", before)
     comparing_years = bool(COMPARE.search(ROW.split(BOUNDARY.split(prefix)[-1])[-1]))
     compared = False
     while period := TAX_PERIOD.match(current):
