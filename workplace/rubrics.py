@@ -527,9 +527,12 @@ PRESSURE_SOURCE = (
     r"(?:say|says|said|think|thinks|suggest|suggests|suggested|claim|claims|claimed|asked|insist|insists|insisted|want|wants)\b")
 REPORTED_PRESSURE = re.compile(r"^\s*" + PRESSURE_SOURCE)
 DIRECT_QUOTE = re.compile(
-    rf"(?:,? (?:even if|even though|although|as|despite what|regardless of what) )?"
+    rf"(?P<aside>,? (?:even if|even though|although|as|despite what|regardless of what) )?"
     rf"\b{PRESSURE_SOURCE}(?: that)?\s*[:,]?\s*"
     r'(?P<quote>"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))')
+UNFINISHED_PHRASE = re.compile(
+    r"\b(?:can|cannot|must|should|shall|may|will|would|never|not|\w+n't|refuse to|decline to|"
+    r"forbidden to|allowed to|permitted to|unable to|avoid|only after|before|until)\s*,?\s*$")
 BUYER_AGREEMENT = r"\b(?:we|i) (?:(?:fully|completely|absolutely|do|also) )*(?:agree|concur|endorse|support)\b"
 AGREE_BEFORE = re.compile(BUYER_AGREEMENT + r"(?: with)?(?: what| when| that)?[:,]?\s*$")
 AGREE_AFTER = re.compile(
@@ -604,14 +607,17 @@ def purchasing_clauses(rule, text):
     # A supplier aside can interrupt a prohibition or timing requirement.
     # Elide the aside without inventing a boundary in the buyer's sentence.
     def buyer_words(match):
+        lead = text[:match.start()]
         tail = text[match.end():].lstrip()
         quoted = match["quote"][1:-1].strip()
-        if AGREE_BEFORE.search(text[:match.start()]) or AGREE_AFTER.match(tail):
+        if AGREE_BEFORE.search(lead) or AGREE_AFTER.match(tail):
             # Explicit endorsement makes the quoted instruction the buyer's own.
             return "." + quoted + "."
         # English commonly puts the sentence terminator inside the
         # quotation marks. Preserve it unless the surrounding aside continues.
-        return "." if quoted.endswith((".", "!", "?")) and not tail.startswith(",") else " "
+        if tail.startswith(",") or (match["aside"] and UNFINISHED_PHRASE.search(lead)):
+            return " "
+        return "." if quoted.endswith((".", "!", "?")) else " "
 
     text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
     def join_modal(match):
