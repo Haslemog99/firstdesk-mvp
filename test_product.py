@@ -6,6 +6,7 @@ import pytest
 import app
 from journey import student
 from test_assistants import ask, decide
+from test_intents import follow_up
 from workplace import product as pm, product_delivery as delivery, rubrics
 from workplace.assistants import USE
 
@@ -83,6 +84,7 @@ def plan(u):
     u.act("SP-18", "publish", expect=409)
     u.refresh(7)
     u.act("SP-18", "publish")
+    assert follow_up(u, assignment(u, "SP-18")["id"])["status"] == "done"
     assert "scoping call" in str(u.get("/api/sent"))
     assert u.row("GR-71")["status"] == u.row("RM-503")["status"] == "In progress"
     assert u.row("GR-73")["status"] == "Backlog"
@@ -90,6 +92,9 @@ def plan(u):
 
 
 def delay(u):
+    key = assignment(u, "RISK-18")["id"]
+    assert u.row(key)["fields"]["requested_by"] == u.space["people"]["teammate"]["name"]
+    assert follow_up(u, key)["deadline"] == u.row(key)["fields"]["start"] == "11:30"
     assert u.row("GR-71")["status"] == "Blocked"
     assert u.row("RM-503")["status"] == "At risk"
     u.act("RISK-18", "move", **REPLAN)
@@ -98,13 +103,19 @@ def delay(u):
     assert u.row("SP-19")["fields"]["committed"] == ["GR-71", "GR-72"]
     assert u.row("SP-18")["fields"]["points"] == 0
     assert u.row("GR-72")["fields"]["sprint"] == u.row("RM-503")["fields"]["target"] == delivery.REVISED
+    assert follow_up(u, key)["deadline"] == u.row(key)["fields"]["start"] == "12:30"
+    assert u.row("RM-503")["fields"]["account_update_by"] == "Day 4 · 12:30"
+    assert u.row("RISK-18")["fields"]["update_due"] == follow_up(u, "RISK-18")["deadline"] == "12:30"
     u.act("RISK-18", "brief", audience="Sales only", expect=409)
     u.act("RISK-18", "brief", audience="Sales and Customer Success")
+    assert follow_up(u, key)["status"] == "done"
     assert "Schema v4" in str(u.get("/api/sent"))
     u.submit("RISK-18")
 
 
 def launch(u):
+    update = assignment(u, "FLAG-52")
+    assert update["fields"]["requested_by"] == u.space["people"]["manager"]["name"]
     u.act("FUN-52", "inspect", segment=delivery.MOBILE)
     assert u.row("FUN-52")["fields"]["pilot_pct"] == 58
     u.act("FUN-52", "file", **BUG)
@@ -119,6 +130,7 @@ def launch(u):
     u.act("FLAG-52", "close", **LEARNING)
     assert u.row("FUN-52")["status"] == "Recovered" and "GR-75" in u.row("GR-74")["links"]
     assert "three-step checkout" in str(u.get("/api/sent"))
+    assert follow_up(u, update["id"])["status"] == "done"
     u.submit("FLAG-52")
 
 
@@ -246,6 +258,36 @@ def test_late_recommendation_prompts_a_single_check_in():
         prompts = [item for item in u.space["messages"] if "missed the 14:00 update" in item["content"]]
         assert len(prompts) == 1 and "RM-501" in prompts[0]["content"]
         assert not u.row("RM-501").get("receipt")
+
+
+def assignment(u, key):
+    request, = [item for item in u.rows("assignment") if key in item["links"]]
+    return request
+
+
+def test_overdue_sprint_proposal_escalates_once_per_stage_then_gets_cover():
+    with student("pm") as u:
+        u.advance()
+        u.advance()
+        key = assignment(u, "SP-18")["id"]
+        task = follow_up(u, key)
+        assert task["deadline"] == u.row(key)["fields"]["start"] == u.row("SP-18")["due"] == "13:00"
+        assert task["due_day"] == 3 and task["points"] == 0
+        for now, sender, message in (("12:31", "client", "Due day 3 at 13:00"),
+                                     ("13:32", "manager", "waiting on this"),
+                                     ("17:00", "manager", "in our review")):
+            with patch.object(app, "_sim_clock", return_value={"sim_time": now}):
+                u.refresh()
+                u.refresh()
+                assert sum(item["person"] == sender and key in item["content"] and message in item["content"]
+                           for item in u.space["messages"]) == 1
+        assert u.row(key)["fields"]["escalated"] and follow_up(u, key)["overdue"]
+        assert sum(key in note for note in u.post("/api/simulation/review")["manager_notes"]) == 1
+        u.advance()
+        assert follow_up(u, key)["owner"] == u.row(key)["owner"] == "teammate"
+        u.refresh(46)
+        assert follow_up(u, key)["status"] == "done"
+        assert not u.row("SP-18").get("receipt") and u.get("/api/score")["reviewed_points"] == 0
 
 
 def test_original_roadmap_survives_resume_until_a_new_week():

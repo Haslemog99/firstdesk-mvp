@@ -35,6 +35,11 @@ TITLES = {
     "manager": "Summarise the outstanding work", "director": "Prepare a decision brief",
     "client": "Confirm delivery expectations",
 }
+PRODUCT_UPDATES = {
+    "FLAG-52": ("manager", "Checkout decision", "Brief Marketing and Support on conversion and the workaround."),
+    "SP-18": ("client", "Sprint proposal for Sales", "Can we fit Meridian in? I need the decision for the account call."),
+    "RISK-18": ("teammate", "Schema dependency", "Confirm when both stories can ship and brief the account teams."),
+}
 
 
 class Intent(BaseModel, extra="forbid", strict=True):
@@ -52,6 +57,8 @@ def eligible(role, row):
         return False
     if role == "manager":
         return row["kind"] == "document" or bool(row.get("daily"))
+    if row.get("daily") and row["id"] in PRODUCT_UPDATES:
+        return role == PRODUCT_UPDATES[row["id"]][0]
     return row["kind"] in SOURCES.get(role, set())
 
 
@@ -119,6 +126,11 @@ def apply(w, raw, offered, *, automatic=False):
         if actor == "director" and row["kind"] == "payable":
             title = f"Receiving exception · {row['id']}"
             brief = "Report the warehouse count, any payment hold and the expected second delivery."
+        if w.career == "pm" and row["id"] in PRODUCT_UPDATES:
+            sender, subject, request = PRODUCT_UPDATES[row["id"]]
+            if actor == sender:
+                title = f"{subject} · {row['id']}"
+                brief = request
         row = w.add("assignment", identifier("ASK"), title, "Open", links=[row], _sender=actor,
                     requested_by=w.name(actor), due_day=intent.day, start=intent.time, brief=brief)
         w.task(row, title, brief, intent.time, follow_up=True, points=0, due_day=intent.day,

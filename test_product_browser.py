@@ -3,7 +3,7 @@ from playwright.sync_api import expect
 
 from career_browser import audit_screen, career_page, check, click, complete, record
 from test_assistants import verify_suggestion
-from test_desktop import screenshot, submit
+from test_desktop import open_app, screenshot, submit
 from test_product import BUG, CORRECTION, DECISION, DESIGN, INSIGHTS, LEARNING, PLAN, PRD, PRIORITIES, QUESTION, REPLAN
 from workplace import product as pm, product_delivery as delivery
 
@@ -48,6 +48,10 @@ def research(page):
 
 
 def planning(page):
+    open_app(page, "calendar")
+    page.locator(".desk-row").filter(has_text="Sprint proposal for Sales").press("Enter")
+    check(page, "13:00")
+    check(page, "SP-18")
     record(page, "delivery", "SP-18")
     check(page, "GR-73")
     submit(page, "Propose sprint", **PLAN)

@@ -1,5 +1,6 @@
 """Sync the Growth backlog, release flag and customer updates with Trailmap."""
 from tool_dispatch import Input, choice, memo, operation, require
+from . import intents
 from .decisions import check
 from .engine import on
 
@@ -10,6 +11,51 @@ POLICY = "Pause if any segment loses at least 5 percentage points. Retest on the
 MOBILE = "Mobile web"
 DEFECT = "Keyboard covers payment confirmation"
 ACTION = "Test checkout at small viewports with the keyboard open"
+
+
+@on("work.delegated")
+def request_handover(w, row, data):
+    if w.career != "pm" or row["id"] not in intents.PRODUCT_UPDATES:
+        return
+    sender = intents.PRODUCT_UPDATES[row["id"]][0]
+    due = row["fields"]["update_due"]
+    if w.clock < due:
+        with w.acting(sender):
+            intents.apply(w, {"action": "assign_task", "record_id": row["id"], "day": w.day, "time": due},
+                          intents.offers(w, sender), automatic=True)
+
+
+@on("assignment.changed")
+def escalate_handover(w, row, data):
+    if (w.career != "pm" or row["status"] != "Overdue" or row["fields"].get("escalated")
+            or data["reason"] != "manager check-in"):
+        return
+    sender = row["fields"]["_sender"]
+    if sender != "manager" and any(key in row["links"] for key in ("SP-18", "RISK-18")):
+        with w.acting(sender):
+            intents.apply(w, {"action": "escalate", "record_id": row["id"]},
+                          intents.offers(w, sender), automatic=True)
+
+
+def pending_updates(w, row):
+    sender = intents.PRODUCT_UPDATES[row["id"]][0]
+    return [item for item in w.linked(row, "assignment")
+            if item["status"] != "Done" and item["fields"]["_sender"] == sender]
+
+
+@on("evidence.ready")
+def confirm_handover(w, row, data):
+    if w.career == "pm" and row["id"] in intents.PRODUCT_UPDATES:
+        for item in pending_updates(w, row):
+            w.change(item, "Done", handover=row["receipt"]["summary"])
+            w.emit("assignment.changed", item, reason="update sent")
+
+
+def cover_handover(w, row):
+    for item in pending_updates(w, row):
+        if item["owner"] == "you":
+            intents.apply(w, {"action": "reassign", "record_id": item["id"], "owner": "teammate"},
+                          intents.offers(w, "manager"), automatic=True)
 
 
 @on("product.scoped")
@@ -32,7 +78,7 @@ def plan(w, spec):
                    links=["RM-506"], points=3, team="Growth", acceptance="Interview the renewal champion.")
     sprint = w.add("sprint", "SP-18", SPRINT, "Refinement", links=[spec, "GR-71", "GR-72", export],
                    capacity=5, goal="Test the template with complete event coverage.",
-                   constraint="Tracking first. Carry unapproved features to the backlog.")
+                   constraint="GR-72 depends on tracking in GR-71. Schedule GR-71 first, then GR-72.")
     w.brief(sprint, "Refine the Growth sprint", "Check the approved requirements and story estimates in Delivery. "
             "Sequence the work within capacity, get approval and record the decision for Sales.", "13:00")
     w.mail("client", "Can we fit Meridian in?", "The CEO asked about bulk export. Can we fit it into this "
@@ -44,7 +90,8 @@ def candidates(w, row):
 
 
 @operation("sprint", "plan", "Propose sprint", ("Refinement", "Rejected"),
-           choice("first", "First story", candidates), choice("second", "Second story", candidates),
+           choice("first", "First story · tracking must precede the template", candidates),
+           choice("second", "Second story", candidates),
            choice("tradeoff", "Sales position", ("Promise export this sprint", "Offer discovery without a date")))
 def propose(w, row, first, second, tradeoff):
     require(first != second, "Choose two distinct stories.")
@@ -87,6 +134,7 @@ def delay(w):
     sprint = w.get("SP-18")
     if sprint["status"] != "Active":
         with w.acting("manager"):
+            cover_handover(w, sprint)
             commit(w, sprint)
             w.change(sprint, owner="manager", note="Lead published the plan at cut-off.",
                      proposed=["GR-71", "GR-72"], sales="Offer discovery without a date")
@@ -97,11 +145,11 @@ def delay(w):
     w.change(w.get("RM-503"), "At risk", blocker="GR-71")
     w.change(sprint, "At risk")
     risk = w.add("slip", "RISK-18", "Event contract slipped", "Open", links=["GR-71", "GR-72", "RM-503", sprint],
-                 impact="The template cannot launch without a working measurement event.")
+                 impact="The template cannot launch without a working measurement event.", update_due="11:30")
     w.brief(risk, "Replan the blocked release", "Check Engineering's dependency in Delivery. Identify the root blocker, "
             "move the affected work together and brief Sales and Customer Success after approval.", "12:30")
     w.chat("teammate", "Schema v4 missed the freeze. Both activation tickets are blocked. "
-           "Please move them to the earliest possible sprint.", record_id="GR-71")
+           "Please propose the earliest possible sprint by 11:30.", record_id="GR-71")
 
 
 @operation("slip", "move", "Request new target", ("Open", "Rejected"),
@@ -140,18 +188,28 @@ def sync(w, row, data):
 
 def reschedule(w, row):
     target = row["fields"]["requested"]
+    # Approval releases the account briefing. Only the lead can move the
+    # handover. The scored 12:30 cut-off stays independent of model proposals.
+    if row["day"] == w.day and w.clock < row["due"]:
+        with w.acting("manager"):
+            for item in pending_updates(w, row):
+                intents.apply(w, {"action": "set_deadline", "record_id": item["id"],
+                                  "day": w.day, "time": row["due"]}, intents.offers(w, "manager"), automatic=True)
+        w.change(row, update_due=row["due"])
     for story in w.linked(row, "story"):
         w.change(story, "Deferred", sprint=target)
     w.change(w.get("SP-18"), "Replanned", committed=[], points=0)
     w.add("sprint", "SP-19", target, "Scheduled", "teammate", links=[row, "GR-71", "GR-72", "RM-503"],
           capacity=5, committed=["GR-71", "GR-72"], points=5, dependency="Event schema v4")
-    w.change(w.get("RM-503"), "Planned", target=target, rationale="Schema dependency moved both stories.")
+    w.change(w.get("RM-503"), "Planned", target=target, rationale="Schema dependency moved both stories.",
+             account_update_by=f"Day {row['day']} · {row['due']}")
 
 
 def launch(w):
     risk = w.get("RISK-18")
     if risk["status"] != "Communicated":
         with w.acting("manager"):
+            cover_handover(w, risk)
             if risk["status"] != "Replanned":
                 w.change(risk, "Replanned", requested=REVISED, root_blocker="GR-71", scope="Both activation stories")
                 reschedule(w, risk)
