@@ -76,6 +76,33 @@ def scoped_delivery():
             b.post("/api/workspace/message", b.command(person="manager", text="B"))
 
 
+def window_layout():
+    with student("grc") as a, student("grc") as b:
+        endpoint = "/api/workspace/layout"
+        restore = "/api/workspace/tick?include_layout=true"
+        frame = {"key": "chat", "mode": "left", "minimized": False,
+                 "x": 10, "y": 32, "width": 680, "height": 460}
+        layout = {"run_id": a.space["run_id"], "windows": [frame]}
+        assert a.post(restore)["window_layout"] is None
+        revision = a.get("/api/workspace")["revision"]
+        for _ in range(2):
+            assert a.post(endpoint, layout)["saved"]
+        assert a.get("/api/workspace")["revision"] == revision
+        assert "window_layout" not in a.refresh()
+        assert a.post(restore)["window_layout"] == [frame]
+        assert b.post(restore)["window_layout"] is None
+        b.post(endpoint, layout, 409)
+        b.post(endpoint, {**layout, "session_id": "sess_" + a.uid}, 422)
+        for invalid in ({"key": "<script>"}, {"mode": "invalid"}, {"width": 0}, {"content": "draft"}):
+            a.post(endpoint, {**layout, "windows": [{**frame, **invalid}]}, 422)
+        assert a.post(restore)["window_layout"] == [frame]
+        a.post(endpoint, {**layout, "windows": []})
+        assert a.post(restore)["window_layout"] == []
+        a.start("grc")
+        a.post(endpoint, layout, 409)
+        assert a.post(restore)["window_layout"] is None
+
+
 def isolation_and_erasure():
     with student("grc") as a, student("grc") as b:
         marker = "Private reference SANDSTONE-193"
@@ -199,6 +226,7 @@ def linked_office():
 
 if __name__ == "__main__":
     model_boundary()
+    window_layout()
     scoped_delivery()
     isolation_and_erasure()
     linked_office()

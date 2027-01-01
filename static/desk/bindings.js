@@ -11,7 +11,6 @@
     _sdTab: node => _sdTab(node, node.dataset.arg),
     _showVerdict: node => _showVerdict(node.dataset.arg, node.dataset.item),
     _siemSortBy: node => _siemSortBy(node.dataset.arg),
-    actionForTool,
     backToChooser,
     backdropCloseguide: (node, event) => { if (node === event.target) closeGuide(); },
     backdropClosepaywall: (node, event) => { if (node === event.target) closePaywall(); },
@@ -27,11 +26,7 @@
     cjm,
     cjum,
     closeAtt,
-    closeChecklist,
-    closeCiPanel,
-    closeFiles,
     closeGuide,
-    closeHrPortal,
     closeMeeting,
     closePaywall,
     confirmLevel: node => confirmLevel(node.dataset.arg),
@@ -39,7 +34,6 @@
     confirmStartOver,
     continueDesk,
     csd,
-    cw: node => cw(node.dataset.arg),
     deleteAccount,
     dismissHint,
     ed,
@@ -50,8 +44,7 @@
     hintNext,
     hintPrev,
     jdSwitch: node => jdSwitch(node.dataset.arg),
-    loadTool: node => loadTool(node.dataset.arg),
-    mw: node => mw(node),
+    loadTool: node => openToolTab(node.dataset.arg),
     ocd: node => ocd(node.dataset.arg),
     ocum: node => ocum(node.dataset.arg),
     ofm,
@@ -76,9 +69,6 @@
     startCareer: node => startCareer(node.dataset.arg),
     startFromJD,
     startNextDay,
-    submitChecklist,
-    submitFiles,
-    submitHrPortal,
     submitMeeting,
     submitVerdict: node => _doTriage(node.dataset.arg, document.getElementById('sdVerdictPanel').dataset.action),
     tgAlertAct: node => tgAlertAct(node.dataset.arg, node.dataset.item, node.dataset.option),
@@ -89,16 +79,11 @@
     updateCampaign,
     updateTicket,
     useDemo,
-    xw: node => xw(node),
   };
 
   const submit = {
     submitAuth: (node, event) => { event.preventDefault(); submitAuth(event); },
     tgDashAns: (node, event) => { event.preventDefault(); tgDashAns(node.dataset.arg, node.dataset.item, node); },
-  };
-
-  const mousedown = {
-    sd: (node, event) => sd(event, node.dataset.arg),
   };
 
   const change = {
@@ -130,7 +115,7 @@
     tgTermRun: (node, event) => { if (event.key === 'Enter') tgTermRun(node.dataset.arg); },
   };
 
-  const handlers = {click, submit, mousedown, change, dragover, dragleave, drop, dragstart, dragend, keydown};
+  const handlers = {click, submit, change, dragover, dragleave, drop, dragstart, dragend, keydown};
   for (const [type, actions] of Object.entries(handlers)) {
     document.addEventListener(type, event => {
       const control = event.target.closest('[data-' + type + ']');

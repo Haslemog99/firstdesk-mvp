@@ -13,6 +13,7 @@ export function chat(desk) {
   const label = person?.name || (channel ? thread : 'Ask the team');
   const sidebar = el('div', 'desk-list');
   const messages = el('div', 'desk-messages');
+  messages.tabIndex = 0;
   messages.setAttribute('role', 'log');
   messages.setAttribute('aria-label', label);
   const reply = el('div', 'desk-reply');
@@ -109,7 +110,7 @@ export function chat(desk) {
       await desk.refresh();
       uc();
       await display();
-      input.focus();
+      if (compose.contains(document.activeElement)) input.focus();
     } catch (error) {
       notifyError(error);
     } finally {

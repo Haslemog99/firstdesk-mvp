@@ -1,15 +1,19 @@
-import {avatar, badge, button, byId, el, empty, notifyError, title} from './ui.js';
+import {avatar, button, byId, el, empty, notifyError, title} from './ui.js';
 import {activity, records} from './records.js';
 import {tasks} from './tasks.js';
 import {chat} from './chat.js';
 import {mail} from './mail.js';
 import {compliance} from './compliance.js';
-import {finance} from './finance.js';
-import {procurement} from './procurement.js';
-import {engineering} from './engineering.js';
-import {product} from './product.js';
+import {Windows} from './windows.js';
+import {Notifications} from './notifications.js';
+import {legacyApps} from './legacy.js';
 
-const careerDesks = {accountant: finance, procurement, developer: engineering, pm: product};
+const careerDesks = {
+  accountant: async () => (await import('./finance.js')).finance,
+  procurement: async () => (await import('./procurement.js')).procurement,
+  developer: async () => (await import('./engineering.js')).engineering,
+  pm: async () => (await import('./product.js')).product,
+};
 
 const applications = {
   cybersecurity: [{key: 'cases', name: 'Cases', icon: 'siem', kinds: ['investigation', 'containment', 'finding', 'exposure']}],
@@ -19,21 +23,22 @@ const applications = {
 
 const office = [
   {key: 'calendar', name: 'Calendar', icon: 'calendar', kinds: ['calendar', 'assignment', 'hr_invite']},
-  {key: 'files', name: 'Files', icon: 'learn', kinds: ['document']},
+  {key: 'files', name: 'Files', icon: 'folder', kinds: ['document']},
   {key: 'people', name: 'Directory', icon: 'people', kinds: ['directory']},
   {key: 'self', name: 'My HR', icon: 'hr', kinds: ['profile', 'leave', 'handbook', 'conduct_case']},
   {key: 'it', name: 'Service desk', icon: 'service', kinds: ['service', 'access']},
   {key: 'ai', name: 'AI notebook', icon: 'records', kinds: ['assistant', 'suggestion']},
 ];
 
-const suites = {
-  accountant: ['Tallyline', 'sage', 'bank'],
-  cybersecurity: ['Signalwatch', 'siem', 'siem'],
-  marketing: ['Fieldnote', 'campaigns', 'campaigns'],
-  developer: ['Branchline', 'jira', 'jira'],
-};
+const editors = [
+  {key: 'docs', name: 'Documents', icon: 'learn', format: 'Document'},
+  {key: 'sheets', name: 'Sheets', icon: 'records', format: 'Spreadsheet'},
+  {key: 'slides', name: 'Slides', icon: 'campaigns', format: 'Slides'},
+];
 
 const icons = {
+  folder: 'M2 6a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20',
+  bell: 'M4 17h16l-2-3V9a6 6 0 1 0-12 0v5zM10 20a2.5 2.5 0 0 0 4 0',
   calendar: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h3m2 0h3M8 17h3',
   people: 'M15 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M5 20v-1a6.5 5 0 0 1 13 0v1M18 5a3 3 0 0 1 0 6m1 3q3 1 3 5',
   service: 'M4 16v-5a8 8 0 1 1 16 0v6q0 4-5 4h-3M4 11h4v6H4zm12 0h4v6h-4z',
@@ -53,10 +58,44 @@ function icon(key) {
     image.append(path);
     box.append(image);
   }
-  return box;
+  if (key === 'bell') return box;
+  const tile = el('span', 'app-icon', box);
+  tile.dataset.glyph = key;
+  return tile;
+}
+
+const windows = new Windows(icon);
+const notifications = new Notifications(windows, icon);
+
+// Window-local navigation, shared workspace and revision checks.
+function mount(frame, group) {
+  const app = Object.create(desk);
+  app.view = frame.key;
+  app.selection = '';
+  app.folder = 'inbox';
+  const page = {inbox: mail, tasks, chat, activity, compliance}[frame.key] || group?.render || records;
+  app.render = () => {
+    if (frame.element.isConnected) frame.body.replaceChildren(page(app, group));
+  };
+  frame.select = id => {
+    app.selection = id;
+    if (frame.key === 'inbox') {
+      const item = desk.inbox.find(m => m.id === id);
+      app.folder = item?.folder && item.folder !== 'inbox' ? item.folder : item?.mailbox === 'Team' ? 'team' : 'inbox';
+    }
+    app.render();
+  };
+  frame.refresh = background => {
+    if (app.updateChat) return app.updateChat();
+    if (background && frame.body.contains(document.activeElement) &&
+        document.activeElement.matches('input,select,textarea')) return;
+    app.render();
+  };
+  app.render();
 }
 
 const desk = {
+  windows,
   generation: 0,
   refreshToken: 0,
   writing: new Map(),
@@ -82,26 +121,21 @@ const desk = {
     this.space = null;
     this.audit = null;
     this.inbox = this.tasks = this.sent = this.channels = this.tools = [];
-    this.selection = this.updateChat = null;
-    this.view = 'inbox';
-    this.folder = 'inbox';
+    this.role = null;
+    windows.reset();
+    notifications.reset();
     byId('deskDialog').close();
-    for (const name of ['deskDialog','deskNav','deskMain','deskUser','deskCompany','deskRole','gtBody']) {
+    for (const name of ['deskDialog','deskUser','deskCompany','deskRole','deskLoading']) {
       byId(name).replaceChildren();
     }
-    const table = el('table', 'tp-tbl');
-    table.id = 'toolTable';
-    document.querySelector('#w-tool .tp-body').replaceChildren(table);
     for (const field of document.querySelectorAll('.mo input,.mo textarea')) {
       if (field.type === 'checkbox') field.checked = false;
       else field.value = '';
     }
-    for (const item of document.querySelectorAll('.window')) cw(item);
-    _genericToolsCache = {};
     _siemAlerts = [];
     _jiraTickets = [];
     _campaigns = [];
-    ce = ds = ct = null;
+    ce = null;
     byId('tbsc').textContent = '0 pts';
     byId('tmc').textContent = '';
     document.title = 'FirstDesk';
@@ -109,17 +143,20 @@ const desk = {
   },
   async start() {
     this.stop();
+    const generation = this.generation;
     this.active = true;
-    const main = byId('deskMain');
+    const main = byId('deskLoading');
     main.innerHTML = skeletonRows(6);
     try {
       await this.refresh();
-      if (!this.active) return;
+      if (generation !== this.generation) return;
+      main.replaceChildren();
       uc();
       this.poll = setInterval(() => {
         if (!document.hidden && !byId('deskDialog').open) this.refresh(true).catch(notifyError);
       }, 6500);
     } catch (error) {
+      if (generation !== this.generation) return;
       main.replaceChildren(empty('Could not load your desk', error.message, button('Retry', () => this.start())));
     }
   },
@@ -136,7 +173,8 @@ const desk = {
   },
   async load(version, generation, background) {
     const previous = this.space;
-    const space = await api.post('/api/workspace/tick', {}, {silent: true});
+    const url = previous ? '/api/workspace/tick' : '/api/workspace/tick?include_layout=true';
+    const space = await api.post(url, {}, {silent: true});
     if (version !== this.refreshToken || generation !== this.generation) return;
     if (previous && previous.run_id !== space.run_id) {
       this.stop();
@@ -146,13 +184,15 @@ const desk = {
     }
     const changed = !previous || this.displayedRevision !== space.revision;
     if (background && !changed && Date.now() - this.loaded < 30000) {
-      if (this.updateChat) await this.updateChat();
+      await windows.frames.get('chat')?.refresh?.(true);
       return;
     }
-    const requests = ['inbox', 'tasks', 'sent', 'slack', 'tools'];
+    const requests = ['inbox', 'tasks', 'sent', 'slack?recent=true', 'tools'];
+    const career = !previous && space.role_desk ? careerDesks[space.career]?.() : null;
     if (space.career === 'grc') requests.push('grc');
-    const [inbox, tasks, sent, channels, tools, audit] = await Promise.all(
-      requests.map(key => api.get('/api/' + key, {silent: true})));
+    const [role, inbox, tasks, sent, channels, tools, audit] = await Promise.all([
+      career, ...requests.map(key => api.get('/api/' + key, {silent: true})),
+    ]);
     if (version !== this.refreshToken || generation !== this.generation || !this.accept(space)) return;
     this.loaded = Date.now();
     this.inbox = inbox.emails;
@@ -162,101 +202,80 @@ const desk = {
     this.tools = tools.tools || [];
     this.audit = audit;
     if (!previous) {
+      this.role = role;
       byId('deskCompany').textContent = this.space.company;
       byId('deskRole').textContent = this.space.title;
       byId('deskUser').replaceChildren(avatar(this.name('you')), el('strong', '', this.name('you')));
     }
     this.updateCounts();
-    if (this.updateChat) {
-      this.displayedRevision = this.space.revision;
-      await this.updateChat();
-    } else if (!background || (changed && !document.activeElement.matches('input,select,textarea') && !byId('deskDialog').open)) {
-      this.render();
+    this.displayedRevision = this.space.revision;
+    if (!previous) windows.restore(space.run_id, space.window_layout);
+    else await Promise.all([...windows.frames.values()].map(frame => frame.refresh?.(background)));
+    if (version === this.refreshToken && generation === this.generation) {
+      notifications.sync(this, channels.recent, !previous);
     }
   },
   updateCounts() {
     const unread = this.inbox.filter(m => !m.read && (m.folder || 'inbox') === 'inbox').length;
     byId('tmc').textContent = unread || '';
-    const main = byId('deskNav');
-    const nav = [];
-    const add = (key, label, glyph, action, count) => {
-      const node = button([icon(glyph), el('span', '', label), badge(count)], action || (() => this.open(key)));
-      node.dataset.page = key;
-      if (this.view === key) node.setAttribute('aria-current', 'page');
-      nav.push(node);
-    };
-    add('inbox', 'Mail', 'outlook', null, unread);
-    add('chat', 'Chat', 'slack');
-    add('tasks', 'Tasks', 'tasks', null, this.tasks.filter(t => t.status !== 'done').length);
-    add('calendar', 'Calendar', 'calendar');
-    add('files', 'Files', 'learn');
-    nav.push(el('h2', '', 'Applications'));
-    const role = this.space.role_desk && careerDesks[this.space.career];
-    const suite = !role && suites[this.space.career];
-    if (suite) add('suite', suite[0], suite[1], () => openToolTab(suite[2]));
-    if (!role && this.space.career === 'developer') add('ci', 'Build history', 'activity', openCiPanel);
-    if (this.audit) add('compliance', 'ComplianceHub', 'records');
-    this.groups = [...office, ...(role || applications[this.space.career] || [])];
+    const apps = [];
+    function add(key, name, icon, options = {}) {
+      apps.push({key, name, icon, mount: frame => mount(frame), ...options});
+    }
+    const primary = {pin: true, shortcut: true};
+    add('inbox', 'Mail', 'outlook', {...primary, count: unread});
+    add('chat', 'Chat', 'slack', primary);
+    add('tasks', 'Tasks', 'tasks', {...primary, count: this.tasks.filter(t => t.status !== 'done').length});
+    const roles = this.role || applications[this.space.career] || [];
+    this.groups = [...office, ...roles];
     const extra = new Set(this.space.records.map(r => r.kind));
     for (const group of this.groups) {
       for (const kind of group.kinds) extra.delete(kind);
-      if (!office.includes(group)) add(group.key, group.name, group.icon);
     }
-    if (extra.size) {
-      this.groups.push({key: 'register', name: 'Records', kinds: [...extra]});
-      add('register', 'Records', 'records');
+    if (extra.size) this.groups.push({key: 'register', name: 'Records', icon: 'records', kinds: [...extra]});
+    for (const group of this.groups) {
+      const pin = group === roles[0] || ['files', 'calendar'].includes(group.key);
+      const shortcut = pin || group.key === 'it' || roles.includes(group);
+      add(group.key, group.name, group.icon, {pin, shortcut, mount: frame => mount(frame, group)});
     }
+    for (const group of editors) {
+      add(group.key, group.name, group.icon, {mount: frame => mount(frame, {...group, kinds: ['document']})});
+    }
+    if (this.audit) add('compliance', 'ComplianceHub', 'records', primary);
+    apps.push(...legacyApps(this));
     for (const tool of this.tools) {
-      add('tool-' + tool.tool_id, tool.name, 'records', () => openGenericTool(tool.tool_id));
+      add('tool-' + tool.tool_id, tool.name, 'records', {mount: frame => openGenericTool(tool.tool_id, frame)});
     }
-    nav.push(el('h2', '', 'Company'));
-    for (const group of office.slice(2)) add(group.key, group.name, group.icon);
     add('activity', 'Activity', 'activity');
-    nav.push(el('h2', '', 'Onboarding'));
-    add('forms', 'New starter', 'hr', openHrPortal);
-    if (this.space.records.some(row => row.id === 'POL-03')) {
-      add('conduct', 'Code of conduct', 'learn', () => this.openRecord('POL-03'));
+    for (const [id, key, label] of [['POL-03','conduct','Code of conduct'],['POL-04','aiPolicy','AI acceptable use']]) {
+      if (this.space.records.some(row => row.id === id)) {
+        add(key, label, 'learn', {action: () => this.openRecord(id)});
+      }
     }
-    if (this.space.records.some(row => row.id === 'POL-04')) {
-      add('aiPolicy', 'AI acceptable use', 'learn', () => this.openRecord('POL-04'));
-    }
-    add('training', 'Training', 'learn', () => openChecklist('training'));
-    add('setup', 'IT setup', 'service', () => openChecklist('it_setup'));
-    add('drive', 'Shared drive', 'records', openFiles);
-    if (this.navSignature !== nav.map(n => n.outerHTML).join('') || !main.childElementCount) {
-      this.navSignature = nav.map(n => n.outerHTML).join('');
-      main.replaceChildren(...nav);
-    }
+    windows.configure(apps);
   },
   open(key, id) {
-    if (!this.active || !this.space) return;
-    for (const item of document.querySelectorAll('.window')) cw(item);
-    this.view = key;
-    this.selection = id || '';
-    if (key === 'inbox') this.folder = 'inbox';
-    this.updateCounts();
-    this.render();
-    byId('deskMain').focus({preventScroll: true});
+    if (this.active && this.space) return windows.open(key, id);
+  },
+  owner(row) {
+    if (row?.kind === 'document') {
+      const editor = editors.find(item => item.format === row.fields.format);
+      if (editor) return editor;
+    }
+    return this.groups.find(item => item.kinds.includes(row?.kind));
   },
   openRecord(id) {
     const row = this.space.records.find(record => record.id === id);
-    const group = this.groups.find(item => item.kinds.includes(row?.kind));
-    if (group) this.open(group.key, id);
-    else throw new Error('Refresh to open this record.');
+    const group = this.owner(row);
+    if (group) return this.open(group.key, id);
+    throw new Error('Refresh to open this record.');
   },
   recordButton(id) {
     const record = this.space.records.find(row => row.id === id);
     return button(id + (record ? ' · ' + record.title : '') + ' →', () => this.openRecord(id), 'desk-record');
   },
-  render() {
-    this.updateChat = null;
-    this.displayedRevision = this.space.revision;
-    const page = {inbox: mail, tasks, chat, activity, compliance}[this.view];
-    const group = this.groups.find(item => item.key === this.view);
-    const render = page || group?.render || records;
-    byId('deskMain').replaceChildren(render(this, group));
-  },
 };
 
+for (const method of ['accept', 'refresh', 'updateCounts']) desk[method] = desk[method].bind(desk);
 byId('deskRefresh').onclick = () => desk.refresh().catch(notifyError);
 window.desk = desk;

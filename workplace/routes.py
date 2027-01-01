@@ -1,5 +1,7 @@
 """Shared desk endpoints, registered with server-owned services at startup."""
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -7,6 +9,21 @@ from tool_dispatch import require
 from . import comms, finance, people
 from .scope import session_id, sim_id
 from .validation import SafeStr
+
+
+class Window(BaseModel, extra="forbid", strict=True):
+    key: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,130}$")
+    mode: Literal["float", "max", "left", "right"]
+    minimized: bool
+    x: int = Field(ge=0, le=65535)
+    y: int = Field(ge=0, le=65535)
+    width: int = Field(gt=0, le=65535)
+    height: int = Field(gt=0, le=65535)
+
+
+class Layout(BaseModel, extra="forbid", strict=True):
+    run_id: str = Field(min_length=1, max_length=64)
+    windows: list[Window] = Field(max_length=64)
 
 
 class OfficeRequest(BaseModel, extra="forbid"):
@@ -37,6 +54,7 @@ class FolderMove(BaseModel):
 
 def build_router(
     *,
+    sessions_col,
     workspace,
     snapshot,
     queue_message,
@@ -73,13 +91,27 @@ def build_router(
         ]
         return view
 
+    @router.post("/api/workspace/layout")
+    def save_layout(layout: Layout):
+        """Store geometry in the student's session, outside the scored workspace revision."""
+        result = sessions_col.update_one(
+            {"session_id": session_id(), "$or": [
+                {"run_id": layout.run_id},
+                {"run_id": None, "started_at": layout.run_id},
+            ]},
+            {"$set": {"window_layout": [item.model_dump() for item in layout.windows]}},
+        )
+        if not result.matched_count:
+            raise HTTPException(409, "Reopen the current simulation to save your desktop.")
+        return {"saved": True}
+
     @router.get("/api/workspace")
     def read_workspace():
         """Read a snapshot. Only POST processes deliveries and deadline reminders."""
         return office_view(snapshot())
 
     @router.post("/api/workspace/tick")
-    def tick(background: BackgroundTasks):
+    def tick(background: BackgroundTasks, include_layout: bool = False):
         def check_deadlines(w):
             tasks = tasks_col.find(
                 {
@@ -93,7 +125,11 @@ def build_router(
 
         w, _ = workspace(check_deadlines)
         queue_rubrics(background, w.state)
-        return office_view(w)
+        view = office_view(w)
+        if include_layout:
+            session = sessions_col.find_one({"session_id": session_id()}, {"window_layout": 1})
+            view["window_layout"] = (session or {}).get("window_layout")
+        return view
 
     @router.post("/api/workspace/action")
     def office_action(req: RecordAction, background: BackgroundTasks):

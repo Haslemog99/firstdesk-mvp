@@ -111,6 +111,9 @@ function recordDetails(desk, row, back, config) {
     actions.push(button('Meeting room', () => openMeeting()));
   }
   if (row.task_id) actions.push(button('View task', () => desk.open('tasks', row.task_id)));
+  if (desk.view === 'files' && desk.owner(row).key !== 'files') {
+    actions.push(button('Open in ' + desk.owner(row).name, () => desk.openRecord(row.id)));
+  }
   if (row.kind === 'document' && row.fields.cells?.length) {
     const [headers, ...rows] = row.fields.cells;
     actions.push(button('Download sheet', () => downloadCSV(row.title, headers, rows)));
@@ -146,7 +149,8 @@ function recordDetails(desk, row, back, config) {
 }
 
 export function records(desk, config) {
-  const rows = desk.space.records.filter(row => config.kinds.includes(row.kind));
+  const rows = desk.space.records.filter(row => config.kinds.includes(row.kind) &&
+    (!config.format || row.fields.format === config.format));
   rows.sort((a, b) => b.day - a.day || Number(!!b.task_id) - Number(!!a.task_id));
   const list = el('div', 'desk-list');
   const detail = el('div', 'desk-reading');

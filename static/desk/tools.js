@@ -20,108 +20,29 @@ function showPhysicsToast(ef){
   stack.appendChild(el);
   setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),260)},4200);
 }
-function _refreshAfterPhysics(effects){
-  const has=t=>effects.some(e=>e.type===t);
-  const delay=effects.length*700+400;
-  if(has('agent_email')){setTimeout(()=>{try{li&&li()}catch(e){}try{uc&&uc()}catch(e){}},delay)}
-  if(has('slack_message')){setTimeout(()=>{try{window.loadSlack&&window.loadSlack();if(typeof ct==='string'&&ct==='slack'&&typeof loadTool==='function')loadTool('slack')}catch(e){}},delay)}
-  if(has('create_jira_ticket')){setTimeout(()=>{try{if(typeof ct==='string'&&(ct==='jira'||ct==='tickets')&&typeof loadTool==='function')loadTool(ct)}catch(e){}},delay)}
-  if(has('tool_update')){setTimeout(()=>{try{if(typeof ct==='string'&&typeof loadTool==='function')loadTool(ct)}catch(e){}},delay)}
+function _refreshAfterPhysics(effects) {
+  if (!effects.length) return;
+  const generation = desk.generation;
+  setTimeout(() => {
+    if (generation === desk.generation) desk.refresh().catch(error => toast(error.message, 'error'));
+  }, effects.length * 700 + 400);
 }
-function setActionBtn(){const b=document.getElementById('actionBtn');if(!b)return;const map={bank:'+ Post Journal',ledger:'+ Post Journal',tb:'+ Post Journal',pnl:'',bs:'',journals:'+ Post Journal',invoices:'',siem:'',tickets:'+ Update Ticket',jira:'+ Update Ticket',campaigns:'+ Update Campaign'};const lbl=map[ct]||'';if(lbl){b.textContent=lbl;b.style.display='inline-block'}else b.style.display='none'}
-function actionForTool(){if(ct==='bank'||ct==='ledger'||ct==='tb'||ct==='journals')ojm();else if(ct==='tickets'||ct==='jira')pickJira();else if(ct==='campaigns')pickCampaign()}
-async function pickCampaign(){const id=prompt('Campaign ID to update (e.g. camp_001):');if(id)ocum(id.trim())}
-async function pickJira(){const id=prompt('Ticket ID to update (e.g. BUG-301, INC-XXXX):');if(id)ojum(id.trim().toUpperCase())}
 function ojm(){const today=new Date().toISOString().slice(0,10);document.getElementById('jdate').value=today;document.getElementById('jacc').value='';document.getElementById('jdesc').value='';document.getElementById('jdr').value='';document.getElementById('jcr').value='';document.getElementById('jref').value='';document.getElementById('jm').classList.add('on');openModalA11y('jm')}
 function cjm(){document.getElementById('jm').classList.remove('on');closeModalA11y('jm')}
-async function postJournal(){const body={date:document.getElementById('jdate').value.trim(),acc:document.getElementById('jacc').value.trim(),desc:document.getElementById('jdesc').value.trim(),dr:parseFloat(document.getElementById('jdr').value)||0,cr:parseFloat(document.getElementById('jcr').value)||0,ref:document.getElementById('jref').value.trim()};if(!body.date||!body.acc||!body.desc){toast('Fill date, account, description','error');return}try{const d=await api.post('/api/sage/journal',body);cjm();if(d.matched_discrepancy)toast('Entry posted — matched discrepancy '+d.matched_discrepancy,'success');else if(d.flagged)toast('Entry posted — manager flagged it','error');else toast('Entry posted','success');loadTool('ledger');li();uc()}catch(e){}}
+async function postJournal(){const body={date:document.getElementById('jdate').value.trim(),acc:document.getElementById('jacc').value.trim(),desc:document.getElementById('jdesc').value.trim(),dr:parseFloat(document.getElementById('jdr').value)||0,cr:parseFloat(document.getElementById('jcr').value)||0,ref:document.getElementById('jref').value.trim()};if(!body.date||!body.acc||!body.desc){toast('Fill date, account, description','error');return}try{const d=await api.post('/api/sage/journal',body);cjm();if(d.matched_discrepancy)toast('Entry posted — matched discrepancy '+d.matched_discrepancy,'success');else if(d.flagged)toast('Entry posted — manager flagged it','error');else toast('Entry posted','success');li();uc()}catch(e){}}
 async function oivm(id){try{const r=await fetch(A+'/api/invoices');const d=await r.json();const inv=(d.invoices||[]).find(i=>i.id===id);if(!inv){toast('Invoice not found','error');return}document.getElementById('ivmId').textContent=id;document.getElementById('ivmCtx').textContent=`${inv.client||''} · billed £${(inv.amount||0).toLocaleString()} · PO £${(inv.po_amount||0).toLocaleString()} · ${inv.notes||''}`;document.getElementById('ivmAmt').value=inv.po_amount||inv.amount||'';document.getElementById('ivmNote').value='';document.getElementById('ivm').classList.add('on');openModalA11y('ivm');window._ivId=id}catch(e){toast('Error: '+e.message,'error')}}
 function civm(){document.getElementById('ivm').classList.remove('on');closeModalA11y('ivm')}
-async function resolveInvoice(){const id=window._ivId;if(!id)return;const body={resolved_amount:parseFloat(document.getElementById('ivmAmt').value)||0,note:document.getElementById('ivmNote').value};try{const d=await api.post('/api/invoice/'+id+'/resolve',body);civm();if(d.correct===true)toast('Resolved correctly — manager acknowledged','success');else if(d.correct===false)toast('Manager flagged the resolution','error');else toast('Resolved','success');loadTool('invoices');li();uc()}catch(e){}}
+async function resolveInvoice(){const id=window._ivId;if(!id)return;const body={resolved_amount:parseFloat(document.getElementById('ivmAmt').value)||0,note:document.getElementById('ivmNote').value};try{const d=await api.post('/api/invoice/'+id+'/resolve',body);civm();if(d.correct===true)toast('Resolved correctly — manager acknowledged','success');else if(d.correct===false)toast('Manager flagged the resolution','error');else toast('Resolved','success');li();uc()}catch(e){}}
 async function ojum(id){try{const r=await fetch(A+'/api/jira');const d=await r.json();const t=(d.tickets||[]).find(x=>x.id===id);if(!t){toast('Ticket '+id+' not found','error');return}document.getElementById('jumId').textContent=id;document.getElementById('jumCtx').textContent=`${t.title||''} · ${t.priority||''} · current: ${t.status||'open'}${t.source_alert?' · source: '+t.source_alert:''}`;if (t.handover) document.getElementById('jumCtx').textContent += ' · Handover: ' + t.handover;document.getElementById('jumStatus').value='';document.getElementById('jumRes').value='';document.getElementById('jumComment').value='';document.getElementById('jum').classList.add('on');openModalA11y('jum');window._jumId=id}catch(e){toast('Error: '+e.message,'error')}}
 function cjum(){document.getElementById('jum').classList.remove('on');closeModalA11y('jum')}
 async function ocum(id){try{const r=await fetch(A+'/api/campaigns');const d=await r.json();const c=(d.campaigns||[]).find(x=>x.id===id);if(!c){toast('Campaign '+id+' not found','error');return}document.getElementById('cumId').textContent=id;document.getElementById('cumCtx').textContent=`${c.name||''} · ${c.platform||''} · status: ${c.status||''} · current colour: ${c.brand_colour||'—'} · tone: ${c.tone||'—'}`;document.getElementById('cumContent').value=c.content||'';document.getElementById('cumColour').value=c.brand_colour||'';document.getElementById('cumTone').value=c.tone||'';document.getElementById('cumStatus').value='';document.getElementById('cum').classList.add('on');openModalA11y('cum');window._cumId=id}catch(e){toast('Error: '+e.message,'error')}}
 function ccum(){document.getElementById('cum').classList.remove('on');closeModalA11y('cum')}
-async function updateCampaign(){const id=window._cumId;if(!id)return;const body={content:document.getElementById('cumContent').value||null,brand_colour:document.getElementById('cumColour').value||null,tone:document.getElementById('cumTone').value||null,status:document.getElementById('cumStatus').value||null};try{const d=await api.post('/api/campaign/'+id+'/update',body);ccum();if(d.flagged)toast('Manager flagged the update','error');else toast('Campaign '+id+' updated','success');loadTool('campaigns');li();uc()}catch(e){}}
-async function updateTicket(){const id=window._jumId;if(!id)return;const body={status:document.getElementById('jumStatus').value||null,resolution:document.getElementById('jumRes').value||null,comment:document.getElementById('jumComment').value||null};try{const d=await api.post('/api/jira/'+id+'/update',body);cjum();if(d.flagged)toast('Manager flagged the update','error');else toast('Ticket '+id+' updated','success');loadTool(ct==='jira'?'jira':'tickets');li();uc()}catch(e){}}
-function closeHrPortal(){document.getElementById('hrp').classList.remove('on');closeModalA11y('hrp')}
-async function openHrPortal(){
-  const m=document.getElementById('hrp');if(!m)return;
-  m.classList.add('on');openModalA11y('hrp');
-  const done=document.getElementById('hrpDone');
-  try{
-    const d=await api.get('/api/hr/onboarding',{silent:true});
-    if(d&&d.submitted){if(done)done.style.display='block'}
-    else if(done)done.style.display='none';
-  }catch(e){if(done)done.style.display='none'}
-}
-async function submitHrPortal(){
-  const sort=document.getElementById('hrpSort').value.trim();
-  const acct=document.getElementById('hrpAcct').value.trim();
-  const name=document.getElementById('hrpEmerName').value.trim();
-  const phone=document.getElementById('hrpEmerPhone').value.trim();
-  const rtw=!!(document.getElementById('hrpRtw')||{}).checked;
-  if(!sort||!acct||!name||!phone){toast('Fill every field','error');return}
-  if(!rtw){toast('Confirm right to work','error');return}
-  try{
-    await api.post('/api/hr/onboarding',{sort_code:sort,account_number:acct,emergency_name:name,emergency_phone:phone,right_to_work:true});
-    closeHrPortal();
-    toast('HR checklist submitted to ' + desk.name('hr'), 'success');
-    try{li()}catch(e){}
-    try{if(window.loadSlack)window.loadSlack()}catch(e){}
-  }catch(e){}
-}
-let _chkKind='training';
-function closeChecklist(){document.getElementById('chk').classList.remove('on');closeModalA11y('chk')}
-async function openChecklist(kind){
-  _chkKind=kind||'training';
-  const m=document.getElementById('chk');if(!m)return;
-  m.classList.add('on');openModalA11y('chk');
-  document.getElementById('chkTitle').textContent=_chkKind==='it_setup'?'IT setup':'Training';
-  document.getElementById('chkSub').textContent=_chkKind==='it_setup'?'Simulation only — confirm each setup step. This is the evidence your manager can see.':'Simulation only — mark each required module. This is the evidence your manager can see.';
-  const done=document.getElementById('chkDone');
-  const box=document.getElementById('chkItems');
-  box.innerHTML='Loading…';
-  try{
-    const d=await api.get('/api/checklist/'+_chkKind,{silent:true});
-    if(done)done.style.display=d&&d.submitted?'block':'none';
-    const items=d.items||[];
-    const already=new Set(d.completed_ids||[]);
-    if(!items.length){box.innerHTML='<p style="font-size:13px;color:#605e5c">No required items for this role.</p>';return}
-    box.innerHTML=items.map(it=>'<label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;margin:8px 0"><input type="checkbox" class="chkItem" data-id="'+esc(it.id)+'" '+(already.has(it.id)||d.submitted?'checked':'')+' style="margin-top:3px"><span>'+esc(it.title)+'</span></label>').join('');
-  }catch(e){box.innerHTML='<p style="color:#a4262c">Could not load checklist.</p>'}
-}
-async function submitChecklist(){
-  const ids=Array.from(document.querySelectorAll('#chkItems .chkItem:checked')).map(el=>el.getAttribute('data-id')).filter(Boolean);
-  try{
-    await api.post('/api/checklist/'+_chkKind,{completed_ids:ids});
-    closeChecklist();
-    toast((_chkKind==='it_setup'?'IT setup':'Training')+' submitted','success');
-    try{if(window.loadSlack)window.loadSlack()}catch(e){}
-  }catch(e){}
-}
-function closeFiles(){document.getElementById('fls').classList.remove('on');closeModalA11y('fls')}
-async function openFiles(){
-  const m=document.getElementById('fls');if(!m)return;
-  m.classList.add('on');openModalA11y('fls');
-  try{
-    const d=await api.get('/api/files',{silent:true});
-    document.getElementById('flsFolder').value=d.default_folder||'';
-    document.getElementById('flsName').value=d.default_filename||'note.md';
-    const saves=d.saves||[];
-    document.getElementById('flsDone').textContent=saves.length?('Saved: '+saves.map(s=>s.folder+'/'+s.filename).join(', ')):'';
-  }catch(e){}
-}
-async function submitFiles(){
-  const folder=document.getElementById('flsFolder').value.trim();
-  const filename=document.getElementById('flsName').value.trim();
-  if(!folder||!filename){toast('Folder and filename required','error');return}
-  try{
-    await api.post('/api/files',{folder:folder,filename:filename});
-    closeFiles();
-    toast('Saved '+filename+' to '+folder,'success');
-  }catch(e){}
-}
+async function updateCampaign(){const id=window._cumId;if(!id)return;const body={content:document.getElementById('cumContent').value||null,brand_colour:document.getElementById('cumColour').value||null,tone:document.getElementById('cumTone').value||null,status:document.getElementById('cumStatus').value||null};try{const d=await api.post('/api/campaign/'+id+'/update',body);ccum();if(d.flagged)toast('Manager flagged the update','error');else toast('Campaign '+id+' updated','success');li();uc()}catch(e){}}
+async function updateTicket(){const id=window._jumId;if(!id)return;const body={status:document.getElementById('jumStatus').value||null,resolution:document.getElementById('jumRes').value||null,comment:document.getElementById('jumComment').value||null};try{const d=await api.post('/api/jira/'+id+'/update',body);cjum();if(d.flagged)toast('Manager flagged the update','error');else toast('Ticket '+id+' updated','success');li();uc()}catch(e){}}
+function openHrPortal() { return desk.open('forms'); }
+function openChecklist(kind) { return desk.open(kind === 'it_setup' ? 'setup' : 'training'); }
+function openFiles() { return desk.open('drive'); }
+function openCiPanel() { return desk.open('ci'); }
 function closeAtt(){document.getElementById('att').classList.remove('on');closeModalA11y('att')}
 function _attHtml(e){
   const atts=e&&e.attachments||[];
@@ -137,45 +58,54 @@ async function openAtt(i){
   document.getElementById('att').classList.add('on');openModalA11y('att');
   if(a.id){try{await api.post('/api/attachments/'+encodeURIComponent(a.id)+'/view',{},{silent:true})}catch(e){}}
 }
-function closeCiPanel(){document.getElementById('cip').classList.remove('on');closeModalA11y('cip')}
-async function openCiPanel(){
-  if (window.desk?.space?.role_desk && cc === 'developer') return desk.open('ci');
-  const m=document.getElementById('cip');if(!m)return;
-  m.classList.add('on');openModalA11y('cip');
-  try{
-    const d=await api.get('/api/ci',{silent:true});
-    document.getElementById('ciTitle').textContent=(d.title||'CI')+' · #'+(d.run||'');
-    document.getElementById('ciSum').textContent=d.summary||'';
-    const runs=d.runs||[];
-    document.getElementById('ciRuns').innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse">'+(runs.map(r=>'<tr><td style="padding:4px 0">#'+esc(r.id)+'</td><td style="padding:4px 0;color:'+(r.result==='fail'?'#a4262c':'#0e7a0d')+'">'+esc(r.result||'')+'</td><td style="padding:4px 0;color:#605e5c">'+esc(r.note||'')+'</td></tr>').join(''))+'</table>';
-  }catch(e){}
-}
-// Open the legacy #w-tool window (always show, no toggle), switch to a tab,
-// and load its data. Used by the desktop icons so SIEM / Jira / Sheets etc.
-// always show their own tab instead of just toggling the same window.
 function openToolTab(tab){
   if (window.desk?.space?.role_desk && cc === 'developer') return desk.open('board');
   if (window.desk?.space?.role_desk && cc === 'accountant') {
     const views = {bank: 'bank', invoices: 'sales', journals: 'ledger', tb: 'reports', bs: 'reports', pnl: 'reports'};
     return desk.open(views[tab] || 'ledger');
   }
-  const w=document.getElementById('w-tool');
-  if(!w.classList.contains('active')){w.classList.add('active','win-max');fw('tool')}
-  // Highlight the matching tab inside #toolTabs
-  const tabs=document.querySelectorAll('#toolTabs .tp-tab');
-  tabs.forEach(el=>{el.classList.toggle('on',el.dataset.arg === tab)});
-  return loadTool(tab);
+  return desk.open(tab);
 }
 const _SAGE_TYPES=['bank','ledger','tb','pnl','bs','journals','invoices'];
 const _SAGE_LABELS={bank:'Bank Statement',ledger:'General Ledger',tb:'Trial Balance',pnl:'Profit & Loss',bs:'Balance Sheet',journals:'Journal Entries',invoices:'Accounts Receivable'};
-function _applySageMode(type){const tp=document.querySelector('#w-tool .tp');if(!tp)return;const isAcc=cc==='accountant'&&_SAGE_TYPES.indexOf(type)!==-1;if(!isAcc){tp.classList.remove('sage-mode');const rb=tp.querySelector('.sage-ribbon');if(rb)rb.remove();const fb=tp.querySelector('.sage-fbar');if(fb)fb.remove();const sb=tp.querySelector('.sage-statusbar');if(sb)sb.remove();return}tp.classList.add('sage-mode');let rb=tp.querySelector('.sage-ribbon');const tabs=_SAGE_TYPES.map(t=>'<div role="button" tabindex="0" class="sg-tab '+(t===type?'on':'')+'" data-click="loadTool" data-arg="'+esc(t)+'">'+esc(_SAGE_LABELS[t])+'</div>').join('');const now=new Date();const period=now.toLocaleString('en-GB',{month:'short',year:'numeric'});const ribbonHTML='<div class="sg-logo">Tallyline Accounts</div><div class="sg-tabs">'+tabs+'</div><div class="sg-spacer"></div><div class="sg-meta">Company: Apex Financial · '+esc(period)+'</div>';if(!rb){rb=document.createElement('div');rb.className='sage-ribbon';tp.insertBefore(rb,tp.firstChild)}rb.innerHTML=ribbonHTML;let fb=tp.querySelector('.sage-fbar');const fbarHTML='<span class="nb" id="sgCell">A1</span><span class="fx">ƒx</span><div class="fxin" id="sgFxin">—</div>';if(!fb){fb=document.createElement('div');fb.className='sage-fbar';const body=tp.querySelector('.tp-body');if(body)tp.insertBefore(fb,body);else tp.appendChild(fb)}fb.innerHTML=fbarHTML;let sb=tp.querySelector('.sage-statusbar');const sbarHTML='<span>Ready</span><span>Sheet: '+esc(_SAGE_LABELS[type])+'</span><div class="sp"></div><span>Average: —</span><span>Count: <span id="sgCount">0</span></span><span>Sum: <span id="sgSum">£0.00</span></span><div class="zm"><span class="zb" title="Zoom out">−</span><span>100%</span><span class="zb" title="Zoom in">+</span></div>';if(!sb){sb=document.createElement('div');sb.className='sage-statusbar';tp.appendChild(sb)}sb.innerHTML=sbarHTML;setTimeout(_sageWireCells,40);const tbl=document.getElementById('toolTable');if(tbl&&!tbl._sageObs){const mo=new MutationObserver(()=>setTimeout(_sageWireCells,10));mo.observe(tbl,{childList:true,subtree:true});tbl._sageObs=mo}}
+function _applySageMode(type, root) {
+  root.classList.add('sage-mode');
+  const tabs = _SAGE_TYPES.map(key =>
+    '<button class="sg-tab ' + (key === type ? 'on' : '') + '" data-click="loadTool" data-arg="' + key +
+    '">' + esc(_SAGE_LABELS[key]) + '</button>');
+  root.insertAdjacentHTML('afterbegin', '<div class="sage-ribbon"><div class="sg-logo">Tallyline Accounts</div>' +
+    '<div class="sg-tabs">' + tabs.join('') + '</div></div>' +
+    '<div class="sage-fbar"><span class="nb">A1</span><span class="fx">ƒx</span><div class="fxin">—</div></div>');
+}
 function _colLetter(i){let s='';i+=1;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s}
-function _sageWireCells(){const tbl=document.getElementById('toolTable');if(!tbl)return;const cellEl=document.getElementById('sgCell');const fxEl=document.getElementById('sgFxin');const cntEl=document.getElementById('sgCount');const sumEl=document.getElementById('sgSum');tbl.querySelectorAll('tbody td').forEach((td,k)=>{td.onclick=function(){tbl.querySelectorAll('td.sel').forEach(s=>s.classList.remove('sel'));td.classList.add('sel');const tr=td.parentElement;const cells=Array.from(tr.children);const colIdx=cells.indexOf(td);const rows=Array.from(tbl.querySelectorAll('tbody tr'));const rowIdx=rows.indexOf(tr);const isRn=td.classList.contains('rn');const col=isRn?'#':_colLetter(Math.max(0,colIdx-(cells[0]&&cells[0].classList.contains('rn')?1:0)));if(cellEl)cellEl.textContent=col+(rowIdx+1);if(fxEl){let v=td.textContent.trim();if(td.classList.contains('am')&&/^[£$€]/.test(v))v='=VALUE("'+v+'")';fxEl.textContent=v||'(empty)'}const sels=tbl.querySelectorAll('td.am.sel,td.sel.am');if(cntEl)cntEl.textContent=String(sels.length||1);if(sumEl){let s=0;sels.forEach(s2=>{const n=parseFloat((s2.textContent||'').replace(/[^0-9.\-]/g,''));if(!isNaN(n))s+=n});if(td.classList.contains('am')&&!sels.length){const n=parseFloat((td.textContent||'').replace(/[^0-9.\-]/g,''));if(!isNaN(n))s=n}sumEl.textContent='£'+s.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}}})}
-async function loadTool(type){if(window._lastTool&&window._lastTool!==type){try{fetch(A+'/api/track',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.getItem(TKEY)||'')},body:JSON.stringify({kind:'tool_switch',ref:type})}).catch(()=>{})}catch(e){}}window._lastTool=type;ct=type;document.querySelectorAll('.tp-tab').forEach(t=>t.classList.remove('on'));if(typeof event!=='undefined'&&event&&event.target&&event.target.classList&&event.target.classList.contains('tp-tab'))event.target.classList.add('on');else{document.querySelectorAll('#toolTabs .tp-tab').forEach(el=>{if(el.dataset.arg === type)el.classList.add('on')})}setActionBtn();
-// If switching away from SIEM, restore the standard table layout
-if(type!=='siem'&&type!=='edr'){if(!document.getElementById('toolTable') || document.getElementById('siemSummary')){const _body=document.querySelector('#w-tool .tp-body');if(_body)_body.innerHTML='<table class="tp-tbl" id="toolTable"></table>'}const _tp=document.querySelector('#w-tool .tp');if(_tp)_tp.classList.remove('siem-dark');}
-_applySageMode(type);
-const tbl=document.getElementById('toolTable');
+function _sageWireCells(root, table) {
+  table.onclick = event => {
+    const cell = event.target.closest('td');
+    if (!cell) return;
+    table.querySelector('td.sel')?.classList.remove('sel');
+    cell.classList.add('sel');
+    const row = cell.parentElement;
+    const offset = row.cells[0].classList.contains('rn') ? 1 : 0;
+    const column = cell.cellIndex < offset ? '#' : _colLetter(cell.cellIndex - offset);
+    root.querySelector('.nb').textContent = column + (row.sectionRowIndex + 1);
+    root.querySelector('.fxin').textContent = cell.textContent.trim() || '(empty)';
+  };
+}
+
+async function loadTool(type) {
+  const frame = desk.windows.frames.get(type);
+  if (!frame) return;
+  const root = frame.body.querySelector('.tp');
+  const panel = root.querySelector('.tp-body');
+  const tbl = document.createElement('table');
+  tbl.className = 'tp-tbl';
+  if (!panel.firstChild) panel.innerHTML = skeletonRows(5);
+  const version = frame.loadVersion = (frame.loadVersion || 0) + 1;
+  const current = () => root.isConnected && frame.loadVersion === version;
+  if (_SAGE_TYPES.includes(type)) {
+    if (!root.classList.contains('sage-mode')) _applySageMode(type, root);
+    _sageWireCells(root, tbl);
+  }
 if(type==='bank'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.bank_statement)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody>'+d.bank_statement.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+Number(r.dr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+Number(r.cr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">£'+Number(r.bal).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td></tr>').join('')+'</tbody>'}
 else if(type==='ledger'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.general_ledger)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Acc</th><th>Description</th><th>Debit</th><th>Credit</th><th>Ref</th></tr></thead><tbody>'+d.general_ledger.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.acc)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+Number(r.dr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+Number(r.cr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+esc(r.ref)+'</td></tr>').join('')+'</tbody>'}
 else if(type==='tb'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const tb=d.trial_balance||[];const period=d.period||'';let dT=0,cT=0;tb.forEach(r=>{dT+=Number(r.dr||0);cT+=Number(r.cr||0)});const fmt=v=>v?'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2}):'';tbl.innerHTML='<thead><tr><th colspan="4" style="background:#f3f4f6;text-align:left;font-weight:600;padding:10px">Trial Balance — '+esc(period)+'</th></tr><tr><th>Code</th><th>Account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+tb.map(r=>'<tr><td class="mono">'+esc(r.acc||'')+'</td><td>'+esc(r.name||'')+'</td><td class="am">'+fmt(r.dr)+'</td><td class="am">'+fmt(r.cr)+'</td></tr>').join('')+'<tr style="font-weight:700;background:#f9fafb;border-top:2px solid #111"><td></td><td>TOTAL</td><td class="am">'+fmt(dT)+'</td><td class="am">'+fmt(cT)+'</td></tr>'+(Math.abs(dT-cT)<0.01?'<tr><td colspan="4" style="text-align:right;color:#059669;font-size:11px;padding:6px">✓ Trial balance balances</td></tr>':'<tr><td colspan="4" style="text-align:right;color:#dc2626;font-size:11px;padding:6px">⚠ Imbalance: '+fmt(Math.abs(dT-cT))+'</td></tr>')+'</tbody>'}
@@ -184,24 +114,16 @@ else if(type==='bs'){const r=await fetch(A+'/api/spreadsheet');const d=await r.j
 else if(type==='journals'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const js=d.journal_entries||[];const fmt=v=>v?'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2}):'';if(!js.length){tbl.innerHTML='<thead><tr><th>Journal Entries</th></tr></thead><tbody><tr><td style="text-align:center;color:#999;padding:20px">No journal entries.</td></tr></tbody>';return}let html='<thead><tr><th>Journal</th><th>Date</th><th>Account</th><th>Narrative</th><th>Debit</th><th>Credit</th><th>Status</th></tr></thead><tbody>';js.forEach(j=>{const lines=j.lines||[];const flagged=j.status==='flagged';lines.forEach((ln,idx)=>{html+='<tr'+(idx===0?' style="border-top:2px solid #d1d5db"':'')+(flagged?' style="background:#fef9c3"':'')+'>'+'<td class="mono">'+(idx===0?'<b>'+esc(j.id||'')+'</b>'+(j.ref?'<div style="font-size:9.5px;color:#71717a">'+esc(j.ref)+'</div>':''):'')+'</td>'+'<td>'+(idx===0?esc(j.date||''):'')+'</td>'+'<td class="mono">'+esc(ln.acc||'')+(ln.name?' <span style="color:#71717a">'+esc(ln.name)+'</span>':'')+'</td>'+'<td>'+(idx===0?esc(j.narrative||j.narration||'')+(j.note?'<div style="font-size:10px;color:#b45309;font-style:italic">⚠ '+esc(j.note)+'</div>':''):'')+'</td>'+'<td class="am">'+fmt(ln.dr||0)+'</td>'+'<td class="am">'+fmt(ln.cr||0)+'</td>'+'<td>'+(idx===0?(flagged?'<span class="sev HIGH" style="font-size:9.5px">FLAGGED</span>':esc(j.status||'posted')):'')+'</td>'+'</tr>'})});html+='</tbody>';tbl.innerHTML=html}
 else if(type==='invoices'){const r=await fetch(A+'/api/invoices');const d=await r.json();tbl.innerHTML='<thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>PO</th><th>PO Amt</th><th>Status</th><th></th></tr></thead><tbody>'+d.invoices.map(i=>'<tr'+(i.status==='queried'?' style="background:#fff3cd"':'')+'><td>'+esc(i.id)+'</td><td>'+esc(i.client)+'</td><td class="am">£'+Number(i.amount).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td><td>'+esc(i.po||'')+'</td><td class="am">'+(i.po_amount?'£'+Number(i.po_amount).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+(i.status==='queried'?'⚠️ QUERIED':esc(i.status))+'</td><td>'+(i.status==='queried'?'<button data-click="oivm" data-arg="'+esc(i.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Resolve</button>':'')+'</td></tr>').join('')+'</tbody>'}
 else if (type === 'siem' || type === 'edr') {
-  const generation = desk.generation;
-  const panel = document.querySelector('#w-tool .tp-body');
-  panel.innerHTML = skeletonRows(5);
-  try {
-    const [queue, endpoints] = await Promise.all([api.get('/api/siem'), type === 'edr' && api.get('/api/edr')]);
-    if (ct !== type || generation !== desk.generation) return;
-    _siemAlerts = queue.alerts;
-    if (type === 'siem') renderSiem(queue.alerts);
-    else renderEdr(endpoints.hosts);
-  } catch (error) {
-    if (ct === type && generation === desk.generation) panel.textContent = error.message;
-  }
+  const [queue, endpoints] = await Promise.all([api.get('/api/siem'), type === 'edr' && api.get('/api/edr')]);
+  if (!current()) return;
+  _siemAlerts = queue.alerts;
+  if (type === 'siem') renderSiem(queue.alerts);
+  else renderEdr(endpoints.hosts);
   return;
 }
 else if (type === 'tickets') {
-  const generation = desk.generation;
   const {tickets} = await api.get('/api/jira');
-  if (generation !== desk.generation || ct !== type) return;
+  if (!current()) return;
   _jiraTickets = tickets;
   const rows = tickets.map(ticket => {
     const id = esc(ticket.id);
@@ -215,10 +137,26 @@ else if (type === 'tickets') {
     '<th>Status</th><th>Source alert</th><th>Action</th></tr></thead><tbody>' +
     (rows.join('') || '<tr><td colspan="7">Escalating a signal opens an incident for Tier 2.</td></tr>') + '</tbody>';
 }
-else if(type==='jira'){const r=await fetch(A+'/api/jira');const d=await r.json();_jiraTickets=d.tickets||[];renderJira(_jiraTickets)}
-else if(type==='campaigns'){const r=await fetch(A+'/api/campaigns');const d=await r.json();_campaigns=d.campaigns||[];renderCampaigns(_campaigns)}
-else if(type==='abtests'){const r=await fetch(A+'/api/campaigns');const d=await r.json();_campaigns=d.campaigns||[];renderAbTests(_campaigns)}
-else if(type==='calendar'){const r=await fetch(A+'/api/calendar');const d=await r.json();renderCalendar(d.items||[])}}
+else if (type === 'jira') {
+  const {tickets} = await api.get('/api/jira');
+  if (!current()) return;
+  _jiraTickets = tickets;
+  renderJira(tickets);
+  return;
+} else if (type === 'campaigns' || type === 'abtests') {
+  const {campaigns} = await api.get('/api/campaigns');
+  if (!current()) return;
+  _campaigns = campaigns;
+  if (type === 'campaigns') renderCampaigns(campaigns);
+  else renderAbTests(campaigns);
+  return;
+} else if (type === 'contentCalendar') {
+  const {items} = await api.get('/api/calendar');
+  if (current()) renderCalendar(items);
+  return;
+}
+  if (current()) panel.replaceChildren(tbl);
+}
 // ── SIEM dashboard ─────────────────────────────────────────────────
 let _siemAlerts=[];
 function _siemSlaInfo(a){
@@ -299,9 +237,9 @@ function _siemSortBy(key){
 }
 function renderSiem(alerts){
   _siemAlerts=alerts.slice();
-  const body=document.querySelector('#w-tool .tp-body');
+  const body=document.querySelector('[data-app=siem] .tp-body');
   if(!body)return;
-  const tp=document.querySelector('#w-tool .tp');
+  const tp=document.querySelector('[data-app=siem] .tp');
   if(tp)tp.classList.add('siem-dark');
   let view=alerts.slice();
   const srt=window._siemSort;
@@ -331,7 +269,7 @@ function renderSiem(alerts){
       +'</tr>';
   }).join('');
   body.innerHTML='<div class="siem-summary" id="siemSummary"><b style="font-size:10.5px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.65;margin-right:6px">Alert Queue — Tier 1</b>'+_siemSummaryHTML(alerts)+_siemSparkline(alerts)+'</div>'
-    +'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl" id="toolTable"><thead><tr>'
+    +'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl"><thead><tr>'
     +'<th>ID</th><th role="button" tabindex="0" style="cursor:pointer" data-click="_siemSortBy" data-arg="time" title="Sort by time">'+_bgTip('alerts','TIME','Time')+_arr('time')+'</th><th role="button" tabindex="0" style="cursor:pointer" data-click="_siemSortBy" data-arg="sev" title="Sort by severity">'+_bgTip('alerts','SEV','Sev')+_arr('sev')+'</th><th>Conf</th><th>'+_bgTip('alerts','SOURCE','Source')+'</th><th>'+_bgTip('alerts','TITLE','Title')+'</th><th>Src → Dst</th><th>Asset</th><th>MITRE</th><th>SLA</th><th>'+_bgTip('alerts','STATUS','Status')+'</th>'
     +'</tr></thead><tbody>'+(rows||'<tr><td colspan="11" style="text-align:center;color:#999;padding:20px">No alerts</td></tr>')+'</tbody></table></div>';
 }
@@ -380,8 +318,8 @@ function _edrChain(t){
   return names.slice(0,5).join(' → ')+(names.length>5?' → …':'');
 }
 function renderEdr(hosts){
-  const tp=document.querySelector('#w-tool .tp');if(tp)tp.classList.add('siem-dark');
-  const body=document.querySelector('#w-tool .tp-body');if(!body)return;
+  const tp=document.querySelector('[data-app=edr] .tp');if(tp)tp.classList.add('siem-dark');
+  const body=document.querySelector('[data-app=edr] .tp-body');if(!body)return;
   if(!hosts.length){body.innerHTML='<div class="edr-console"><div class="sd-empty" style="margin-top:40px">No endpoints under investigation. Endpoint telemetry appears here when a signal alert involves a host with EDR/XDR coverage.</div></div>';return}
   const totDet=hosts.reduce((n,h)=>n+h.detections.length,0);
   const health=hosts.map(_edrHealth);
@@ -437,7 +375,7 @@ function renderEdr(hosts){
 }
 function _edrToggleHost(el){const c=el.closest('.edr-host-card');if(c)c.classList.toggle('collapsed')}
 function _edrToggleDet(el){const d=el.closest('.edr-det');if(d)d.classList.toggle('collapsed')}
-function _edrExpandAll(open){document.querySelectorAll('#w-tool .edr-host-card,#w-tool .edr-det').forEach(el=>el.classList.toggle('collapsed',!open))}
+function _edrExpandAll(open){document.querySelectorAll('[data-app=edr] .edr-host-card,[data-app=edr] .edr-det').forEach(el=>el.classList.toggle('collapsed',!open))}
 async function _containHostConsole(alertId, hostname) {
   if (!confirm('Request Tier 2 approval to isolate ' + hostname + '?')) return;
   try {
@@ -527,7 +465,7 @@ function _edrPane(a){
 }
 async function openSignal(id) {
   await openToolTab('siem');
-  if (ct === 'siem') osd(id);
+  if (desk.windows.front?.key === 'siem') osd(id);
 }
 function osd(id){
   const a=_siemAlerts.find(x=>x.id===id);if(!a){toast('Alert unavailable for this shift','info');return;}
@@ -674,10 +612,9 @@ async function _doTriage(id,action){
     toast(d.message||'Triage submitted',d.correct===false?'error':'success');
     (d.effects||[]).forEach((ef,ix)=>setTimeout(()=>showPhysicsToast(ef),400+ix*700));
     if(d.effects&&d.effects.length&&typeof _refreshAfterPhysics==='function')_refreshAfterPhysics(d.effects);
-    if(action==='investigate'){const ca=_siemAlerts.find(x=>x.id===id);if(ca&&!ca.owned_at)ca.owned_at=d.owned_at||new Date().toISOString();osd(id);if(ct==='siem')loadTool('siem');uc();return}
+    if(action==='investigate'){const ca=_siemAlerts.find(x=>x.id===id);if(ca&&!ca.owned_at)ca.owned_at=d.owned_at||new Date().toISOString();osd(id);loadTool('siem');uc();return}
     csd();
     await desk.refresh();
-    if(ct==='siem')loadTool('siem');
     uc();
   }catch(e){toast('Triage failed: '+(e.message||''),'error')}
 }
@@ -688,11 +625,11 @@ async function _saveNote(id){
   }catch(e){toast('Save failed','error')}
 }
 // SLA pulse refresh every 30s while SIEM tab is visible
-setInterval(()=>{if(ct==='siem'){const sb=document.getElementById('siemSummary');if(sb)sb.innerHTML=_siemSummaryHTML(_siemAlerts)+_siemSparkline(_siemAlerts);document.querySelectorAll('.alert-row').forEach(tr=>{const a=_siemAlerts.find(x=>x.id===tr.dataset.id);if(!a)return;const sla=_siemSlaInfo(a);const cell=tr.children[9];if(cell)cell.innerHTML='<span class="sla-pill '+sla.cls+'">'+sla.label+'</span>'})}},30000);
+setInterval(()=>{if(document.getElementById('siemSummary')){const sb=document.getElementById('siemSummary');if(sb)sb.innerHTML=_siemSummaryHTML(_siemAlerts)+_siemSparkline(_siemAlerts);document.querySelectorAll('.alert-row').forEach(tr=>{const a=_siemAlerts.find(x=>x.id===tr.dataset.id);if(!a)return;const sla=_siemSlaInfo(a);const cell=tr.children[9];if(cell)cell.innerHTML='<span class="sla-pill '+sla.cls+'">'+sla.label+'</span>'})}},30000);
 // ── Jira board ────────────────────────────────────────────────────
 let _jiraTickets=[];
 function renderJira(tickets){
-  const body=document.querySelector('#w-tool .tp-body');if(!body)return;
+  const body=document.querySelector('[data-app=jira] .tp-body');if(!body)return;
   // summary by status
   const counts={open:0,in_progress:0,in_review:0,blocked:0,closed:0,resolved:0};
   let prCount=0,critical=0;
@@ -720,7 +657,7 @@ function renderJira(tickets){
       +'<td><button data-click="ojum" data-arg="'+esc(t.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td>'
       +'</tr>';
   }).join('');
-  body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl" id="toolTable"><thead><tr><th>ID</th><th>Pri</th><th>Title</th><th>Assignee</th><th>Status</th><th>Pts</th><th>Activity</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">No tickets</td></tr>')+'</tbody></table></div>';
+  body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl"><thead><tr><th>ID</th><th>Pri</th><th>Title</th><th>Assignee</th><th>Status</th><th>Pts</th><th>Activity</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">No tickets</td></tr>')+'</tbody></table></div>';
 }
 function ojd(id){
   const t=_jiraTickets.find(x=>x.id===id);if(!t)return;
@@ -759,7 +696,7 @@ function _fmtNum(n){if(n==null||n==='')return '—';if(typeof n==='string')retur
 function _fmtPct(n){if(n==null||n==='')return '—';if(typeof n==='string'&&n.endsWith('%'))return esc(n);return Number(n).toFixed(2)+'%'}
 function _fmtMoney(n){if(n==null||n==='')return '—';return '£'+Number(n).toLocaleString('en-GB',{maximumFractionDigits:0})}
 function renderCampaigns(camps){
-  const body=document.querySelector('#w-tool .tp-body');if(!body)return;
+  const body=document.querySelector('[data-app=campaigns] .tp-body');if(!body)return;
   // summary
   const counts={in_progress:0,scheduled:0,completed:0,paused:0,draft:0};
   let totSpend=0,totBudget=0,totConv=0;
@@ -788,15 +725,15 @@ function renderCampaigns(camps){
       +'<td>'+(cnt?'<span class="mitre-pill">'+cnt+' A/B</span>':'')+'<button data-click="ocum" data-arg="'+esc(c.id)+'" style="margin-left:4px;background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td>'
       +'</tr>';
   }).join('');
-  body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl" id="toolTable"><thead><tr><th>ID</th><th>Campaign</th><th>Brand</th><th>Status</th><th>Impressions</th><th>CTR</th><th>CPA</th><th>ROAS</th><th>Spend</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="10" style="text-align:center;color:#999;padding:20px">No campaigns</td></tr>')+'</tbody></table></div>';
+  body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl"><thead><tr><th>ID</th><th>Campaign</th><th>Brand</th><th>Status</th><th>Impressions</th><th>CTR</th><th>CPA</th><th>ROAS</th><th>Spend</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="10" style="text-align:center;color:#999;padding:20px">No campaigns</td></tr>')+'</tbody></table></div>';
 }
 function renderAbTests(camps){
-  const body=document.querySelector('#w-tool .tp-body');if(!body)return;
+  const body=document.querySelector('[data-app=abtests] .tp-body');if(!body)return;
   const tests=[];camps.forEach(c=>(c.ab_tests||[]).forEach(t=>tests.push({...t,campaign_id:c.id,campaign_name:c.name,platform:c.platform})));
   if(!tests.length){body.innerHTML='<div style="padding:20px;text-align:center;color:#999">No A/B tests configured. Create variants on a campaign to start testing.</div>';return}
   // group by campaign
   const groups={};tests.forEach(t=>{groups[t.campaign_id]=groups[t.campaign_id]||{name:t.campaign_name,platform:t.platform,variants:[]};groups[t.campaign_id].variants.push(t)});
-  let html='<div style="overflow:auto;padding:8px"><table class="siem-tbl" id="toolTable" style="margin:0"><thead><tr><th>Variant</th><th>Impr/Sent</th><th>Clicks/Opens</th><th>CTR/OR</th><th>Conv</th><th>Status</th></tr></thead><tbody>';
+  let html='<div style="overflow:auto;padding:8px"><table class="siem-tbl" style="margin:0"><thead><tr><th>Variant</th><th>Impr/Sent</th><th>Clicks/Opens</th><th>CTR/OR</th><th>Conv</th><th>Status</th></tr></thead><tbody>';
   Object.entries(groups).forEach(([cid,g])=>{
     html+='<tr style="background:#f3f4f6;font-weight:600"><td colspan="6" style="padding:8px"><span class="mono">'+esc(cid)+'</span> · '+esc(g.name)+' · '+esc(g.platform||'')+'</td></tr>';
     const winner=g.variants.reduce((w,v)=>(((v.ctr||0)>(w?.ctr||-1)||(v.open_rate||0)>(w?.open_rate||-1))?v:w),null);
@@ -816,13 +753,13 @@ function renderAbTests(camps){
   body.innerHTML=html;
 }
 function renderCalendar(items){
-  const body=document.querySelector('#w-tool .tp-body');if(!body)return;
+  const body=document.querySelector('[data-app=contentCalendar] .tp-body');if(!body)return;
   if(!items.length){body.innerHTML='<div style="padding:20px;text-align:center;color:#999">No content calendar items.</div>';return}
   // group by date
   const byDate={};items.forEach(it=>{byDate[it.date]=byDate[it.date]||[];byDate[it.date].push(it)});
   const dates=Object.keys(byDate).sort();
   const channelColour={LinkedIn:'#0a66c2',Twitter:'#1da1f2',Instagram:'#e1306c',TikTok:'#000',YouTube:'#ff0000',Email:'#10b981','On-site':'#64748b',Webinar:'#8b5cf6'};
-  let html='<div style="overflow:auto;padding:8px"><table class="siem-tbl" id="toolTable" style="margin:0"><thead><tr><th>Date</th><th>Channel</th><th>Type</th><th>Title</th><th>Status</th><th>Owner</th><th>Campaign</th></tr></thead><tbody>';
+  let html='<div style="overflow:auto;padding:8px"><table class="siem-tbl" style="margin:0"><thead><tr><th>Date</th><th>Channel</th><th>Type</th><th>Title</th><th>Status</th><th>Owner</th><th>Campaign</th></tr></thead><tbody>';
   dates.forEach(d=>{
     byDate[d].forEach((it,idx)=>{
       const col=channelColour[it.channel]||'#64748b';

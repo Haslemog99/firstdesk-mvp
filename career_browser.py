@@ -27,7 +27,7 @@ def career_page(monkeypatch, career):
         browser.close()
 
 
-def audit_screen(page, selector="#deskMain"):
+def audit_screen(page, selector=".is-front .app-content"):
     results = Axe().run(page, context=selector)
     failures = {v["id"]: [(node["target"], node["failureSummary"]) for node in v["nodes"][:3]]
                 for v in results.response["violations"]}
@@ -37,21 +37,21 @@ def audit_screen(page, selector="#deskMain"):
 def record(page, application, ref):
     open_app(page, application)
     page.locator(f'.desk-row[data-id="{ref}"]').click()
-    expect(page.locator(".desk-reading .desk-ref").first).to_have_text(ref)
+    expect(page.locator(".is-front .desk-reading .desk-ref").first).to_have_text(ref)
 
 
 def click(page, label):
-    page.locator("#deskMain").get_by_role("button", name=label, exact=True).click()
+    page.locator(".is-front .app-content").get_by_role("button", name=label, exact=True).click()
 
 
 def check(page, content):
-    expect(page.locator(".desk-reading")).to_contain_text(content, timeout=22500)
+    expect(page.locator(".is-front .desk-reading")).to_contain_text(content, timeout=22500)
 
 
 def complete(page, day, used_ai=False):
     click(page, "View task")
     click(page, "Submit for review")
-    expect(page.locator(".desk-reading .desk-pill").first).to_have_text("Approved")
+    expect(page.locator(".is-front .desk-reading .desk-pill").first).to_have_text("Approved")
     check(page, "25 points earned")
     review(page, day, used_ai=used_ai)
     if used_ai:

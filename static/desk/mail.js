@@ -74,7 +74,8 @@ export function mail(desk) {
   }
   async function open(item, userClick) {
     ce = item;
-    desk.selection = item.id;
+    // An automatic preview must never mark mail read on a later refresh.
+    desk.selection = userClick ? item.id : '';
     layout.classList.toggle('reading', userClick);
     for (const child of list.children) {
       child.setAttribute('aria-current', child.dataset.id === item.id);
