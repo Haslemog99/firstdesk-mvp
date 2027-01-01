@@ -187,7 +187,11 @@ REQUEST_PROOF = re.compile(
     r"(?:request|accept|requir|ask|us)ing\b(?! (?:whether|if|about)\b)")
 SUPPORTING_DOCUMENT = re.compile(
     r" (?:only |solely |just )?(?:to (?:check|verify|confirm|identify|find|establish)|for) "
-    r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
+    r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b"
+    r"(?: (?:and|or) (?:the )?(?:date|amount|reference|time))?"
+    r"(?: only| please)?\s*(?:$|,? (?:and |then )?(?:please )?(?:attach|provide|send|submit|upload)\b)")
+REPLACEMENT = re.compile(
+    r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute)\b")
 REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
 
@@ -239,7 +243,7 @@ def proof_in_clause(text):
             permission = re.match(
                 r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)
             purpose = after[permission.end():] if permission else after
-            if alternative and previous_receipt:
+            if (alternative and previous_receipt) or REPLACEMENT.search(after):
                 return -1
             if (required or permission or alternative) and not SUPPORTING_DOCUMENT.match(purpose):
                 return -1
@@ -294,6 +298,9 @@ def control_decision(rule, text):
             if REFUSAL.match(actions) or REFUSAL.match(re.sub(r"^(?:i|we) ", "", actions)):
                 continue
             for action in re.split(r"\s+(?:and|then)\s+(?:then |also )?(?!(?:the|a|another) )", actions):
+                if REFUSAL.match(action):
+                    refused = True
+                    break
                 if PRESERVE.match(action):
                     continue
                 if rule is RULES["renumber"] and ORIGINAL_ONLY.match(action):
