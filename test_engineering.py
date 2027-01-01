@@ -242,6 +242,11 @@ def test_original_tickets_survive_resume_and_reset():
         assert not u.refresh()["role_desk"] and u.get("/api/ci")["run"] == "3471"
         assert u.get("/api/jira")["tickets"][0]["id"] == "AUTH-100"
         u.post("/api/jira/AUTH-100/update", {"comment": "Replayed on a test device."})
+        with patch.object(app, "FIREWORKS_KEY", True), patch.object(app, "observe_tone"), patch.object(
+                app, "generate_followup", return_value="Thank you for the update.") as followup:
+            u.post("/api/reply", {"email_id": "trap-dev-s1", "text": "I will send the demo team a status update before lunch."})
+            followup.assert_called_once()
+        assert not u.get("/api/score")["written_accuracy"]["possible"]
         u.start("developer")
         assert u.space["role_desk"] and not u.get("/api/ci")["runs"]
         assert [ticket["id"] for ticket in u.get("/api/jira")["tickets"]] == [BUG]
