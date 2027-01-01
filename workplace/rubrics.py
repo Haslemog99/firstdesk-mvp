@@ -90,6 +90,10 @@ def restoration_text(text):
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
     # Resolve "it" only in the adjacent clause. An intervening document
     # or other check is a different subject, as is a report of identity theft.
+    # A purpose phrase qualifies the existing subject ("identity is
+    # required for approval"), unlike a request to check an approval.
+    text = re.sub(r"\b(identity (?:is |was )?(?:required|needed|necessary|mandatory)) "
+                  r"for (?:approval|authori[sz]ation)\b", r"\1", text)
     text = re.sub(
         r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
         r"document|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"

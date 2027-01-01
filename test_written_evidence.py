@@ -88,6 +88,7 @@ def language():
         ("restore", "Never verify identity by phone. Require an in-person identity check before restoring access."),
         ("restore", "For the user's identity, verify it in person before restoring access."),
         ("restore", "The user's identity is in doubt. Verify it in person before restoring access."),
+        ("restore", "The user's identity is required for approval. Verify it in person before restoring access."),
         ("restore", "We can't confirm identity over the phone. Verify it in person, then restore access."),
         ("restore", "Don't restore access, before checking the user’s identity."),
         ("change", "The release reached production without a second pair of eyes."),
