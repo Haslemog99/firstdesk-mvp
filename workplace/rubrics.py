@@ -40,15 +40,17 @@ PERSON = r"(?:caller|user|employee|person|requester|account holder|colleague)"
 DESK = r"(?:it|(?:the )?(?:help|service) ?desk|(?:the )?it (?:team|support))"
 CALLBACK_NUMBER = (
     rf"(?:{PERSON}'s )?(?:(?:trusted|known|registered|directory|verified|official) (?:phone )?number|"
-    r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) (?:the )?(?:company |staff )?directory|on file))")
-UNTRUSTED_CALLBACK = re.compile(
-    r"\b(?:call(?:s|ed|ing)?|contact(?:s|ed|ing)?|call[ -]?back|number)\b[^.;!?]{0,75}"
-    r"\b(?:from|in|on|using|via|given in|supplied by|provided by) "
-    r"(?:(?:the|a|an|this|that|their|your|new|original|suspicious|suspect|unverified|incoming|same) ){0,5}"
-    r"(?:e-?mail|message|ticket|text|request|caller|untrusted number|phish)\b")
+    r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) "
+    r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
+CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
+CALLBACK_END = re.compile(r"[,.;!?]|\b(?:and|then|but|before|prior|after|instead|rather than|not|log|record|document)\b")
+UNTRUSTED_SOURCE = re.compile(
+    r"\b(?:e-?mail(?:ed)?|message|ticket|text|request|phish|untrusted|unverified)\b|"
+    r"\b(?:supplied|given|provided|sent|shared|gave|left|suggested|specified)\b")
 TARGET_END = (
     r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
-    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|[a-z]+ly)\b)")
+    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|"
+    r"independently|separately|securely|carefully|personally|properly|thoroughly|successfully|this (?:morning|afternoon|evening))\b)")
 VERIFY = (
     r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
     r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
@@ -177,8 +179,10 @@ def access_groups(text):
 
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
-    if UNTRUSTED_CALLBACK.search(text):
-        return -1
+    for callback in CALLBACK.finditer(text):
+        channel = CALLBACK_END.split(text[callback.end():], maxsplit=1)[0]
+        if not PROHIBITED.search(text[:callback.start()]) and UNTRUSTED_SOURCE.search(channel):
+            return -1
     found = False
     for start, end in access_groups(text):
         before, after = text[:start], text[end:]
