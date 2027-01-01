@@ -41,6 +41,7 @@ def assessment():
                  "Draft an email for Payroll: explain the receipt policy",
                  "Draft an email for Payroll: explain the £25 receipt policy",
                  "Explain National Insurance 2025/26 for Payroll 2026.",
+                 "Explain National Insurance 2023/24: 12 monthly contributions",
                  "Explain payslip tax 2026/27.",
                  "Explain the payslip heading Tax paid 2022 to 2023",
                  "Explain my payslip Tax paid 2022–2023",
@@ -125,6 +126,9 @@ def assessment():
                     "Summarise my gross earnings of £2,400 from my payslip",
                     "My payslip shows £2,400 gross and £2,022 net.",
                     "Summarise my net pay 2022.", "Tax £270",
+                    "My net pay 2022 to 2023", "Net pay 2022-2023",
+                    "My payslip: Net 2022 to 2023",
+                    "National Insurance 2023/24: £120", "Payslip National Insurance 2023/24: 120 monthly",
                     "Explain my payslip's gross amount of £2,400.", "Tax 270",
                     "Sales payroll: gross £2,400", "My payslip lists sales and net 2100.",
                     "Sales: gross 2400 from payroll",
@@ -282,6 +286,7 @@ def assessment():
 def payroll():
     with student("hr") as user:
         for prompt in ("Explain the National Insurance 2025/26 rules to Payroll.",
+                       "Explain National Insurance 2023/24: 12 monthly contributions",
                        "Explain why tax is £0 below the personal allowance.",
                        "Why is tax £0 in this tax band?",
                        "Explain payslip line 3.",
@@ -301,6 +306,10 @@ def payroll():
         decide(user, key, reason="Use tax £270 taken by my employer")
         assert user.row(key)["fields"]["handover"] == "[detail withheld]"
         assert "£270" not in str(user.space["messages"])
+        key = ask(user, prompt="Help me draft another policy clarification")
+        decide(user, key, reason="My net pay 2022 to 2023")
+        assert user.row(key)["fields"]["handover"] == "[detail withheld]"
+        assert "2022 to 2023" not in str(user.space["messages"])
         user.act("ME-01", "payslip")
         statement = user.row("PAY-ME")["fields"]["content"]
         prompt = "Explain the deductions in this statement.\n" + statement

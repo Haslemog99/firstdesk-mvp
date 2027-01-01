@@ -100,9 +100,13 @@ DATED_VALUE = re.compile(
     r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
     r"(?:(?:,? +|[./-])'?(?P<year>\d{4}|\d{2})\b(?![.,]\d))?"
-    r"|(?:19|20)\d{2}-\d{2}-\d{2}\b"
-    rf"|{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d|{PAY_UNITS}))"
+    r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
+# Reporting periods belong to tax labels. A similar pair of numbers
+# beside salary or net pay may describe the employee's actual pay range.
+TAX_PERIOD = re.compile(
+    rf"^[ \t]*(?:paid[ \t]+)?[:=]?[ \t]*{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
+    rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d|{PAY_UNITS})")
 
 
 def remove_date(match):
@@ -207,11 +211,14 @@ def pay_disclosure(text):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
+            if label.group() == "tax" or pattern == PAY_DOCUMENT:
+                after = TAX_PERIOD.sub(" ", after)
             amount = VALUE.match(after)
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.
             if amount and not amount["unit"] and re.match(
-                r"[ \t]+(?:(?:working|business|calendar) )?(?:days?|weeks?|hours?)\b", after[amount.end():]
+                r"[ \t]+(?:(?:(?:working|business|calendar) )?(?:days?|weeks?|hours?)|"
+                r"(?:(?:weekly|monthly|annual|yearly) )?contributions?)\b", after[amount.end():]
             ):
                 amount = None
             # "Tax £0 on wages" labels the amount as tax. Let the tax
@@ -229,7 +236,7 @@ def pay_disclosure(text):
             if preceding or amount["unit"]:
                 return True
             period = YEAR.fullmatch(amount["number"])
-            if period and (pattern == PAY_DOCUMENT or re.match(r"[/–-]\d{2}| (?:tax )?year\b", after[amount.end():])):
+            if period and (pattern == PAY_DOCUMENT or re.match(r"[/–-]\d{2}\b| (?:tax )?year\b", after[amount.end():])):
                 continue
             return True
     return False
