@@ -36,13 +36,14 @@ COMPENSATION = re.compile(
 STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
 BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
-PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data)"
+PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
 PAYROLL_PRODUCT = re.compile(
     rf"\bpayroll(?:\s+{PAYROLL_SOURCE})?\s+"
-    r"(?:processing|storage|hosting|migration|integration|management|analytics|services?|"
+    r"(?:processing|storage|hosting|migration|integration|management|services?|"
     r"software|subscriptions?|licen[cs]es?|fees?|invoices?|providers?|expenses?)\b")
-PAYROLL_EXTRACT = re.compile(
-    rf"\bpayroll(?:\s+{PAYROLL_SOURCE}\b|(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b))"
+PAYROLL_EXTRACT = re.compile(rf"\bpayroll\s+{PAYROLL_SOURCE}\b")
+PAYROLL_HEADING = re.compile(
+    r"\bpayroll(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b)"
     r"|\b(?:from|per|in|on|according to)\s+(?:the |my )?payroll\b")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(
@@ -51,9 +52,9 @@ PAYROLL_AUDIENCE = re.compile(
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 PERSONAL_TAX = re.compile(
-    r"\b(?:my (?:income )?(?:tax|deduction|pay|earnings)|from (?:me|my)|"
-    r"(?:i(?:['’]m| am| was)?|am i|was i) (?:owe|paid|pay|paying|charged)|"
-    r"deducted|withheld|take[ -]home)\b")
+    r"\b(?:my (?:income )?(?:tax|deduction|pay|earnings)|from (?:me|my (?:pay|wages|earnings))|"
+    r"(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged)|take[ -]home)\b")
+TRANSACTION = re.compile(r"\b(?:invoices?|bills?|receipts?|vat|orders?|quotes?)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
@@ -70,10 +71,16 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
+    if label == "tax" and PERSONAL_TAX.search(source):
+        return True
+    # An invoice supplied by the Payroll team is still a commercial record.
+    # A named pay document or personal deduction takes priority over its sender.
+    if TRANSACTION.search(source):
+        return False
+    if PAYROLL_HEADING.search(source):
+        return True
     if label == "tax":
-        if re.search(r"\b(?:invoices?|bills?|receipts?|vat)\b", source):
-            return False
-        if PERSONAL_TAX.search(source):
+        if re.search(r"\b(?:withheld|deducted)\b", source) and not ACCOUNTING.search(source):
             return True
         if TAX_RULE.search(source):
             return False
