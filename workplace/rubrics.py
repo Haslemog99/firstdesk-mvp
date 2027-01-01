@@ -115,14 +115,20 @@ DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|
 DAY_PARTS = {"morning": (0, 719), "noon": (720, 720), "midday": (720, 720),
              "afternoon": (721, 1079), "evening": (1080, 1439), "tonight": (1080, 1439)}
 RELATIVE_DAYS = {"today": 0, "tonight": 0, "this morning": 0, "this afternoon": 0, "this evening": 0,
-                 "tomorrow": 1, "next day": 1, "next week": 2, "next month": 3}
+                 "tomorrow": 1, "next day": 1, "next week": 7, "next month": 31}
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+DAY_REFERENCE = re.compile(r"\b(" + "|".join(RELATIVE_DAYS) + r")\b(?!'s\b)")
+WEEKDAY = re.compile(r"\b(next )?(" + "|".join(WEEKDAYS) + r")\b(?!'s\b)")
 
 
 def scheduled_day(step):
-    for name, order in RELATIVE_DAYS.items():
-        if re.search(rf"\b{name}\b", step):
-            return order
-    return None
+    """Use the action's first date, excluding possessives like 'today's ticket'."""
+    day = DAY_REFERENCE.search(step)
+    weekday = WEEKDAY.search(step)
+    if weekday and (not day or day[1] == "next week" or weekday.start() < day.start()):
+        base = 7 if weekday[1] or day and day[1] == "next week" else 0
+        return base + WEEKDAYS.index(weekday[2])
+    return RELATIVE_DAYS[day[1]] if day else None
 
 
 def scheduled_time(step):
