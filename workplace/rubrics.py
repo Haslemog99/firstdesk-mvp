@@ -49,9 +49,9 @@ MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+)?"
 BEFORE = r"\b(?:before|prior to) " + MODAL_LEAD
 AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
 # A conditional promise to check later cannot authorise immediate access.
-DEFERRED_CHECK = re.compile(
-    r"\bonly if\b[^.;!?]{0,48}\b(?:can|could|may|might|will|would|plan to|are able to)\b"
-    r"[^.;!?]{0,40}\b(?:verif|check|confirm|authenticat|call)")
+DEFERRED_CHECK = (
+    r"\bonly if\b[^,.;!?]{0,48}\b(?:can|can't|cannot|could|may|might|will|would|plan to|are able to)\b"
+    r"[^,.;!?]{0,40}\b(?:verif|check|confirm|authenticat|call)\w*")
 PROHIBITED = re.compile(
     r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+"
     r"(?:(?:ever|even|just|immediately)\s+)*(?:[^.,;!?]{1,36}\bor )?$")
@@ -95,13 +95,16 @@ def access_groups(text):
 
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
-    if DEFERRED_CHECK.search(text):
-        return -1
     found = False
     for start, end in access_groups(text):
         before, after = text[:start], text[end:]
         after = after.lstrip(" ,")
         after = re.sub(r"^only (?=after\b|once\b|when\b)", "", after)
+        # The condition belongs to this access instruction, not an
+        # independent fallback such as “escalate only if you can't verify”.
+        if (re.match(DEFERRED_CHECK, after)
+                or re.search(DEFERRED_CHECK + r"[^,.;!?]{0,48},? " + MODAL_LEAD + r"$", before)):
+            return -1
         prohibited = PROHIBITED.search(before)
         if (re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", before) and re.search(VERIFY, before)
                 or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
