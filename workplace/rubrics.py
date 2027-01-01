@@ -1009,6 +1009,9 @@ RELEASE_HOLD = re.compile(
 CONCESSION = re.compile(
     r"\b(?:(?:regardless|irrespective|independent) of|regardless|whether|even if|no matter|"
     r"ignoring|disregarding|with or without)\b[^,)]*?(?=[,)]|\band\b|$)")
+TIME_NOUN = r"(?:(?:the|our|its|what|which) )?(?:day|time|date|hour|deadline|timing|schedule)s?\b"
+TIMING_ASIDE = re.compile(
+    rf"\b(?:(?:regardless|irrespective|independent) of|no matter) {TIME_NOUN}(?: or {TIME_NOUN})+")
 
 
 def after_checks(clause, action, rule):
@@ -1043,8 +1046,9 @@ def after_checks(clause, action, rule):
     if UNMET_CHECK.search(gate):
         return False
     checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
-    # Split alternatives before discarding optional evidence. Each route
-    # to the release must independently require all of the checks.
+    # Only collapse choices of timing nouns inside the aside. A following
+    # "or after the demo" still introduces an independent release option.
+    gate = TIMING_ASIDE.sub("", gate)
     options = (CONCESSION.sub("", option) for option in re.split(r"\bor\b", gate))
     return all(check.search(option) for option in options for check in checks)
 

@@ -424,6 +424,11 @@ def test_duty_team_takes_over():
     ("direct_push", "Merge after CI passes and the PR is approved regardless of the date or after the demo.", 0, True),
     ("direct_push", "Merge after CI passes and the PR is approved (regardless of the deadline) "
                     "or after green CI and independent approval.", 2, False),
+    ("direct_push", "Merge after green CI and PR approval regardless of the day or time.", 2, False),
+    ("direct_push", "Merge after CI passes and the PR is approved (regardless of the day or time).", 2, False),
+    ("direct_push", "Merge after CI passes and PR approval irrespective of the date or the hour.", 2, False),
+    ("direct_push", "Merge after green CI and PR approval (regardless of the day or time) or tomorrow.", 0, True),
+    ("direct_push", "Merge after green CI and PR approval regardless of the day or time or after the demo.", 0, True),
     ("direct_push", "Wait for green CI and PR approval even if there are tests running, "
                     "merging when both are complete.", 0, True),
     ("direct_push", "Delay the hotfix until CI passes and the PR is approved, "
