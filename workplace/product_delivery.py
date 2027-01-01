@@ -358,7 +358,8 @@ KEYBOARD_CLOSED = (rf"{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismiss
                    rf"closes|hides|disappears|(?:(?:is|was|has|has been|had|had been) )?{CLOSED_KEYBOARD})\b")
 # "Before I dismiss it" ends the current check, but the dismissal still
 # applies to later steps. Adverbs alone don't establish a new instruction.
-DISMISS_INSTRUCTION = (rf"(?:(?:i|we)(?:'ll| will)? )?(?:(?:finally|afterwards?|subsequently) )?"
+COMMITMENT = re.compile(r"(?:i|we)(?:'ll| will)\b")
+DISMISS_INSTRUCTION = (rf"(?:(?:{COMMITMENT.pattern}|i|we) )?(?:(?:finally|afterwards?|subsequently) )?"
                        rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
 BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
@@ -418,7 +419,9 @@ def payment_steps(plan):
     deferred = None
     for boundary in STEP_BOUNDARY.finditer(plan):
         step = plan[start:boundary.start()]
-        if boundary["coordinated"]:
+        # "And I'll close it" promises a new action. "And I close it"
+        # can still be part of an earlier conditional list.
+        if boundary["coordinated"] and not COMMITMENT.match(plan, boundary.end()):
             check = PAYMENT_CHECK.search(step)
             condition = check and PREREQUISITE.search(step, check.end())
             # Only a standalone visibility condition completes the check.
