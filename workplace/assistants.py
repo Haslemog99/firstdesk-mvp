@@ -310,7 +310,7 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             return bool(pay and not HEADING.search(before) and (pay["link"] == "from" or personal))
     if re.search(r"\bmy\s+$", before):
         return True
-    income_tax = label == "tax" and bool(re.search(r"\bincome\s+$", before))
+    income_tax = label == "tax" and bool(re.search(r"\bincome[ -]+$", before))
     for source in (context, row, *reversed(headings)):
         private = pay_context(source, label, income_tax=income_tax)
         if private is not None:
@@ -356,8 +356,10 @@ def pay_disclosure(text):
                 amount = VALUE.match(after)
             # "Tax £0 on wages" labels the amount as tax. Let the tax
             # rule decide whether that is a general example or personal.
+            # Keep the same label boundary on both sides of a value.
+            prefix = re.sub(r"\bincome[ -]+$", "", before) if label.group() == "tax" else before
             preceding = any(
-                re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
+                re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", prefix[m.end():])
                 and not (pattern == COMPENSATION and re.search(
                     r"\b(?:tax|paye)(?: (?:withheld|deducted))?\s*[:=]?\s*$", before[:m.start()]))
                 for m in MONEY.finditer(before))
