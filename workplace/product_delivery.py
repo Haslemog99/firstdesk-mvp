@@ -395,8 +395,13 @@ PAYMENT_TARGET = (
     r"(?:plac(?:e|ing)|submit(?:ting)?|confirm(?:ing)?|complet(?:e|ing)) (?:an? |the |my |your )?order|"
     r"order (?:submission|placement)|"
     r"""confirm(?=["'”’]?\s+(?:button|control|is|stays|remains|can be|will be|appears)\b))\b""")
+# "Without the Pay button disappearing" rules out a display failure,
+# whereas "without placing the order" rules out the purchase action.
+VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
+                   r"(?:being|getting) (?:hidden|covered|obscured|cut off))\b")
 SKIPPED_PURCHASE = re.compile(
-    rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?{PAYMENT_TARGET}")
+    rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
+    rf"{PAYMENT_TARGET}(?!{VISIBILITY_LOSS})")
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 
 
