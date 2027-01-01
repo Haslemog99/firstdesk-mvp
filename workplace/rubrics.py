@@ -37,6 +37,8 @@ ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
 # Anchor the step to the object being verified. A ticket check must
 # never stand in for a separate identity check in a later clause.
 PERSON = r"(?:caller|user|employee|person|requester|account holder|colleague)"
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+WEEKDAY_NAME = "(?:" + "|".join(WEEKDAYS) + ")"
 DESK = r"(?:it|(?:the )?(?:help|service) ?desk|(?:the )?it (?:team|support))"
 CALLBACK_NUMBER = (
     rf"(?:{PERSON}'s )?(?:(?:trusted|known|registered|directory|verified|official) (?:phone )?number|"
@@ -55,7 +57,7 @@ TARGET_END = (
     r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
     r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|"
     r"immediately|promptly|independently|separately|securely|carefully|personally|properly|thoroughly|"
-    r"successfully|this (?:morning|afternoon|evening)|next (?:day|week|month))\b)")
+    rf"successfully|(?:early |late )?this (?:morning|afternoon|evening)|next (?:day|week|month)|(?:next )?{WEEKDAY_NAME})\b)")
 VERIFY = (
     r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
     r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
@@ -116,9 +118,8 @@ DAY_PARTS = {"morning": (0, 719), "noon": (720, 720), "midday": (720, 720),
              "afternoon": (721, 1079), "evening": (1080, 1439), "tonight": (1080, 1439)}
 RELATIVE_DAYS = {"today": 0, "tonight": 0, "this morning": 0, "this afternoon": 0, "this evening": 0,
                  "tomorrow": 1, "next day": 1, "next week": 7, "next month": 31}
-WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 DAY_REFERENCE = re.compile(r"\b(" + "|".join(RELATIVE_DAYS) + r")\b(?!'s\b)")
-WEEKDAY = re.compile(r"\b(next )?(" + "|".join(WEEKDAYS) + r")\b(?!'s\b)")
+WEEKDAY = re.compile(rf"\b(next )?({WEEKDAY_NAME})\b(?!'s\b)")
 
 
 def scheduled_day(step):
