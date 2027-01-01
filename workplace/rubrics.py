@@ -207,7 +207,9 @@ def restoration_text(text):
             join = text[call.end():outcome.start("outcome")]
             message = outcome["outcome"]
             other_team = re.search(rf"\b{DESK}\b", message) or OTHER_RECIPIENT.match(text, outcome.end())
-            if other_team and re.match(LEAVE_MESSAGE, message) and re.search(r"\b(?:and|then)\b", join):
+            separate_update = re.search(r"\b(?:and|then)\b", join) and not re.search(
+                r"\b(?:only|just|simply|merely|but)\b", join + message)
+            if other_team and re.match(LEAVE_MESSAGE, message) and separate_update:
                 continue
             text = text[:callback.start()] + "no answer" + text[callback.end():]
     # In "tell IT when they can restore" the embedded question is the

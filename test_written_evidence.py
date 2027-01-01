@@ -206,6 +206,8 @@ def language():
         ("restore", "Call the directory number to leave a voicemail then restore access."),
         ("restore", "Call the directory number and simply leave a voicemail before restoring access."),
         ("restore", "Called the directory number and only reached IT voicemail before restoring access."),
+        ("restore", "Called the directory number and only left IT voicemail before restoring access."),
+        ("restore", "Call the directory number and just leave a voicemail for IT before restoring access."),
         ("restore", "Call the directory number and only reach IT voicemail before restoring access."),
         ("restore", "Call the directory number and reach the helpdesk voicemail before restoring access."),
         ("restore", "Call the directory number and leave a helpdesk voicemail saying the employee never answered before restoring access."),
