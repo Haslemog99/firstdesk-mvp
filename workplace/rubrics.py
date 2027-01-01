@@ -1074,7 +1074,7 @@ NEGATED_STANCE = re.compile(
     # “Can't just accept” still refuses the proposed action.
     r"\b(?!(?:not|\w+n't) only )(?!(?:do not|don't|not) (?:just|merely) )"
     r"(?:nothing|not|never|no|cannot|\w+n't|without) "
-    r"(?:(?:at all|just|simply|strong|real|major|serious|very|really|fully|particularly|"
+    r"(?:(?:at all|just|(?!only\b)[a-z]+ly|strong|real|major|serious|very|"
     r"any|see|have|a|the|think|believe|that) )*$")
 RISK_ASSESSMENT = re.compile(
     rf"before (?:the )?(?:{QA_CHECK}|tests?|testing|verification|the fix passes qa)"
