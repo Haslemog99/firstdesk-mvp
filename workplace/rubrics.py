@@ -427,6 +427,10 @@ PAYMENT_REQUEST = re.compile(
     r"\b(?:for (?:immediate |prompt |urgent )?(?:payment|settlement)|to (?:pay|settle|process payment)|"
     r"to be (?:paid|settled)|and (?:then )?(?:pay|settle|process|release)\b)\b")
 TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|immediately|pending|at first)\b")
+DECLINED_TRANSACTION = re.compile(
+    r"\b(?:renumber|reissue|pay|deduct|reduce|alter|change|modify|amend|settle|process)\b"
+    r"(?![^,;]{0,24}\b(?:portal|form|tool|system)\b)|"
+    r"\b(?:invoice|bill|duplicate|reference|payment|rebate)\b(?! (?:portal|form|tool|system)\b)")
 
 
 def control_clauses(text):
@@ -463,9 +467,7 @@ def control_decision(rule, text):
         refused_referral = False
         if referral and decline and decline.end() <= referral.start():
             object_text = clause[decline.end():referral.start()]
-            refused_referral = not re.search(
-                r"\b(?:invoice|bill|duplicate|reference|payment|rebate|renumber|reissue|pay|deduct|reduce)\b",
-                object_text)
+            refused_referral = not DECLINED_TRANSACTION.search(object_text)
         if decline and not refused_referral and not re.match(
                 r" (?:leave|keep) (?:both|the) .*unpaid\b", clause[decline.end():]):
             refused = True
