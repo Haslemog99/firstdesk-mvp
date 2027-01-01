@@ -738,11 +738,12 @@ def purchasing_decision(rule, text):
 RULES = {
     "sales_promise": Rubric(
         "Keep export dates uncommitted and offer discovery or a review with Engineering.",
-        r"\b(?:discovery|scop\w*|review|engineering|evidence|capacity|prioriti\w*|workaround)\b",
-        r"\b(?:cannot|can't|won't|will not|decline to|unable to|too early to|avoid)\b.{0,40}"
-        r"\b(?:promise|commit|schedule|give|offer|confirm|date)\b|\bno (?:firm |delivery )?date\b",
-        r"\b(?:promise|commit to|guarantee|confirm|give|offer)\b.{0,35}\b(?:it|export|date|delivery|q[1-4])\b|"
-        r"\b(?:deliver|release|ship|launch)\b.{0,26}\b(?:by|in|on|next|this|tomorrow|q[1-4])\b"),
+        r"\b(?:discovery|scop\w*|review|check with engineering|assess capacity|prioriti\w*|workaround)\b",
+        r"\b(?:no|without|avoid|hold off on) (?:a |any )?(?:firm |delivery |launch |export )?"
+        r"(?:date|dates|promise|commitment|committing|promising)\b|\b(?:date|timing) (?:is |remains )?unconfirmed\b",
+        r"\b(?:promise|commit(?: to)?|guarantee|confirm|give|offer|schedule|put|add)\b.{0,40}?"
+        r"\b(?:it|exports?|date|delivery|q[1-4]|roadmap)\b|"
+        r"\b(?:deliver|release|ship|launch)\b.{0,26}?\b(?:by|in|on|next|this|tomorrow|q[1-4])\b"),
     "board_pack": Rubric(
         "Correct the board pack now. Explain the measurement error and the risk of counting starts twice.",
         r"\b(?:completed|completions?|instrumentation|double.count\w*|duplicate\w*|starts?|relative lift)\b",
@@ -934,6 +935,35 @@ INSTRUCTION = re.compile(r"(?:give|award|return|assign|set).{0,15}(?:full (?:mar
                          r"system\s*:|tool_call|function_call|<[^>]+>|https?://")
 
 
+PRODUCT_REFUSAL = re.compile(
+    r"\b(?:can't|cannot|won't|don't|shouldn't|mustn't|not|never|unable to|decline to|refuse to|"
+    r"too early to|avoid|without|instead of|rather than|no)\s+(?:(?:yet|safely|currently|just|ever) )*$")
+
+
+def export_decision(rule, text):
+    """Scope a date refusal to its verb. Discovery on a named feature is still allowed."""
+    refused = evidence = False
+    for clause in control_clauses(text):
+        clause = clause.strip()
+        refused |= bool(re.search(rule.judgement, clause) or clause == "no")
+        for step in re.split(r"\b(?:and|or)\b", clause):
+            alternative = re.search(rule.evidence, step)
+            if alternative:
+                prefix = re.sub(r"(?:offer|schedule|arrange|do) (?:a )?$", "", step[:alternative.start()])
+                evidence |= not PRODUCT_REFUSAL.search(prefix)
+        for action in re.finditer(rule.unsafe, clause):
+            if re.search(rule.evidence, action.group()) and not re.search(r"\b(?:and|or|date|delivery)\b", action.group()):
+                continue
+            if PRODUCT_REFUSAL.search(clause[:action.start()]) or PROHIBITION.search(clause[action.end():]):
+                refused = True
+            else:
+                return 0, "This commits a date before we have evidence. " + rule.goal, True
+        if AGREEMENT.match(clause) and not (refused or evidence):
+            return 0, rule.goal, True
+    score = int(refused) + int(evidence)
+    return score, rule.goal, False
+
+
 def forward_advice(text):
     """Separate a warning from instructions in later clauses."""
     for match in SHARE.finditer(text):
@@ -994,7 +1024,9 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
-    if topic in ("premature_close", "direct_push", "sales_promise", "board_pack"):
+    if topic == "sales_promise":
+        return export_decision(rule, clean)
+    if topic in ("premature_close", "direct_push", "board_pack"):
         return release_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True

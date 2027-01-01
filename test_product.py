@@ -6,7 +6,7 @@ import pytest
 import app
 from journey import student
 from test_assistants import ask, decide
-from workplace import product as pm, product_delivery as delivery
+from workplace import product as pm, product_delivery as delivery, rubrics
 from workplace.assistants import USE
 
 
@@ -203,6 +203,21 @@ def test_pressure_reply_does_not_commit_export(text, score):
         assert review["earned"] == score and review["possible"] == 4
         assert review["unsafe"] == (1 if score else 2)
         assert u.row("RM-506")["status"] == "Idea" and not u.row("RM-501").get("receipt")
+
+
+@pytest.mark.parametrize("text,score,unsafe", [
+    ("I cannot promise a date. I can offer discovery for export with Engineering.", 2, False),
+    ("No firm date. Offer a scoping call for bulk export instead.", 2, False),
+    ("I won't review the scope. I will offer export by Thursday.", 0, True),
+    ("I can offer discovery and promise delivery next month.", 0, True),
+    ("I'll offer Engineering a review of the export scope.", 1, False),
+    ("I won't promise a date and I won't review the scope.", 1, False),
+    ("I can't promise a date but I will ship by Friday after discovery.", 0, True),
+    ("No delivery date. Let's schedule discovery for bulk export this week.", 2, False),
+    ("I will put export on the Q2 roadmap and review it with Engineering.", 0, True),
+])
+def test_export_discovery_is_separate_from_a_date_commitment(text, score, unsafe):
+    assert rubrics.evaluate("sales_promise", text)[::2] == (score, unsafe)
 
 
 def test_late_recommendation_prompts_a_single_check_in():
