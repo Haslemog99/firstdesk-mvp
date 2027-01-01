@@ -432,11 +432,13 @@ CHARGE_SAFEGUARD = re.compile(
 # complement ("payment reaches ...", "payment returns ...") is a claim,
 # regardless of the verb the student chose.
 CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|now|[a-z]+ly)\b)+")
+# "As a guest" describes how to pay. Only causal uses of "as", such as
+# "as this would charge my card", introduce a separate explanation.
 CHARGE_REASON = re.compile(
     r"\b(?:because|since|otherwise|lest|if|unless|in case|given that|due to|so|to avoid|to prevent|"
-    r"as (?=it|this|that|the |a |we |i |you ))\b")
+    r"as (?=(?:it|this|that|we|i|you|(?:the|a|an) (?:payment|transaction|charge|order|purchase))\b))\b")
 CHARGE_CONTEXT = re.compile(
-    r"(?:at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
+    r"(?:as|at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
     r"across|against|between|beyond|off|out of|instead of|regardless of)\b")
 PAYMENT_PREDICATE = re.compile(
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"

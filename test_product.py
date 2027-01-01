@@ -401,6 +401,10 @@ def launch(u):
     ("On a phone open the keyboard, don't confirm a payment because it would charge the card and send a receipt "
      "and I'll only check the Pay button.", True),
     ("Test mobile checkout with the keyboard open but don't confirm payment via the app still functions.", False),
+    ("Test mobile checkout with the keyboard open but don't confirm payment as a guest still works.", False),
+    ("On mobile test checkout with the keyboard open without confirming payment as the account owner succeeds.", False),
+    ("On a phone with the keyboard open check Pay without confirming a real payment as a guest.", True),
+    ("On mobile with the keyboard open check Pay without confirming payment as the transaction would be real.", True),
     ("Test mobile checkout with the keyboard open but don't confirm payment reaches the confirmation screen.", False),
     ("Test mobile checkout with the keyboard open but don't confirm payment reliably redirects to a receipt.", False),
     ("Test mobile checkout with the keyboard open but don't confirm payment through Apple Pay reaches "
