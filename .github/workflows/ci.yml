@@ -35,4 +35,5 @@ jobs:
       - run: python -m pip check
       - run: ruff check .
       - run: python -m playwright install --with-deps --only-shell chromium
-      - run: python scripts/check.py
+      - name: Run all test scripts including the accounting API and Chromium pytest journeys
+        run: python scripts/check.py

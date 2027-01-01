@@ -351,16 +351,20 @@ def stale_evidence_and_deletion():
         assert not app.memory_col.find_one(messages)
 
 
-def verify_suggestion(page, name, prompt, correction, *, shot=None, decision="Revise"):
-    page.get_by_role("button", name="Ask " + name, exact=True).click()
+def verify_suggestion(page, name, prompt, correction, *, shot=None, decision="Revise", audit=None):
+    page.get_by_role("button", name="Ask " + name, exact=True).press("Enter")
     modal = page.locator("#deskDialog")
+    if audit:
+        audit(page, "#deskDialog")
     modal.locator("[name=account]").select_option("Managed workspace")
     modal.locator("[name=prompt]").fill(prompt)
-    modal.locator("button[type=submit]").click()
+    modal.locator("button[type=submit]").press("Enter")
     expect(modal).not_to_be_visible()
     expect(page.locator(".desk-response")).to_contain_text(name)
-    page.get_by_role("button", name="Check source", exact=True).click()
+    page.get_by_role("button", name="Check source", exact=True).press("Space")
     expect(page.locator(".desk-reading")).to_contain_text("Original")
+    if audit:
+        audit(page, "#deskMain")
     if shot:
         screenshot(page, shot)
     submit(page, "Send handover", decision=decision, reason=correction, credit="Credit the assistant")

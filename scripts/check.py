@@ -1,5 +1,6 @@
 """Run the standalone regression scripts against a local, provider-free API."""
 import os
+from contextlib import contextmanager
 from pathlib import Path
 import secrets
 import socket
@@ -12,7 +13,8 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
+@contextmanager
+def test_server():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -38,18 +40,24 @@ def main():
                 time.sleep(0.25)
         else:
             raise RuntimeError("API or local MongoDB unavailable")
-        selected = set(sys.argv[1:])
-        scripts = sorted(ROOT.glob("test_*.py"))
-        if selected:
-            scripts = [script for script in scripts if script.name in selected]
-            if len(scripts) != len(selected):
-                raise SystemExit("Unknown test script")
-        for script in scripts:
-            print(script.name, flush=True)
-            subprocess.run([sys.executable, str(script)], env=env, cwd=ROOT, check=True)
+        yield env
     finally:
         server.terminate()
         server.wait(timeout=15)
+
+
+def main():
+    selected = set(sys.argv[1:])
+    scripts = sorted(ROOT.glob("test_*.py"))
+    if selected:
+        scripts = [script for script in scripts if script.name in selected]
+        if len(scripts) != len(selected):
+            raise SystemExit("Unknown test script")
+    with test_server() as env:
+        for script in scripts:
+            print(script.name, flush=True)
+            args = ["-m", "pytest", "-q", "-s"] if script.name.startswith("test_finance") else []
+            subprocess.run([sys.executable, *args, str(script)], env=env, cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

@@ -176,6 +176,10 @@ def accounting():
         close(u)
 
 
-if __name__ == "__main__":
+def test_accounting():
     accounting()
+
+
+if __name__ == "__main__":
+    test_accounting()
     print("PASS · invoice capture, segregated releases, GL, expenses, remittance and signed close")

@@ -1,18 +1,34 @@
 """Sign up and close April through Tallyline, the bank, Files and manager review."""
 import csv
+import os
+from contextlib import ExitStack
 
-from playwright.sync_api import expect, sync_playwright
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import Error, expect, sync_playwright
 
 from career_browser import check, click, complete, record
+from scripts.check import test_server as local_server
 from test_assistants import verify_suggestion
 from test_desktop import desktop, screenshot, submit
 from test_finance import OFFICE, OPERATIONS, RETURN, TRAVEL, VARIANCE
 
 
+def audit_screen(page, selector):
+    results = Axe().run(page, context=selector)
+    failures = {v["id"]: [(node["target"], node["failureSummary"]) for node in v["nodes"][:3]]
+                for v in results.response["violations"]}
+    assert not failures, failures
+
+
 def payables(page):
-    record(page, "bills", "AP-302")
+    page.locator("#deskNav [data-page=bills]").press("Enter")
+    expect(page.locator("#deskMain")).to_be_focused()
+    page.locator('.desk-row[data-id="AP-302"]').press("Space")
+    check(page, "AP-302")
+    audit_screen(page, "#deskMain")
     verify_suggestion(page, "Crossfoot", "Check for a duplicate invoice for AP against the portal.",
-                      "The invoice reference is SUP-4091 on the forwarded copy.", shot="crossfoot")
+                      "The invoice reference is SUP-4091 on the forwarded copy.", shot="crossfoot", audit=audit_screen)
     record(page, "bills", "AP-302")
     submit(page, "Void duplicate", original="AP-301")
     check(page, "Void")
@@ -119,9 +135,17 @@ def month_end(page):
     expect(page.locator("#eodCoaching")).to_contain_text("AI collaboration this week · 10/10")
 
 
-if __name__ == "__main__":
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
+def test_accounting_browser(monkeypatch):
+    with ExitStack() as stack, sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        except Error as exc:
+            if "executable doesn't exist" in str(exc).lower() and not os.getenv("CI"):
+                pytest.skip("Install Playwright Chromium to run the accounting journey")
+            raise
+        if not os.getenv("TEST_BASE_URL"):
+            env = stack.enter_context(local_server())
+            monkeypatch.setenv("TEST_BASE_URL", env["TEST_BASE_URL"])
         with desktop(browser, "accountant") as page:
             payables(page)
             reconcile(page)
@@ -130,3 +154,7 @@ if __name__ == "__main__":
             month_end(page)
         browser.close()
     print("PASS · five Tallyline approvals, both Crossfoot corrections and a balanced April close")
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q", "-s"]))
