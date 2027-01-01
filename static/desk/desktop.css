@@ -209,6 +209,17 @@
 .desk-avatar.color-3 { background: #d8f0ee; color: #145f5e; }
 .desk-avatar.color-4 { background: #f9e2e5; color: #9c3e4a; }
 .desk-detail .desk-copy { font-size: 14px; line-height: 1.72; }
+.desk-console {
+  background: #142b3c;
+  color: #e0f8f0;
+  font: 13px/1.75 ui-monospace, monospace;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px 18px;
+  margin: 0;
+}
+.desk-console code { font: inherit; color: inherit; }
 .desk-copy a { text-decoration: underline; color: var(--accent); }
 .desk-actions, .desk-links { gap: 8px; flex-wrap: wrap; }
 .desk-links:empty, .desk-actions:empty { display: none; }

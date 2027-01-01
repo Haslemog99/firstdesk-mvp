@@ -139,6 +139,7 @@ async function openAtt(i){
 }
 function closeCiPanel(){document.getElementById('cip').classList.remove('on');closeModalA11y('cip')}
 async function openCiPanel(){
+  if (window.desk?.space?.role_desk && cc === 'developer') return desk.open('ci');
   const m=document.getElementById('cip');if(!m)return;
   m.classList.add('on');openModalA11y('cip');
   try{
@@ -153,6 +154,7 @@ async function openCiPanel(){
 // and load its data. Used by the desktop icons so SIEM / Jira / Sheets etc.
 // always show their own tab instead of just toggling the same window.
 function openToolTab(tab){
+  if (window.desk?.space?.role_desk && cc === 'developer') return desk.open('board');
   if (window.desk?.space?.role_desk && cc === 'accountant') {
     const views = {bank: 'bank', invoices: 'sales', journals: 'ledger', tb: 'reports', bs: 'reports', pnl: 'reports'};
     return desk.open(views[tab] || 'ledger');

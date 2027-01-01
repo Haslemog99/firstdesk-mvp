@@ -278,8 +278,14 @@ _STUDY_GUIDES: dict[str, dict] = {
              "why": "Review comments aren't personal — address them or explain why not."},
         ],
         "tools": [
-            {"name": "Jira", "what": "The ticket board.",
-             "your_job": "Pick up by priority, move the card as you actually progress, comment what you did."},
+            {"name": "Branchline", "what": "The sprint board and Support inbox.",
+             "your_job": "Replay the reported basket, reproduce the issue and link the fix."},
+            {"name": "Repository", "what": "Branches, code, tests and pull requests.",
+             "your_job": "Edit the expression in pence and request review. Check Splice against the ticket."},
+            {"name": "Build history", "what": "Pipeline stages and logs for each commit.",
+             "your_job": "Find the failed job and wait for a passing build and QA approval."},
+            {"name": "Operations", "what": "Deployments, alerts and change records.",
+             "your_job": "Request rollback approval, verify recovery and publish the incident review."},
         ],
         "day_one": [
             "Read the ticket fully — including comments — before starting.",
@@ -477,7 +483,7 @@ _LEVEL_HINTS: dict[str, list[str]] = {
         "If a number looks too good, check how it was measured.",
     ],
     "developer": [
-        "Read the whole ticket, comments included, before you start.",
+        "Check the Support report and replay the basket in Branchline.",
         "Keep In Progress to 1–2 tickets. Finish before you start something new.",
         "Blocked? Say so on the ticket today, not tomorrow.",
     ],

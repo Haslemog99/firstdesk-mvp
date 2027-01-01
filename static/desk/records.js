@@ -79,8 +79,12 @@ export function askAssistant(desk, surface) {
   return trigger;
 }
 
-function recordDetails(desk, row, back, extra) {
+function recordDetails(desk, row, back, config) {
   const fields = {...row.fields};
+  const extra = config.detail?.(desk, row, fields);
+  if (extra && config.presented) {
+    for (const key of config.presented) delete fields[key];
+  }
   const content = row.kind === 'document' ? fileContent(fields) : null;
   if (content) {
     delete fields.content;
@@ -166,7 +170,7 @@ export function records(desk, config) {
       layout.classList.remove('reading');
       selected = desk.selection = '';
     }, 'desk-back');
-    detail.replaceChildren(row ? recordDetails(desk, row, back, config.detail?.(desk, row)) :
+    detail.replaceChildren(row ? recordDetails(desk, row, back, config) :
       empty('No matching records', config.hint || 'Change the filter or clear the search.'));
     detail.scrollTop = 0;
   }

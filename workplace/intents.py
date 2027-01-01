@@ -113,6 +113,12 @@ def apply(w, raw, offered, *, automatic=False):
         brief = PROMPTS[actor]
         if actor == "teammate":
             brief += f" I'm checking {PRIORITIES[w.career][1]}."
+            if w.career == "developer" and row["id"] == "BUG-301":
+                title = "Support update · BUG-301"
+                brief = "Support needs the verified charge for HD-642. Flag any risk to the demo before the deadline."
+            if w.career == "developer" and row["id"] == "BUG-318":
+                title = "Migration replay · BUG-318"
+                brief = "Confirm who will retest R-42 before we release the migration."
         if actor == "director" and row["kind"] == "bill":
             title = f"BACS release update · {row['id']}"
             brief = "Confirm the release status, any payment holds and when the batch will be ready."

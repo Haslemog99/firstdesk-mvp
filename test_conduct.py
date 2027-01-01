@@ -73,12 +73,22 @@ def channels():
         user.post("/api/workspace/message", user.command(person="manager",
                   text=f"{minutes['id']} is blocked. I'll follow up at 15:00."))
         assert user.get("/api/score")["professionalism"]["count"] == 9
-        user.advance()
-        assert not user.get("/api/score")["professionalism"]["missed"]
-        for _ in range(3):
+        for ref in ("BUG-301", "DEP-302", "QA-303", "INC-304"):
+            due = user.row(ref)["due"]
+            with patch.object(app, "_sim_clock", return_value={"sim_time": "16:55"}):
+                user.refresh()
+                assert any(m["person"] == "manager" and ref in m["content"]
+                           and f"missed the {due} update" in m["content"] for m in user.space["messages"])
+                assert user.get("/api/score")["professionalism"]["missed"] == 1
             user.advance()
+            if user.space["day"] < 5:
+                assert not user.get("/api/score")["professionalism"]["missed"]
+        assert not peer.get("/api/score")["professionalism"]["missed"]
         final = user.post("/api/simulation/review")
-        assert final["day"] == 5 and not final["professionalism"]["missed"]
+        assert user.row(minutes["id"])["delay_flagged"]
+        # The student reported the meeting action, then skipped four
+        # independent Branchline deadlines without updating the lead.
+        assert final["day"] == 5 and final["professionalism"]["missed"] == 4
         assert "before the deadline" in str(final["professionalism"]["examples"])
         points = sum(v for v in final["dimensions"].values() if v is not None)
         assert final["total_score"] == round(points * 100 / 90)

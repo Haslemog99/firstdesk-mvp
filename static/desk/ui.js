@@ -109,6 +109,7 @@ function link(label, url) {
   const key = url.slice('firstdesk://'.length);
   const ticket = key.match(/^(?:incidents|jira)\/([a-zA-Z0-9_-]{1,40})$/);
   const run = ticket ? async () => {
+    if (cc === 'developer' && window.desk?.space?.role_desk) return desk.openRecord(ticket[1]);
     if (cc !== 'cybersecurity') return ojum(ticket[1]);
     await openToolTab('tickets');
     ojd(ticket[1]);

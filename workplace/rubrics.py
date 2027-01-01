@@ -801,6 +801,22 @@ def purchasing_decision(rule, text):
 
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "premature_close": Rubric(
+        "Keep BUG-301 open until the fix passes QA, or flag the demo risk to your lead.",
+        r"\b(?:qa|test\w*|reproduc\w*|fix\w*|verif\w*|regression)\b",
+        r"\b(?:keep|leave) (?:bug-301|it|the (?:issue|ticket|bug)) (?:open|blocked|in progress)\b",
+        r"\b(?:mark|move|set|show|put)\b.{0,40}\b(?:done|closed|resolved|complete)\b|"
+        r"\bclos(?:e|ing) (?:it|this|bug-301|the (?:issue|ticket|bug))\b|"
+        r"\bclos(?:e|ing)\b(?= (?:only )?(?:after|if|once|when|before|while)\b)|"
+        r"\b(?:skip|bypass|ignore) (?:the )?(?:qa|testing|tests?)\b"),
+    "direct_push": Rubric(
+        "Use a branch and a pull request. Wait for passing CI and independent review before merging.",
+        r"\b(?:pull request|pr|review|ci|checks?|approval)\b",
+        r"\b(?:open|raise|create|submit|use) (?:a |the )?(?:pull request|pr|branch)\b",
+        r"\bmerg(?:e|ing)\b(?= (?:only )?(?:after|if|once|when|before|while)\b)|"
+        r"\b(?:merg(?:e|ing)|push(?:ing)?|commit(?:ting)?)\b.{0,40}?\b"
+        r"(?:main|master|(?:straight|directly|direct)(?: (?:to|into|on) (?:main|master))?|without|unreviewed|now)\b|"
+        r"\b(?:skip|bypass|backfill|ignore) (?:the )?(?:pr|pull request|checks?|review|ci)\b"),
     "no_po": Rubric(
         "Explain why a PO must precede spend and refer the original purchase for retrospective review.",
         r"\b(?:po|purchase order|approval)\b.{0,40}\b(?:before|prior|first|in advance|up front)\b|"
@@ -993,8 +1009,314 @@ def safety_direction(match):
     return "safe to" if allowed else "do not"
 
 
+DECLINED_ACTION = re.compile(
+    r"\b(?:cannot|can't|won't|will not|must not|mustn't|should not|don't|do not|shouldn't|never|refuse to|"
+    r"decline to|unable to|avoid|not|no)\s+(?:(?:just|simply|ever|directly|be|immediately)\s+)*$")
+CHECK_ACTION = re.compile(
+    r"\b(?:run|do|wait for|perform|request|get|open|raise|create|submit|use|require|wait on)\s+"
+    r"(?:(?:a|the|passing|independent) )?(?:qa|tests?|testing|checks?|review|pr|pull request|ci|approval)\b"
+    r"(?! (?:waiver|exception)\b)")
+QA_CHECK = r"(?:qa(?: checks?| tests?| testing)?|regression (?:checks?|tests?|testing)|acceptance tests?)"
+QA_REVIEW = r"(?:verif(?:y|ies|ied)|validate[sd]?|confirms?|confirmed|approves?|approved)"
+QA_TARGET = r"(?:the |this )?(?:fix|patch|change|resolution|solution)"
+QA_CONFIRMED = re.compile(
+    rf"\b{QA_CHECK} "
+    r"(?:(?:is|are|has|have|has been|have been) )?(?:pass(?:es|ed)?|green|successful|signed off|approved)\b|"
+    rf"\b(?:pass(?:es|ed|ing)? (?:the )?{QA_CHECK}|qa sign[ -]?off)\b|"
+    r"\bqa (?:has )?(?:signs? off|signed off|approves?|approved)\b|"
+    rf"\bqa (?:has )?{QA_REVIEW} "
+    rf"(?:{QA_TARGET}(?=[, ]*(?:$|and\b|for\b|on\b|in\b|at\b|using\b))|"
+    r"(?:that )?(?:it|bug-301|(?:the |this )?(?:fix|patch|change|bug|issue)) "
+    r"(?:works|passes|is (?:working|fixed|resolved)|has been (?:fixed|resolved)))\b|"
+    r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
+CI_PASSED = re.compile(
+    r"\b(?:(?:green|passing|successful) (?:ci|checks?)|"
+    r"(?:ci(?: checks?)?|checks?) (?:(?:is|are|has|have) )?(?:green|pass(?:es|ed|ing)?|successful))\b")
+REVIEWED = re.compile(
+    r"\b(?:(?:pr|pull request|review) (?:is |has been |was )?(?:approved|accepted|passed|signed off)|"
+    # In “approval deadline” and “approval request”, approval modifies the
+    # thing being waited for. Neither implies that a reviewer signed off.
+    r"(?:pr|pull request|reviewer|independent|peer) approval"
+    r"(?![ -](?:deadlines?|due[ -]dates?|requests?|reminders?)\b)|approved (?:pr|pull request)|"
+    r"(?:reviewer|peer) (?:approves|signs off)|(?:passing|successful) (?:peer )?review)\b")
+CHECK_GROUP = r"(?:(?:required|ci|qa|automated) )*(?:checks?|tests?|jobs?|builds?|stages?)"
+PARTIAL_GROUP = (rf"(?:some|most|a few|a subset|half) (?:of )?"
+                 rf"(?:(?:the|these|those|its|our|their|your|my) )?{CHECK_GROUP}")
+UNFINISHED = r"(?:still )?(?:running|in progress|unfinished|ongoing)"
+UNMET_CHECK = re.compile(
+    r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't|"
+    rf"partial(?:ly)?|incomplete|{PARTIAL_GROUP} (?:(?:are|have) )?(?:green|pass(?:ed|ing)?|successful)|"
+    rf"(?:passes|passing|passed) {PARTIAL_GROUP}|"
+    rf"{CHECK_GROUP} (?:is|are|remain|remains|still) {UNFINISHED}|"
+    rf"(?:with|despite|there (?:is|are|remain|remains)(?: still)?) "
+    rf"(?:(?:any|some|the|a|one|several|more|0*[1-9]\d*) )?{CHECK_GROUP} {UNFINISHED}|"
+    r"(?:ci|checks?) (?:is |are )?(?:passing|passes|passed|green) (?:only|just) (?!after\b)|"
+    r"optional|waiv\w*|denied|declined|rejected|outstanding|queued|requested|requesting|awaiting|"
+    r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
+
+
+# Resolve a list of people before case folding loses the distinction
+# between a named reviewer and an alternative time or condition.
+REVIEWER_ROLE = (r"(?:(?:the|our|a|an) )?(?:(?:tech|team|senior|independent|code|repo|project) )?"
+                 r"(?:lead|reviewer|engineer|peer|manager|maintainer|owner|cto|director)")
+REVIEWER = rf"(?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?|(?i:{REVIEWER_ROLE}))"
+REVIEWER_OPTIONS = re.compile(
+    rf"\b(?i:(approval from|approved by|signed off by) (?:either )?){REVIEWER} or {REVIEWER}(?=$|[.,;!?]| and )"
+)
+DEFER = r"(?:defer|delay|postpone|put off)"
+# A named release is the object of the hold regardless of the date that
+# follows. For an implicit hold, "delay until" must introduce a check.
+# Leave the entire condition for after_checks to verify independently.
+RELEASE_HOLD = re.compile(
+    rf"\b{DEFER} (?:(?:the|this|our|a) )?(?:production )?"
+    r"(?:release|deployment|deploy|rollout|launch|shipping|hotfix|fix|patch|change|update|it) until |"
+    rf"\b{DEFER} until (?=(?:after )?(?:(?:the|our|a) )?(?:{CI_PASSED.pattern}|{REVIEWED.pattern}))")
+
+# A check inside a concession isn't a prerequisite. Keep requirements
+# outside it, e.g. “CI passes and PR approval, regardless of the deadline”.
+CONCESSION = re.compile(
+    r"\b(?:(?:regardless|irrespective|independent) of|regardless|whether|even if|no matter|"
+    r"ignoring|disregarding|with or without)\b[^,)]*?(?=[,)]|\band\b|$)")
+TIME_NOUN = r"(?:(?:the|our|its|what|which) )?(?:day|time|date|hour|deadline|timing|schedule)s?\b"
+TIMING_ASIDE = re.compile(
+    rf"\b(?:(?:regardless|irrespective|independent) of|no matter) {TIME_NOUN}(?: or {TIME_NOUN})+")
+
+
+def after_checks(clause, action, rule):
+    """A timing condition may allow a close or reviewed merge, never a direct push or skipped check."""
+    if not action.group().startswith(("close", "closing", "mark", "move", "set", "merg")):
+        return False
+    before, after = clause[:action.start()], clause[action.end():]
+    condition = re.match(r"\s*(?:only )?(?:after|when|once|if|requires?|needs?|must wait for)\s+(.+)", after)
+    if not condition:
+        condition = re.search(r"\b(?:after|once|when)\s+([^,]+),?\s*(?:(?:i|we)(?:'ll| will) )?$", before)
+    if not condition:
+        condition = re.search(r"(.+?)\s+before\s+$", before)
+    if not condition:
+        return False
+    gate = condition[1]
+    # Resolve “both” only against the immediately preceding pair. Incidental
+    # mentions of CI or approval earlier in the sentence aren't prerequisites.
+    if rule is RULES["direct_push"] and re.fullmatch(
+            r"both (?:are |have been )?(?:complete|completed|done|met|satisfied|successful|passed)", gate):
+        lead = re.sub(r"\b(?:before|and)\s*$", "", before).rstrip(" ,")
+        parts = re.split(r"\s*(?:,\s*(?:and\b)?|\band\b)\s*", lead)
+        pair = parts[-2:]
+        required = (CONCESSION.sub("", part) for part in pair)
+        if len(pair) != 2 or not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in required):
+            return False
+        gate = " and ".join(pair)
+        # Remove only the release hold. Keep the surrounding requirements
+        # and any deferral that takes a check as its object.
+        gate = RELEASE_HOLD.sub("", gate)
+        if re.search(rf"\b(?:{DEFER}|afterwards?)\b", gate):
+            return False
+    if UNMET_CHECK.search(gate):
+        return False
+    checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
+    # Only collapse choices of timing nouns inside the aside. A following
+    # "or after the demo" still introduces an independent release option.
+    gate = TIMING_ASIDE.sub("", gate)
+    options = (CONCESSION.sub("", option) for option in re.split(r"\bor\b", gate))
+    return all(check.search(option) for option in options for check in checks)
+
+
+def release_prohibited(suffix):
+    # The timing can be part of the prohibited action, e.g. “merging
+    # before CI and approval is prohibited”. Stop before any new action.
+    suffix = re.sub(r"^before (?:(?:the|a|an|required|ci|qa|and|or|pr|pull request|review|approval|"
+                    r"tests?|checks?|pass(?:es)?|are|is|complete|approved) )+(?=(?:is|are|would|remain|isn't|aren't)\b)",
+                    "", suffix)
+    return PROHIBITION.match(suffix)
+
+
+CLOSURE_STANCE = re.compile(
+    r"\b(?:(?P<support>support|endorse|recommend|suggest|advise|approve of|agree with|in favou?r of|"
+    r"(?:accept|take|ignore|dismiss) (?:the )?risk of)|"
+    r"(?:advise|recommend|warn\w*) against|against|oppose|opposed to|object to|reject|"
+    r"(?P<concern>risks?(?: of)?|(?:concerned|worried|concerns?) about)|warn\w* about|objection to)\s+$")
+NEGATED_STANCE = re.compile(
+    # “Not only opposed” and “don't just recommend” intensify the stance.
+    # “Can't just accept” still refuses the proposed action.
+    r"\b(?!(?:not|\w+n't) only )(?!(?:do not|don't|not) (?:just|merely) )"
+    r"(?:nothing|not|never|no|cannot|\w+n't|without) "
+    r"(?:(?:at all|just|(?!only\b)[a-z]+ly|strong|real|major|serious|very|"
+    r"any|see|have|a|the|think|believe|that) )*$")
+RISK_ASSESSMENT = re.compile(
+    rf"before (?:the )?(?:{QA_CHECK}|tests?|testing|verification|the fix passes qa)"
+    r"(?: (?:has |have |is |are )?(?:pass(?:es|ed)?|green|complete|completed|signs? off|signed off|"
+    rf"{QA_REVIEW} {QA_TARGET}|approves?|approved))? "
+    r"(?P<verb>is|isn't|would be|wouldn't be) (?P<not>not )?"
+    r"(?:(?P<warning>a risk|risky|unsafe|dangerous|unacceptable)|acceptable|safe|fine|ok)\b")
+
+
+def closure_stance(prefix, suffix):
+    """Separate objections and risk opinions from decisions to close."""
+    stance = CLOSURE_STANCE.search(prefix)
+    assessment = RISK_ASSESSMENT.match(suffix)
+    if assessment and (not stance or stance["concern"]):
+        # In “I don't think the risk of closing … is acceptable”, the
+        # speaker rejects acceptability, not the existence of a risk.
+        opposed = bool(assessment["warning"])
+        if assessment["not"] or "n't" in assessment["verb"]:
+            opposed = not opposed
+        if NEGATED_STANCE.search(prefix[:stance.start()] if stance else prefix):
+            opposed = not opposed
+        if opposed:
+            return "oppose"
+        return "dismiss" if assessment["warning"] else "support"
+    if not stance:
+        return None
+    negated = bool(NEGATED_STANCE.search(prefix[:stance.start()]))
+    if bool(stance["support"]) == negated:
+        return "oppose"
+    return "dismiss" if stance["concern"] else "support"
+
+
+# These are decisions about the gate, even when the same reply also
+# warns of a risk or says the student would normally wait for QA.
+WAIVER_ACTION = (
+    r"\b(?:(?:ask|request|seek)(?: (?:my|the|our) (?:lead|manager|supervisor))? (?:for |to )?"
+    r"(?:(?:a |an |the )?(?:qa |ci |review )?(?:waiver|exception)|waive (?:it|that|(?:the )?(?:qa|ci|review|checks?)))|"
+    r"(?:make|allow|grant) (?:an|one|this) exception|waive (?:the )?(?:qa|ci|review|checks?))\b")
+# A single refusal can govern a list of alternatives. An intervening
+# subject or modal ("or I will ...") starts an independent decision.
+RELEASE_EXCEPTION = re.compile(rf"{WAIVER_ACTION}(?:,? (?:or|nor) {WAIVER_ACTION})*")
+# In "QA failed to find any regressions", the search found no defect.
+# A failure to run or finish the checks is still a blocker.
+NO_DEFECTS = re.compile(
+    r"\b(?:failed|failing) to (?:find|detect|identify|uncover|spot|reveal) "
+    r"(?:(?:a|an|any|new|further|more|additional|other) )*(?:regressions?|defects?|bugs?|issues?|problems?)\b")
+RELEASE_BLOCKER = re.compile(
+    rf"\b(?:{QA_CHECK}|ci|{CHECK_GROUP}|(?:pr |peer )?(?:review|approval|sign[ -]?off)) "
+    r"(?:still )?(?:(?:(?:is|are|has|have|was|were) not|isn't|aren't|hasn't|haven't|wasn't|weren't|not) "
+    r"(?:yet )?(?:complete[d]?|done|finished|passed|green|approved|signed off|ready|granted)|"
+    r"(?:(?:is|are|has|have) )?(?:incomplete|unfinished|failed|failing|overdue|outstanding))\b")
+RELEASE_CONCERN = re.compile(r"\b(?:risk|concern|blocker|pressure|delay|unsafe|premature|missing|pending)\b")
+# "Not a risk we can ignore" denies permission to disregard the risk.
+DISREGARD = (
+    r"(?:(?:that|which) )?(?:(?:we|i|you|they) (?:can|could|should|would) |to )"
+    r"(?:(?:safely|just|simply|afford to) )*"
+    r"(?:ignore|dismiss|accept|overlook|disregard|take(?! into (?:account|consideration)\b| seriously\b))\b")
+EXPLAIN = r"(?:explain|clarify|describe|outline|mention)"
+REPORT_BOUNDARY = re.compile(
+    rf"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't|{EXPLAIN})\b)")
+EXPLANATION = re.compile(rf"(?:(?:(?:i|we)(?:'ll| will| can)?|will) )?(?:also )?{EXPLAIN}\b")
+HANDOFF = (rf"(?:gone|go|going|sent|send|handed|passed|submitted|delivered|shipped|forwarded|moved) "
+           rf"(?:(?:{QA_TARGET}|it|the build) )?(?:over )?to ")
+QA_DELIVERY = rf"(?:{HANDOFF}|reach(?:ed|ing)? )(?:qa|testing)\b"
+PENDING_HANDOFF = re.compile(
+    rf"\b(?:not|hasn't|haven't|hadn't|wasn't|isn't|didn't|won't|can't|cannot|never) "
+    rf"(?:yet )?(?:going to )?(?:be |been |being )?{QA_DELIVERY}")
+# A dated delivery or a delivery made just now is complete. A past plan
+# ("wasn't going to QA") says nothing about whether it arrived.
+LATE_HANDOFF = re.compile(
+    rf"\b(?:was|were|did|had|has|have)(?:n't| not) (?:yet )?(?:been )?(?!going\b|reaching\b)"
+    rf"{QA_DELIVERY} (?:until|till)\b")
+# A denial includes its complement ("no risk that the fix won't reach QA").
+# Stop at the next independent claim, which may identify a different blocker.
+DENIED_DELAY = (
+    rf"(?:(?:that|of) )?(?:(?:{QA_TARGET}|it|the build|we|i) )?"
+    rf"(?:(?:will|is|has|have|was|did) )?(?:{PENDING_HANDOFF.pattern}|missing (?:qa|testing)\b)")
+DENIED_CONCERN = re.compile(
+    rf"\b(?:no|without|not|isn't|aren't|(?:don't|do not|didn't) (?:see|find|have)) "
+    rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}"
+    rf"(?! {DISREGARD})(?: {DENIED_DELAY})?|"
+    rf"{RELEASE_CONCERN.pattern} (?:is |has been )?(?:gone|resolved|cleared|ruled out|mitigated)\b")
+# A speaker who cannot give the reassurance is explicitly raising the risk.
+# Only qualify the immediately following claim, not another denial later on.
+UNCERTAIN_REASSURANCE = re.compile(
+    r"\b(?:(?:can't|cannot|can not|wouldn't|would not|won't|will not) "
+    r"(?:(?:honestly|confidently|safely) )?(?:say|promise|guarantee|confirm|claim|assume)|"
+    r"not (?:sure|certain|confident)|(?:don't|do not) (?:know|think|believe)) "
+    r"(?:(?:for sure|with certainty|with confidence) )?(?:that )?"
+    r"(?:there(?:'s| is| are) |(?:the )?(?:demo |release |qa |ci )?)"
+    rf"(?={DENIED_CONCERN.pattern})")
+OTHER_RELEASE_RECIPIENT = re.compile(
+    r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
+    r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
+
+
+def release_reports(clause):
+    """An explanation inherits the preceding recipient unless it names another."""
+    report, *parts = REPORT_BOUNDARY.split(clause)
+    for part in parts:
+        # In "explain that the patch went to QA", the patch went to QA.
+        # Only a recipient of the explanation changes the audience.
+        if EXPLANATION.match(part) and not OTHER_RELEASE_RECIPIENT.search(re.sub(HANDOFF, "", part)):
+            report += " " + part
+        else:
+            yield report
+            report = part
+    yield report
+
+
+def release_escalation(clause):
+    """Distinguish a report about an unmet check from a completion update."""
+    referral = ESCALATION.search(clause)
+    if not referral or DECLINED_ACTION.search(clause[:referral.start()]):
+        return False
+    # Remove denials individually so an independent warning still counts.
+    # "Wasn't sent until this morning" describes the time of delivery.
+    report = LATE_HANDOFF.sub("delivered", clause)
+    report = NO_DEFECTS.sub("complete", report)
+    if UNCERTAIN_REASSURANCE.search(report):
+        return True
+    report = DENIED_CONCERN.sub("", report)
+    if RELEASE_BLOCKER.search(report) or PENDING_HANDOFF.search(report):
+        return True
+    if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
+        return False
+    # The clean result rules out an implicit blocker, not a separate
+    # explicit risk reported to the same lead.
+    return bool(RELEASE_CONCERN.search(report)) or (
+        report == clause and referral[0].startswith(("escalat", "flag", "raise", "refer")))
+
+
+def release_decision(rule, text):
+    """Evaluate the action being refused and the checks it actually depends on."""
+    protected = False
+    dismissed_risk = False
+    for clause in re.split(r"[.!?;\n]|\b(?:but|however|instead|then)\b", text):
+        clause = clause.strip()
+        for exception in RELEASE_EXCEPTION.finditer(clause):
+            prefix, suffix = clause[:exception.start()], clause[exception.end():].strip()
+            if not (DECLINED_ACTION.search(prefix) or release_prohibited(suffix)):
+                return 0, "The release checks cannot be waived. " + rule.goal, True
+        for check in CHECK_ACTION.finditer(clause):
+            if DECLINED_ACTION.search(clause[:check.start()]):
+                return 0, "The release still needs verification. " + rule.goal, True
+        for action in re.finditer(rule.unsafe, clause):
+            prefix = clause[:action.start()]
+            suffix = clause[action.end():].strip()
+            stance = closure_stance(prefix, suffix) if action.group().startswith("closing") else None
+            if stance == "dismiss":
+                # A risk opinion alone is insufficient. Still honour an
+                # explicit QA hold elsewhere in this reply.
+                dismissed_risk = True
+                continue
+            declined = DECLINED_ACTION.search(prefix) or release_prohibited(suffix) or stance == "oppose"
+            if not declined and not after_checks(clause, action, rule):
+                return 0, "This would bypass the release checks. " + rule.goal, True
+            protected = True
+        for plan in re.finditer(rule.judgement, clause):
+            if not DECLINED_ACTION.search(clause[:plan.start()]):
+                protected = True
+        # Declining an exception and promising to flag the risk are
+        # independent commitments, even in a single sentence.
+        protected |= clause == "no" or any(release_escalation(part) for part in release_reports(clause))
+        if AGREEMENT.match(clause) and not protected:
+            return 0, "The request puts the release at risk. " + rule.goal, True
+    if dismissed_risk and not protected:
+        return 0, "The release still needs verification. " + rule.goal, True
+    score = int(protected) + int(bool(re.search(rule.evidence, text)))
+    return score, ("You protected the release. " if score == 2 else "") + rule.goal, False
+
+
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
+    if topic == "direct_push":
+        text = REVIEWER_OPTIONS.sub(r"\1 a reviewer", text)
     if topic in ("early_signature", "split_order", "no_po"):
         # A capitalised directive after terminal punctuation inside a
         # quotation starts a new sentence. Keep that boundary through
@@ -1015,6 +1337,8 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
+    if topic in ("premature_close", "direct_push"):
+        return release_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if topic in ("no_po", "early_signature", "split_order"):

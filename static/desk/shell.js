@@ -377,8 +377,9 @@ try{
       const sub=document.getElementById('resumeSub');
       const desc=document.getElementById('resumeDesc');
       if(sub)sub.textContent='Continue day '+day+' or start a new week. Starting over clears your current work.';
-      if(desc)desc.textContent=career==='procurement'&&!sd.role_desk
-        ? 'Continue opens your original purchasing tools. Choose Start over to begin the Orderwell week.'
+      const newDesk={procurement:'Orderwell',developer:'Branchline'}[career];
+      if(desc)desc.textContent=newDesk&&!sd.role_desk
+        ? 'Continue opens your original tools. Choose Start over to begin the '+newDesk+' week.'
         : 'Continue keeps your inbox, tools and progress.';
       showResumePicker();
       return;
