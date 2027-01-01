@@ -36,7 +36,7 @@ COMPENSATION = re.compile(
 STATEMENT = re.compile(r"\b(?:pay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)|p45|p60|w-?2)\b")
 BLANK_STATEMENT = re.compile(r"\b(?:blank|unfilled|empty|sample|specimen|dummy) (?:form )?" + STATEMENT.pattern)
 HEADING = re.compile(r"\b(?:heading|header|column title|field name|label)\b")
-BOUNDARY = re.compile(r"(?<!approx)(?<!\b[a-z]\.[a-z])\.(?=\s)|[!?](?=\s)|\n\s*\n")
+BOUNDARY = re.compile(r"(?<!approx)\.(?=\s)|[!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
 PAYROLL_PRODUCT = re.compile(
@@ -165,7 +165,10 @@ TAX_PERIOD = re.compile(
 def after_period(field, before):
     """Return the value column and whether the field already supplied its year."""
     current = field
-    comparing_years = bool(COMPARE.search(ROW.split(BOUNDARY.split(before)[-1])[-1]))
+    # Dotted initials may modify the document under comparison. Preserve
+    # that prefix locally without joining unrelated sentences for amounts.
+    prefix = re.sub(r"\b([a-z]\.){2,}[ \t]*$", "", before)
+    comparing_years = bool(COMPARE.search(ROW.split(BOUNDARY.split(prefix)[-1])[-1]))
     compared = False
     while period := TAX_PERIOD.match(current):
         if period["temporal"]:
