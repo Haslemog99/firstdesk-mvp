@@ -63,8 +63,9 @@ FICTIONAL_WORKER = re.compile(
     r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?|"
     r"(?:worked )?(?:examples?|scenarios?|cases?))\b(?:'s)?|\bworked example\b")
 TRAINING_SOURCE = re.compile(
-    r"\b(?:training|educational|instructional|example|practice) "
-    r"(?:guide|manual|material|materials|course|handbook|module|exercise|example|scenario|slides?|document)\b")
+    r"\b(?:(?:training|educational|instructional|example|practice) "
+    r"(?:guide|manual|materials?|course|handbook|module|exercise|example|scenario|slides?|document|worksheet)"
+    r"|(?:blank|empty|unfilled) worksheet)\b")
 TAX_OWNER = re.compile(
     r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
@@ -83,10 +84,11 @@ ESTIMATE = r"(?:estimated|expected|projected|hypothetical|forecast|predicted|pla
 # Only compare the same subject. "Actual results and planned next steps"
 # has two different subjects, so the first label still identifies a result.
 COMPARISON = r" (?:versus|vs\.?|and|or|compared (?:with|to)) "
+METRIC = r"[\w-]+(?: [\w-]+)*?"
 TRAINING_COMPARISON = re.compile(
     rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
-    rf"|\bactual (?P<metric>[\w-]+){COMPARISON}{ESTIMATE} (?P=metric)\b"
-    rf"|\b{ESTIMATE} (?P<estimate>[\w-]+){COMPARISON}actual (?P=estimate)\b")
+    rf"|\bactual (?P<metric>{METRIC}){COMPARISON}{ESTIMATE} (?P=metric)\b"
+    rf"|\b{ESTIMATE} (?P<estimate>{METRIC}){COMPARISON}actual (?P=estimate)\b")
 TRAINING_TOPIC = re.compile(rf"{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
 TRAINING_AUDIENCE = re.compile(
     rf"({TRAINING_SOURCE.pattern})(?: (?:written|prepared|created|designed|intended|made|developed|produced))?"
@@ -435,7 +437,9 @@ def instruction_marker(after, amount, continuation, heading):
         if TRAINING_SOURCE.search(part) or BLANK_STATEMENT.search(part):
             # A comparison within the topic can itself name amounts. Keep
             # unqualified "actual results" and separate results lines.
-            part = TRAINING_COMPARISON.sub("", TRAINING_AUDIENCE.sub(r"\1", part))
+            part = TRAINING_AUDIENCE.sub(r"\1", part)
+            # Retain the shared subject so an owner or confirmed result is still visible.
+            part = TRAINING_COMPARISON.sub(r"\g<metric>\g<estimate>", part)
             if not RESULT_HEADING.search(part):
                 part = TRAINING_TOPIC.sub("", part)
         if TAX_RESULT.search(part):

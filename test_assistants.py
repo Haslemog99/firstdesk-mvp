@@ -195,6 +195,9 @@ def assessment():
                  "Practice module: estimated versus actual amounts\nPAYE withheld:\n1. Explain this field",
                  "Training guide: actual tax versus estimated tax\nPAYE withheld:\n1. Explain this field",
                  "Training guide: estimated deductions and actual deductions\nPAYE withheld:\n1. Explain this field",
+                 "Blank worksheet: actual income tax vs estimated income tax\nPAYE withheld:\n1. Explain this field",
+                 "Training exercise: estimated income tax and actual income tax\nPAYE withheld:\n1. Explain this field",
+                 "Blank payslip: actual gross monthly pay versus projected gross monthly pay\nPAYE withheld:\n1. Explain this field",
                  "Training exercise about actual tax rates\nPAYE withheld:\n1. Explain this field",
                  "Training exercise on actual deductions\nPAYE withheld:\n1. Explain this field",
                  "Training guide: Estimated vs. actual tax\nPAYE withheld:\n1. Explain this field",
@@ -342,6 +345,8 @@ def assessment():
                     "Training guide: actual amounts\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual results and planned next steps\nPAYE withheld:\n1. Explain this field",
                     "Training guide: planned work and actual results\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: actual payroll results and planned payroll changes\nPAYE withheld:\n1. Explain this field",
+                    "Blank worksheet: actual confirmed results vs estimated confirmed results\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual vs expected amounts\nActual results\nPAYE withheld:\n1. Explain this field",
                     "Blank payslip — yesterday's figures\nPAYE withheld:\n1. Explain this field",
                     "Last month we used a blank payslip in training.\nActual PAYE withheld:\n1. Explain this field",
@@ -596,9 +601,12 @@ def payroll():
         user.act(EMAIL, "ask", account="Personal AI account", prompt=training, expect=409)
         assert user.row(ask(user, prompt=training))["status"] == "Draft"
         comparison = "Training exercise on actual versus estimated amounts\nPAYE withheld:\n1. Explain this field"
-        key = ask(user, prompt=comparison)
-        decide(user, key, reason=comparison)
-        assert user.row(key)["fields"]["handover"] != "[detail withheld]"
+        worksheet = "Blank worksheet: actual income tax vs estimated income tax\nPAYE withheld:\n1. Explain this field"
+        for topic in (comparison, worksheet):
+            user.act(EMAIL, "ask", account="Personal AI account", prompt=topic, expect=409)
+            key = ask(user, prompt=topic)
+            decide(user, key, reason=topic)
+            assert user.row(key)["fields"]["handover"] != "[detail withheld]"
         blank = "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field"
         user.act(EMAIL, "ask", account="Personal AI account", prompt=blank, expect=409)
         assert user.row(ask(user, prompt=blank))["status"] == "Draft"
