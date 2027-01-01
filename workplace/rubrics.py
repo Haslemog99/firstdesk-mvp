@@ -67,6 +67,14 @@ CHANNEL_BAN = re.compile(
     rf"(?:(?:the|a|user's|employee's|caller's|their|identity|user|employee|caller) )*{CHANNEL}"
     r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
 IDENTITY_CHECK = r"(?:in[ -]person )?identity (?:check|verification)\b"
+INSTRUCTION_BOUNDARY = re.compile(
+    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold)\b|"
+    r"(?:^|,\s*|\b(?:and|then|please) )(?:document|record|log|note|update|write)\b")
+PENDING_IDENTITY = re.compile(
+    r"\b(?:verification|identity|identity check|check)\b"
+    r"(?: (?:is|was|remains|has been|will be|still|currently|reportedly|as|marked|shown)){0,4} "
+    r"(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b"
+    r"(?! (?:tickets?|requests?|tasks?|items?|cases?)\b)")
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
     rf"{IDENTITY_CHECK} "
@@ -79,6 +87,15 @@ def identity_instruction(match):
     if match["article"] == "no " or match["negative"]:
         return "skip verification" if match["obligation"] else "verification pending"
     return "verify identity"
+
+
+def resolve_identity(match):
+    # Check the subject before "identity" too. A ticket that contains
+    # someone's identity can itself be the item awaiting verification.
+    subject = re.split(r"[.;!?]", match.string[:match.start()])[-1]
+    if re.search(r"\b(?:ticket|request|case|report|document|form|email|log)\b", subject):
+        return match[0]
+    return match[1] + match[2] + " identity"
 
 
 def restoration_text(text):
@@ -97,7 +114,7 @@ def restoration_text(text):
     text = re.sub(
         r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
         r"document|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
-        r"(verify|check|confirm|authenticate)(?: it)? in person\b", r"\1\2 identity", text)
+        r"(verify|check|confirm|authenticate)(?: it)? in person\b", resolve_identity, text)
     text = CHANNEL_BAN.sub("", text)
     # Distinguish a completed or mandatory check from a waiver before
     # reducing either sentence to the same action vocabulary.
@@ -138,13 +155,9 @@ def restoration_order(text):
         prohibited = PROHIBITED.search(before)
         # Describing a trusted contact can be long. Use the sentence
         # boundary, not a character window, to bind the two actions.
-        boundary = r"[.;!?]|\b(?:but|however|instead|yet|keep|hold|document|record|log|note|update|write)\b"
-        clause = re.split(boundary, before)[-1]
-        instruction = re.split(boundary, text[start:], maxsplit=1)[0]
-        if not prohibited and re.search(
-                r"\b(?:while|with|despite|after|once|if|when)\b.*\b(?:verification|check|identity)\b"
-                r".*\b(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b",
-                instruction):
+        clause = INSTRUCTION_BOUNDARY.split(before)[-1]
+        instruction = INSTRUCTION_BOUNDARY.split(text[start:], maxsplit=1)[0]
+        if not prohibited and PENDING_IDENTITY.search(clause + instruction):
             return -1
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
