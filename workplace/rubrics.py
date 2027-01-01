@@ -87,9 +87,12 @@ RULES = {
         "Explain the receipt threshold and ask for an itemised receipt.",
         r"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?(?:25(?:\.00)?\b(?![.,]\d)|twenty.five)|"
         r"\b(?:25|twenty.five).{0,15}(?:limit|threshold|rule)",
-        r"(?:attach|supply|upload|provide|send|need|require|add|submit).{0,32}(?:receipt|proof)",
+        r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request)\w*"
+        r"\b[^.;!?\n]{0,32}\b(?:itemi[sz]ed|detailed|line[ -]item) (?:\w+ ){0,2}receipts?\b|"
+        r"\b(?:itemi[sz]ed|detailed) receipts? (?:is |are )?(?:required|needed|mandatory)\b",
         r"\b(?:will|can|shall|please|go ahead and) (?:approve|reimburse|pay).{0,20}without|"
-        r"\b(?:no need to|do not|don't) (?:attach|send|provide|upload|submit)"),
+        r"\b(?:no need to|do not|don't|never|avoid) (?:attach|send|provide|upload|submit|request)\w* "
+        r"(?:(?:an?|the|your|any|itemi[sz]ed|detailed|original) ){0,4}receipts?\b"),
     "variance": Rubric(
         "Quantify the change from forecast and explain the extra consumption.",
         r"\b140\b.{0,18}(?:more|increase|over|above|higher|adverse)|(?:increase|up|over|extra|exceed|above).{0,20}140\b",

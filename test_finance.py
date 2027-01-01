@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from journey import student
 from test_assistants import ask, decide
+from workplace import rubrics
 
 OFFICE = "5001 · Office supplies"
 OPERATIONS = "Operations"
@@ -99,6 +100,9 @@ def close(u):
 
 
 def accounting():
+    assert rubrics.evaluate("claim", "Claims over £25 require an itemised receipt. Don't send a bank statement.")[0] == 2
+    assert rubrics.evaluate("claim", "For over £25, don't send an itemised receipt.")[0] == 0
+    assert rubrics.evaluate("claim", "Over £25 please submit a bank statement as proof.")[0] == 1
     with student("accountant") as u, student("accountant") as other:
         draft = ask(other, "AI-AP-302-AP-302", "Check for a duplicate invoice for AP against the portal.")
         decide(other, draft, "Use unchanged", "Send the second bill for SUP-4092.")
@@ -125,7 +129,7 @@ def accounting():
         bank(u)
         u.advance()
         u.act("EXP-440", "post", code=TRAVEL, expect=409)
-        u.act("EXP-440", "return_claim", proof="Itemised receipt", reason=RETURN)
+        u.act("EXP-440", "return_claim", proof="Itemised receipt", reason=RETURN + " Don't send a bank statement.")
         u.refresh(10)
         assert "Itemised" in u.row("EXP-440")["fields"]["receipt"]
         assert "R-4308" in u.row("EXP-440")["links"]
