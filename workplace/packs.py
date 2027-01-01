@@ -603,3 +603,28 @@ _MEETINGS: dict[str, dict[int, list[dict]]] = {
         }],
     },
 }
+
+
+# Existing simulations keep their original meeting brief and linked task.
+_DESK_MEETINGS = {
+    "accountant": {
+        1: [{
+            "id": "acc-d1-team",
+            "title": "Team meeting",
+            "sim_time": "14:00",
+            "points": 10,
+            "host_key": "manager",
+            "ask": "How many originals are cleared for payment? Which customer credits still need review?",
+            "prep": [
+                "Which supplier bill was duplicated and how much was at risk.",
+                "Crawford invoice status.",
+                "What you'll finish before close.",
+            ],
+            "opening": [
+                {"who": "manager", "text": "Quick round. Payables first, then Crawford. David, anything burning?"},
+                {"who": "teammate", "text": "VAT-exempt recode on Crawford is the one to watch. I'll back you if you have the £600 line."},
+                {"who": "manager", "text": "Over to you — where's the BACS run?"},
+            ],
+        }],
+    },
+}

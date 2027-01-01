@@ -64,7 +64,8 @@ def model_proposal():
 def validation():
     with student("accountant") as a:
         w = Workspace(app.workspaces_col.find_one({"_id": "sim_" + a.uid}))
-        row = w.rows("assignment")[0]
+        row, = w.linked(w.get("IT-101"), "assignment")
+        director, = w.linked(w.get("AP-302"), "assignment")
         key = row["id"]
         with w.acting("it"):
             for proposal in (
@@ -76,6 +77,7 @@ def validation():
                 {"action": "set_deadline", "record_id": key, "day": 1, "time": "09:00"},
                 {"action": "reassign", "record_id": key, "owner": "teammate"},
                 {"action": "request_update", "record_id": "ASK-foreign"},
+                {"action": "request_update", "record_id": director["id"]},
             ):
                 try:
                     intents.apply(w, proposal, intents.offers(w, "it"))

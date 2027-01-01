@@ -36,6 +36,9 @@ function showCoaching(feedback, ai, weekly, accuracy) {
     const period = weekly ? 'AI collaboration this week' : 'AI collaboration';
     box.append(reviewItem('h3', '', period + ' · ' + assessment.score + '/10'));
     for (const item of assessment.examples) {
+      if (item.assistant) {
+        box.append(reviewItem('div', 'eod-source', [item.assistant, item.source].filter(Boolean).join(' · ')));
+      }
       box.append(reviewItem('blockquote', '', '“' + item.quote + '”'), reviewItem('p', '', item.advice));
     }
   }

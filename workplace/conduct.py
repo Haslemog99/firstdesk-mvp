@@ -187,6 +187,12 @@ def record_communication(w, row, action, params):
     text = "\n".join(str(params[key]) for key in fields if params.get(key))
     if not text:
         return
+    if kind == "invoice" and action in ("chase", "credit"):
+        assess(w, text, "Email", person="client", ref=row["id"], external=True)
+        return
+    if kind == "expense" and action == "return_claim":
+        assess(w, text, "Chat", person=row["owner"], ref=row["id"], reply=True)
+        return
     role = row["fields"].get("_sender", row["owner"])
     if role == "you":
         role = "manager"

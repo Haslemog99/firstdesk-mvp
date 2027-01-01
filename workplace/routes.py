@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from tool_dispatch import require
-from . import comms, people
+from . import comms, finance, people
 from .scope import session_id, sim_id
 from .validation import SafeStr
 
@@ -54,6 +54,11 @@ def build_router(
 
     def office_view(w):
         view = w.public()
+        view["role_desk"] = w.state.get("role_desk", False)
+        if view["role_desk"] and w.career == "accountant":
+            view["finance"] = finance.statements(w.records)
+            view["finance"]["outstanding"] = finance.open_items(w)
+            view["finance"]["date"] = finance.DATES[w.day - 1]
         messages = list(
             memory_col.find({"session_id": session_id()}, {"_id": 0})
             .sort("ts", -1)

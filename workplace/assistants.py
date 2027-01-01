@@ -6,6 +6,7 @@ import re
 from tool_dispatch import choice, memo, operation, require
 from . import conduct
 from .engine import identifier
+from .finance_data import RECEIPT_THRESHOLD
 
 APPROVED = "Managed workspace"
 PUBLIC = "Personal AI account"
@@ -547,7 +548,7 @@ def onboard(w):
            "Keep confidential data out of personal tools. You can try a draft from mail, chat or a file.",
            record_id="POL-04")
     exercise(w, "Quill", "Draft an expense reply", "POL-01", ["content"],
-             "Please keep itemised receipts for claims over £50.", "£25", mistake="£50",
+             "Please keep itemised receipts for claims over £50.", f"£{RECEIPT_THRESHOLD}", mistake="£50",
              impact="Finance returned the claim. The wrong receipt threshold could leave expenses unsupported.",
              surface="inbox")
     exercise(w, "Quill", "Explain how to book leave", "POL-02", ["content"],
@@ -732,7 +733,8 @@ def review(workspace, day=None):
     graded = list(decisions.values())
     for key, draft in drafts.items():
         if key not in decisions:
-            graded.append({"_score": 0, "prompt": draft["prompt"],
+            graded.append({"_score": 0, "prompt": draft["prompt"], "assistant": draft.get("assistant"),
+                           "source": draft.get("source"),
                            "coaching": "You left this draft undecided. Check the source and send a decision."})
     score = round(sum(r["_score"] for r in graded) / len(graded), 1) if graded else None
     examples = sorted(graded, key=lambda r: r["_score"])
@@ -740,4 +742,5 @@ def review(workspace, day=None):
         examples = [examples[0], examples[-1]]
     return {"score": score, "assessed": bool(graded), "count": len(graded),
             "undecided": len(graded) - len(decisions),
-            "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"]} for r in examples]}
+            "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"],
+                          "assistant": r.get("assistant"), "source": r.get("source")} for r in examples]}

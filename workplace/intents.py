@@ -20,7 +20,7 @@ SOURCES = {
     "hr": {"handbook", "training"},
     "client": {"campaign", "feature", "order", "release"},
     "teammate": {"document", "issue", "build", "incident", "requisition", "campaign", "feature"},
-    "director": {"document", "campaign", "feature", "order", "release"},
+    "director": {"document", "campaign", "feature", "order", "release", "bill"},
 }
 PROMPTS = {
     "it": "Confirm sign-in and tell me which step worked. Leave passwords out of the update.",
@@ -113,6 +113,9 @@ def apply(w, raw, offered, *, automatic=False):
         brief = PROMPTS[actor]
         if actor == "teammate":
             brief += f" I'm checking {PRIORITIES[w.career][1]}."
+        if actor == "director" and row["kind"] == "bill":
+            title = f"BACS release update · {row['id']}"
+            brief = "Confirm the release status, any payment holds and when the batch will be ready."
         row = w.add("assignment", identifier("ASK"), title, "Open", links=[row], _sender=actor,
                     requested_by=w.name(actor), due_day=intent.day, start=intent.time, brief=brief)
         w.task(row, title, brief, intent.time, follow_up=True, points=0, due_day=intent.day,
@@ -220,7 +223,7 @@ def chase(w):
         sender = fields["_sender"]
         if stage == 0:
             actor = sender
-            note = f"Due day {fields['due_day']} at {fields['start']}. {PROMPTS[sender]}"
+            note = f"Due day {fields['due_day']} at {fields['start']}. {fields.get('brief', PROMPTS[sender])}"
         elif stage == 1 and late > 0:
             actor = "manager"
             note = f"{w.name(sender)} is waiting on this. Tell me what's blocked and give me a new ETA."

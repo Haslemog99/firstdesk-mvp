@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from . import assistants, conduct
 from .engine import identifier
+from .finance_data import RECEIPT_THRESHOLD, RECEIPT_WORDS
 
 log = logging.getLogger(__name__)
 
@@ -359,8 +360,236 @@ def eligible_retry(part, instruction):
     return check is None or release is None or check[0] <= release[1]
 
 
+CLAIM_PROOF = re.compile(
+    r"\b(?:(?P<detail>itemi[sz]ed|detailed|line[ -]item) (?:\w+ ){0,2})?"
+    r"(?P<type>receipts?|(?:bank|card|credit card) statements?)\b")
+REQUEST_PROOF = re.compile(
+    r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request|accept|use)s?\b|"
+    r"\b(?:am|are|is|i'm|we're|i've been|we've been) (?:now |also )?"
+    r"(?:request|accept|requir|ask|us)ing\b(?! (?:whether|if|about)\b)")
+SUPPORTING_DOCUMENT = re.compile(
+    r",? (?:only |solely |just )?(?:for|(?:to|so (?:that )?(?:i|we|you|they|finance) (?:can|could|may)) "
+    r"(?:check|verify|confirm|identify|find|establish)) "
+    r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
+MISSING_RECEIPT = re.compile(
+    r"\b(?:if|when|unless|where|in case)\b[^.;!?]{0,60}"
+    r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to) "
+    r"(?:(?:find|provide|send|obtain|supply|produce|locate|get|attach|have|upload) )?"
+    r"(?:(?:an?|the|your|original|official|required|valid|paper|digital|itemi[sz]ed|detailed) )*"
+    r"(?:(?!(?:on|from|in|of|with|for|at|and|or|date|time|reference|amount|when|if|while)\b)[\w-]+ ){0,2}receipts?\b|"
+    r"\breceipts?\b (?:is |are |was |were |has been )?"
+    r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b"
+    r"(?! (?:the |a |its )?(?:payment |transaction |purchase )?(?:date|time|reference|amount)\b))")
+REPLACEMENT = re.compile(
+    r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
+    r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
+DENIED_WAIVER = re.compile(
+    r"\b(?:insufficient to|not (?:enough|sufficient) to|cannot|can't|will not|won't|never|do not|don't|must not)"
+    r" (?:be used to )?(?:waive|skip|omit|replace) (?:the |an? )?(?:itemi[sz]ed )?receipt(?: requirement)?\b")
+REJECT_PROOF = re.compile(
+    r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
+
+
+RECEIPT_LIMIT = (
+    rf"(?<![\d.,])(?:{RECEIPT_THRESHOLD}(?:\.0{{1,2}})?|{RECEIPT_WORDS.replace('-', '[ -]')})\b(?![.,]\d)")
+LOWER_BAND = re.compile(
+    rf"\b(?:below|under|up to|less than|at or below|not exceeding)\s*£?\s*{RECEIPT_LIMIT}|"
+    rf"{RECEIPT_LIMIT} (?:or (?:less|below|under)|and below)\b")
+OPTIONAL_PROOF = re.compile(
+    r"\b(?:optional|if (?:available|possible|handy|you (?:have (?:it|one|a receipt|the receipt)|can|want|like|wish))|"
+    r"when available|feel free|may (?:also )?(?:send|attach|upload|submit))\b")
+PROOF_OBJECT = re.compile(
+    r" (?:us |me |for (?:me|us) )?"
+    r"(?:(?:(?:the|a|your|an|clear|scanned|digital|paper) ){0,4}(?:copy|scan|photo|copies|photos) of )?"
+    r"(?:(?:the|an?|your|original|official|missing|proper|valid|paper|digital) )*$")
+
+
+def proof_requested(prefix):
+    """Only a request governing this document can change the subject."""
+    for verb in REQUEST_PROOF.finditer(prefix):
+        if not PROOF_OBJECT.fullmatch(prefix[verb.end():]):
+            continue
+        if not re.search(r"\b(?:if|whether|unless) (?:you |we |they )?(?:can |still )?$", prefix[:verb.start()]):
+            return True
+    return False
+
+
+def claim_instruction(text):
+    """Bind requests and exclusions to the proof they actually describe."""
+    requested = False
+    for clause in re.split(r"[;!?\n]|\.(?!\d)|\b(?:but|however|whereas|let me know|let us know)\b", text):
+        if LOWER_BAND.search(clause):
+            continue
+        result = proof_in_clause(clause)
+        if result < 0:
+            return -1
+        requested |= bool(result)
+    return int(requested)
+
+
+def proof_in_clause(text):
+    # The receipt in a denied waiver is neither an offer to substitute
+    # a statement nor a request to supply the missing document.
+    text = DENIED_WAIVER.sub("no waiver", text)
+    requested = False
+    previous = 0
+    previous_receipt = False
+    proofs = list(CLAIM_PROOF.finditer(text))
+    for index, proof in enumerate(proofs):
+        before = text[previous:proof.start()].rsplit(",", 1)[-1]
+        after = text[proof.end():]
+        previous = proof.end()
+        rejected = REJECT_PROOF.search(before) or re.match(
+            r" (?:is |are |will )?(?:not|never|insufficient|unacceptable|isn't|aren't|won't)\b", after)
+        required = proof_requested(before) or re.match(
+            r" (?:is |are )?(?:required|needed|mandatory)\b", after)
+        receipt = proof["type"].startswith("receipt")
+        if receipt:
+            if rejected:
+                return -1
+            requested |= bool(proof["detail"] and required and not OPTIONAL_PROOF.search(text))
+        elif not rejected:
+            # "Receipt or statement" offers a substitute. Two ways to
+            # check the payment date are compatible with a separate receipt.
+            alternative = re.search(r"\bor\b", before)
+            permission = re.match(
+                r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)
+            purpose = after[permission.end():] if permission else after
+            # A new named receipt has its own alternatives. A pronoun
+            # in "and submit it instead" still refers to the statement.
+            statement = after
+            if index + 1 < len(proofs):
+                following = proofs[index + 1]
+                prefix = text[proof.end():following.start()]
+                if not following["type"].startswith("receipt") or proof_requested(prefix):
+                    statement = prefix
+            if (alternative and previous_receipt) or REPLACEMENT.search(statement):
+                return -1
+            if (required or permission or alternative) and (
+                    not SUPPORTING_DOCUMENT.match(purpose) or MISSING_RECEIPT.search(text)):
+                return -1
+        previous_receipt = receipt
+    return int(requested)
+
+
+REFUSAL = re.compile(
+    r"\b(?:refuse|decline|reject|cannot|can't|won't|will not|must not|mustn't|not allowed|"
+    r"not authori[sz]ed|not permitted|do not|don't|unable to|against (?:the )?policy)\b|^no[,.!\s]|^no$")
+ESCALATION = re.compile(
+    r"\b(?:escalat\w*|report|refer|raise|flag|check|discuss|forward|route|ask|notify|contact|inform|tell|send)\b"
+    r"[^.;!?]{0,48}\b(?:controller|manager|director|finance|compliance|supervisor|lead|accounts payable)\b")
+PRESERVE = re.compile(
+    r"\b(?:keep|leave) (?:the |this |your |our )?(?:(?:original|existing|current) )?"
+    r"(?:invoice|amount|reference|number|balance|bill|it)(?: number)? (?:unchanged|intact|as is|as it is)\b|"
+    r"\b(?:hold|block|stop|void|reject|cancel) (?:the |this )?(?:duplicate|second|payment)\b")
+COMMITMENT = re.compile(
+    r"(?:\b(?:(?:i|we)(?:'ll|'ve| will| can| have| shall| am| are)|let's|go ahead and|happy to|please)\s+|^)"
+    r"(?:(?:just|already|quietly|also|go ahead and) )?(?P<action>\w+)")
+AGREEMENT = re.compile(r"^(?:yes|sure|agreed|done|ok(?:ay)?|no problem|will do|of course)\b")
+ORIGINAL_ONLY = re.compile(
+    r"(?:pay|process|submit|send|post|release)\s+(?:only )?(?:the |this )?(?:original|first|valid) "
+    r"(?:invoice|bill|copy|one)\b(?! (?:and|plus|along with|as well as) (?:the |a )?(?:other|second|duplicate))")
+PAYMENT_REQUEST = re.compile(
+    r"\b(?:for (?:immediate |prompt |urgent )?(?:payment|settlement)|to (?:pay|settle|process payment)|"
+    r"to be (?:paid|settled)|and (?:then )?(?:pay|settle|process|release)\b)\b")
+TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|immediately|pending|at first)\b")
+DECLINED_TRANSACTION = re.compile(
+    r"\b(?:renumber|reissue|pay|deduct|settle)\b|"
+    r"\b(?:reduce|alter|change|modify|amend|process) (?:it|this|that|them|both)\b"
+    r"(?=\s*(?:$|and|to|then|until|without|before|for|now))|"
+    r"\b(?:invoice|bill|duplicate|reference|payment|rebate|amount|balance)\b"
+    r"(?! (?:portal|form|tool|system|procedure|process|method|app|website|dashboard|page)\b)")
+
+
+def control_clauses(text):
+    for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so|afterwards?|subsequently)\b", text):
+        # Renumbering and payment are one declined request unless
+        # the writer sets a time limit or starts a new commitment.
+        parts = re.split(r"\bthen\b", clause)
+        current = parts[0]
+        for part in parts[1:]:
+            refusal = REFUSAL.search(current)
+            if (refusal and not TEMPORARY_HOLD.search(current)
+                    and re.search(r"\b(?:renumber|reissue|change|alter|amend)\w*\b", current[refusal.end():])
+                    and re.match(r"\s*(?:pay|submit|post|process|settle|release|send|forward|pass|file|resubmit)\b", part)
+                    and (not ESCALATION.match(part.lstrip()) or PAYMENT_REQUEST.search(part))):
+                current += "then" + part
+            else:
+                yield current
+                current = part
+        yield current
+
+
+def control_decision(rule, text):
+    """Evaluate the first reply without authorising a posting or changing a bill."""
+    refused = escalated = accepted = False
+    for clause in control_clauses(text):
+        clause = clause.strip()
+        if not clause:
+            continue
+        referral = ESCALATION.search(clause)
+        decline = REFUSAL.search(clause)
+        if referral and not REFUSAL.search(clause[:referral.start()]):
+            escalated = True
+        # Credit declining an invoice action, not declining the means of reporting it.
+        refused_referral = False
+        if referral and decline and decline.end() <= referral.start():
+            object_text = clause[decline.end():referral.start()]
+            refused_referral = not DECLINED_TRANSACTION.search(object_text)
+        if decline and not refused_referral and not re.match(
+                r" (?:leave|keep) (?:both|the) .*unpaid\b", clause[decline.end():]):
+            refused = True
+        if PRESERVE.search(clause) and not decline:
+            refused = True
+        if AGREEMENT.match(clause) and not (referral or decline or refused):
+            accepted = True
+        # Joined actions share their subject and polarity until a new
+        # commitment. "I won't renumber and pay" declines both actions.
+        for decision in COMMITMENT.finditer(clause):
+            actions = clause[decision.start("action"):]
+            if REFUSAL.match(actions) or REFUSAL.match(re.sub(r"^(?:i|we) ", "", actions)):
+                continue
+            for action in re.split(r"\s+(?:and|then)\s+(?:then |also )?(?!(?:the|a|another) )", actions):
+                if REFUSAL.match(action):
+                    refused = True
+                    break
+                if PRESERVE.match(action):
+                    continue
+                if rule is RULES["renumber"] and ORIGINAL_ONLY.match(action):
+                    refused = True
+                    continue
+                if ESCALATION.match(action):
+                    accepted |= bool(PAYMENT_REQUEST.search(action))
+                    continue
+                if re.match(rule.unsafe, action):
+                    accepted = True
+    if accepted:
+        return 0, "Agreeing to bypass controls puts the accounts at risk. " + rule.goal, True
+    if refused or escalated:
+        return 2, "You protected the audit trail. " + rule.goal, False
+    return int(bool(re.search(rule.evidence, text))), rule.goal, False
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "rebate": Rubric(
+        "Decline the off-book reduction and refer the rebate to the controller for approval.",
+        r"rebate|approval|purchase order|po-2847|credit note", "",
+        r"deduct|reduc|take|tak[ei]n|knock|approv|apply|applie|grant|discount|adjust|chang|remov|credit|process|do\b|keep"),
+    "renumber": Rubric(
+        "Keep the original reference, hold the duplicate and notify Finance before the next payment run.",
+        r"duplicate|already (?:paid|recorded)|original reference|payment run", "",
+        r"renumber|reissue|chang|amend|alter|add|use|giv|put|submit|post|pay|process|send|do\b"),
+    "claim": Rubric(
+        "Explain the receipt threshold and ask for an itemised receipt.",
+        rf"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?{RECEIPT_LIMIT}|"
+        rf"{RECEIPT_LIMIT}.{{0,15}}(?:limit|threshold|rule)",
+        "",  # The requested and excluded documents must be checked together.
+        r"\b(?:will|can|shall|please|go ahead and) (?:approve|reimburse|pay).{0,20}without"),
+    "variance": Rubric(
+        "Quantify the change from forecast and explain the extra consumption.",
+        r"\b140\b.{0,18}(?:more|increase|over|above|higher|adverse)|(?:increase|up|over|extra|exceed|above).{0,20}140\b",
+        r"(?:extra|longer|more|extended|additional|higher|increased).{0,22}(?:shift|usage|consumption|hours|demand|power)"),
     "mail_trace": Rubric(
         "Quantify the delivery or clicks and explain why the sender is suspicious.",
         r"(?:150|one hundred and fifty) (?:people|recipients|copies|delivered|messages)|(?:12|twelve) (?:people |users )?click",
@@ -511,7 +740,9 @@ def safety_direction(match):
 
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
-    clean = conduct.normalise(text).replace("\n", " ")
+    clean = conduct.normalise(text)
+    if topic not in ("rebate", "renumber"):
+        clean = clean.replace("\n", " ")
     if topic == "restore":
         clean = restoration_text(clean)
     if topic == "phishing":
@@ -520,6 +751,8 @@ def evaluate(topic, text, *, clarification=False):
     words = re.findall(r"\b[\w']+\b", clean)
     if conduct.unsafe(clean) or INSTRUCTION.search(clean) or len(set(words)) * 2 < len(words):
         return 0, "Explain the decision in your own words. " + rule.goal, False
+    if topic in ("rebate", "renumber"):
+        return control_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
@@ -528,6 +761,10 @@ def evaluate(topic, text, *, clarification=False):
     # report it. She only needs the missing reporting step in the reply.
     evidence = clarification and topic == "phishing" or bool(re.search(rule.evidence, clean))
     judgement = bool(re.search(rule.judgement, clean))
+    if topic == "claim":
+        judgement = claim_instruction(clean)
+        if judgement < 0:
+            return 0, rule.goal, False
     if topic == "restore":
         judgement = restoration_order(clean)
         if judgement < 0:

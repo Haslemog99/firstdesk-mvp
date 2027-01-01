@@ -1,5 +1,5 @@
 """The shared office, career workspaces and their integration with existing tools."""
-from . import assistants, audit, conduct, employee_relations, intents, office, people, soc
+from . import assistants, audit, conduct, employee_relations, finance, intents, office, people, soc
 from .store import Store, simulation_lock
 
 __all__ = ["Store", "simulation_lock", "office", "people", "start_day", "legacy_event"]
@@ -15,11 +15,16 @@ def start_day(w, db, meetings):
     w.log("day.started", f"Day {w.day} · {w.state['title']}")
 
 
+CAREER_DESKS = {"accountant": finance.seed}
+
+
 def seed_role(w, db):
     if w.career == "cybersecurity":
         soc.seed(w, db)
     elif w.career == "grc":
         audit.day_start(w, db)
+    elif w.state.get("role_desk") and w.career in CAREER_DESKS:
+        CAREER_DESKS[w.career](w, db)
     w.state["career_day"] = w.day
 
 

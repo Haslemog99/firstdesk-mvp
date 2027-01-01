@@ -4,6 +4,9 @@ import {tasks} from './tasks.js';
 import {chat} from './chat.js';
 import {mail} from './mail.js';
 import {compliance} from './compliance.js';
+import {finance} from './finance.js';
+
+const careerDesks = {accountant: finance};
 
 const applications = {
   cybersecurity: [{key: 'cases', name: 'Cases', icon: 'siem', kinds: ['investigation', 'containment', 'finding', 'exposure']}],
@@ -185,11 +188,12 @@ const desk = {
     add('calendar', 'Calendar', 'calendar');
     add('files', 'Files', 'learn');
     nav.push(el('h2', '', 'Applications'));
-    const suite = suites[this.space.career];
+    const role = this.space.role_desk && careerDesks[this.space.career];
+    const suite = !role && suites[this.space.career];
     if (suite) add('suite', suite[0], suite[1], () => openToolTab(suite[2]));
     if (this.space.career === 'developer') add('ci', 'Build history', 'activity', openCiPanel);
     if (this.audit) add('compliance', 'ComplianceHub', 'records');
-    this.groups = [...office, ...(applications[this.space.career] || [])];
+    this.groups = [...office, ...(role || applications[this.space.career] || [])];
     const extra = new Set(this.space.records.map(r => r.kind));
     for (const group of this.groups) {
       for (const kind of group.kinds) extra.delete(kind);
@@ -246,7 +250,8 @@ const desk = {
     this.displayedRevision = this.space.revision;
     const page = {inbox: mail, tasks, chat, activity, compliance}[this.view];
     const group = this.groups.find(item => item.key === this.view);
-    byId('deskMain').replaceChildren(page ? page(this) : records(this, group));
+    const render = page || group?.render || records;
+    byId('deskMain').replaceChildren(render(this, group));
   },
 };
 

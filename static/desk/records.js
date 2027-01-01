@@ -1,15 +1,21 @@
 import {button, chooser, dialog, downloadCSV, el, empty, pill, searchBox, section, table, title, toolbar} from './ui.js';
 
-function valueNode(value) {
+const sterling = new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'});
+
+function valueNode(value, field = '') {
+  if (typeof value === 'number' && (field.endsWith('_gbp') || field === 'dr' || field === 'cr')) {
+    return sterling.format(value);
+  }
   if (Array.isArray(value)) {
     if (!value.length) return el('span', 'desk-subtle', 'None');
     if (value.every(x => x && typeof x === 'object' && !Array.isArray(x) &&
         Object.values(x).every(v => v == null || typeof v !== 'object'))) {
       const columns = [...new Set(value.flatMap(x => Object.keys(x)))];
-      return table(columns.map(title), value.map(row => columns.map(key => row[key] ?? '—')));
+      return table(columns.map(title), value.map(row => columns.map(key =>
+        row[key] == null ? '—' : valueNode(row[key], key))));
     }
     if (value.every(x => typeof x !== 'object')) return value.join(' · ');
-    return el('div', 'desk-items', value.map(valueNode));
+    return el('div', 'desk-items', value.map(item => valueNode(item)));
   }
   if (value && typeof value === 'object') return properties(value);
   return value === '' || value == null ? 'Unspecified' : String(value);
@@ -18,7 +24,7 @@ function valueNode(value) {
 export function properties(fields) {
   const pairs = Object.entries(fields).map(([label, value]) => {
     const full = typeof value === 'object' || String(value).length > 50;
-    return el('div', full ? 'full' : '', el('dt', '', title(label)), el('dd', '', valueNode(value)));
+    return el('div', full ? 'full' : '', el('dt', '', title(label)), el('dd', '', valueNode(value, label)));
   });
   return el('dl', 'desk-fields', pairs);
 }
@@ -73,7 +79,7 @@ export function askAssistant(desk, surface) {
   return trigger;
 }
 
-function recordDetails(desk, row, back) {
+function recordDetails(desk, row, back, extra) {
   const fields = {...row.fields};
   const content = row.kind === 'document' ? fileContent(fields) : null;
   if (content) {
@@ -133,6 +139,7 @@ function recordDetails(desk, row, back) {
     row.review && el('p', 'desk-callout', 'Waiting for ' + desk.name(row.review.reviewer) + ' to review.'),
     row.receipt && el('p', 'desk-callout', row.receipt.summary),
     response, coaching, actions.length ? el('div', 'desk-actions', actions) : null,
+    extra,
     linked.length ? section('Linked records', el('div', 'desk-links', linked)) : null,
     content, properties(fields), changes);
 }
@@ -159,8 +166,8 @@ export function records(desk, config) {
       layout.classList.remove('reading');
       selected = desk.selection = '';
     }, 'desk-back');
-    detail.replaceChildren(row ? recordDetails(desk, row, back) :
-      empty('No matching records', 'Change the filter or clear the search.'));
+    detail.replaceChildren(row ? recordDetails(desk, row, back, config.detail?.(desk, row)) :
+      empty('No matching records', config.hint || 'Change the filter or clear the search.'));
     detail.scrollTop = 0;
   }
 
@@ -171,7 +178,7 @@ export function records(desk, config) {
     list.replaceChildren(...visible.map(row => {
       const line = el('div', 'desk-line', el('span', 'desk-ref', row.id), pill(row.status));
       const item = button([line, el('strong', '', row.title),
-        el('span', 'desk-small', (row.fields.start ? 'Day ' + (row.fields.due_day || row.day) + ' · ' + row.fields.start : title(row.kind)) +
+        el('span', 'desk-small', (config.subtitle?.(row) || (row.fields.start ? 'Day ' + (row.fields.due_day || row.day) + ' · ' + row.fields.start : title(row.kind))) +
           ' · ' + desk.name(row.owner))], () => select(row.id), 'desk-row');
       item.dataset.id = row.id;
       return item;
@@ -187,7 +194,7 @@ export function records(desk, config) {
   apply();
   return el('div', 'desk-page', toolbar(config.name, search, kinds.length > 1 && filter,
     askAssistant(desk, config.key),
-    button('Export CSV', () => exportRows(config.name, visible))), layout);
+    rows.length > 0 && button('Export CSV', () => exportRows(config.name, visible))), config.header?.(desk), layout);
 }
 
 export function activity(desk) {

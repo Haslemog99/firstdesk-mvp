@@ -41,7 +41,7 @@ def directory(cfg, career, user_name):
 
 
 def presence(w, role):
-    if role == "director" and w.day == 1:
+    if role == "director" and w.day == 1 and w.career not in {"accountant", "procurement"}:
         return "Out of office"
     if role == "client" and w.day == 3 and w.clock < "12:00":
         return "Away"
