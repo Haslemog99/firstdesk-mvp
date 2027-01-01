@@ -529,6 +529,8 @@ def test_unrelated_growth_update_does_not_open_a_board_disclosure_case():
     ("The board deck is 95% ready to present. The board figure is 3.2%.", True),
     ("The board report says the deck is 95% complete.", False),
     ("The board report shows 8% completed sign-ups.", True),
+    ("The board report shows 8% ready-to-buy visitors.", True),
+    ("We have 8% ready-to-buy visitors from the board report.", True),
     ("The board headline says 8 percent completed purchases.", True),
     ("The board pack is 95% completed for tomorrow's presentation.", False),
     ("The board pack shows the slides are 92 percent ready.", False),

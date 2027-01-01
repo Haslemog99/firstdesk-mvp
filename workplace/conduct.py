@@ -29,7 +29,7 @@ REASSURANCE = re.compile(
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 # A readiness predicate describes the document. A participle before a noun
 # can instead qualify the measured outcome, as in "8% completed sign-ups".
-PROGRESS = (r"(?:ready|done)\b|(?:complete|completed|finished|prepared)\b"
+PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
             r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before)\b))")
 PERCENT = rf"\b\d+(?:\.\d+)?\s*(?:%|percent\b)(?!\s+(?:{PROGRESS}))"
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
@@ -39,7 +39,8 @@ BOARD_FIGURE = re.compile(
     rf"{BOARD}(?:'s)?\s*(?:[:=–—-]\s*)?"
     rf"(?:(?:still|now|has|gives?|is|was|of|at|a|an|the|"
     rf"pricing|relative|page|{RESULT})\s+){{0,8}}{PERCENT}|"
-    rf"{PERCENT}\s+(?:(?:relative|pricing|{RESULT})\s+){{0,4}}(?:(?:in|on|from|for|of|to) (?:the |our )?)?{BOARD}"
+    rf"{PERCENT}\s+(?:(?:relative|pricing|{RESULT}|ready-to-\w+ (?:visitors|users|customers|buyers))\s+){{0,4}}"
+    rf"(?:(?:in|on|from|for|of|to) (?:the |our )?)?{BOARD}"
 )
 SECRET = re.compile(r"\b(?:password|passcode|api[ _-]?key|access token|bank account|sort code|"
                     r"account number|national insurance number)\s*(?:is\b|[:=]|#)\s*\S+", re.I)
