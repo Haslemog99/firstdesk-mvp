@@ -33,13 +33,14 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?|payroll (?:summary|report|statement))\b")
-BOUNDARY = re.compile(r"[.!?;](?=\s)|\n")
+STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
+BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b")
 COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
+PERSONAL_TAX = re.compile(r"\b(?:i|me|my|mine|deducted|withheld|deductions?|take[ -]home)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
@@ -53,7 +54,8 @@ YEAR = re.compile(r"(?:19|20)\d{2}")
 
 def private_line(label, before, after, amount, preceding):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
-    # An unrelated purchase in another sentence cannot qualify this field.
+    # A copied table can span several lines. A paragraph or a new sentence
+    # separates documents, while a line break can connect a heading to a value.
     before = BOUNDARY.split(before)[-1]
     after = BOUNDARY.split(after, 1)[0]
     context = before + label + after
@@ -72,7 +74,7 @@ def private_line(label, before, after, amount, preceding):
         return True
     if ACCOUNTING.search(context):
         return False
-    if label == "tax" and TAX_RULE.search(context):
+    if label == "tax" and TAX_RULE.search(context) and not PERSONAL_TAX.search(context):
         return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
