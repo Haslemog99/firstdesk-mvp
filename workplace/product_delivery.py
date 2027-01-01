@@ -340,7 +340,9 @@ ORIENTATION_EXCLUSION = re.compile(
     rf"{DEVICE_PREFIX}"
     rf"(?:{MOBILE_DEVICE} (?:in|using|rotated to) {ORIENTATION}|{ORIENTATION} {MOBILE_DEVICE})\b")
 DESKTOP_ONLY = r"\b(?:desktop[ -]only|only (?:on )?desktop)\b"
-DESKTOP_BASELINE = re.compile(r"\bdesktop[ -]only (?:baseline|benchmark|reference|screenshot)s?\b")
+DESKTOP_COMPARISON = re.compile(
+    r"\b(?:against|versus|compared (?:to|with)|relative to) (?:an? |the |our )?"
+    r"desktop[ -]only (?:baseline|benchmark|reference|screenshot)s?\b")
 DEVICE_RESTRICTION = rf"(?:{DESKTOP_ONLY}|(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_DEVICE})"
 SKIPPED_MOBILE_CHECK = re.compile(
     rf"{EXCLUSION}(?:{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}|"
@@ -378,6 +380,7 @@ STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
     rf"(?P<until>{UNTIL_TRANSITION})|"
     rf"(?={BEFORE_CLOSE})|"
+    rf"\band +(?=(?:{COMMITMENT.pattern} )?{MOBILE_TEST})|"
     rf"(?P<coordinated>, *(?:and )?|\band\b *)"
     rf"(?={DISMISS_INSTRUCTION}|(?:{COMMITMENT.pattern} )?{DATA_ENTRY})")
 PREREQUISITE = re.compile(r"\b(?:after|once|when)\b")
@@ -618,7 +621,7 @@ def mobile_check(summary):
     # A narrower exception neither supplies phone coverage nor excludes all phones.
     lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
     # A desktop reference is not the device running the test.
-    lesson = DESKTOP_BASELINE.sub("baseline", lesson)
+    lesson = DESKTOP_COMPARISON.sub(" ", lesson)
     # A key name describes a method, not a keyboard state or a "return" action.
     lesson = KEYBOARD_METHOD.sub(r"\1a key", lesson)
     # Resolve "but don't confirm payment" against the original instruction.
