@@ -161,6 +161,8 @@ def launch(u):
     ("Test mobile checkout with the keyboard open, except when the keyboard is hidden then shown.", True),
     ("Test mobile checkout with the keyboard visible, not when the keyboard is dismissed and raised.", True),
     ("Test mobile checkout with the keyboard closed, except when the keyboard is hidden then shown.", False),
+    ("Test desktop checkout with the keyboard open, except when the keyboard is hidden then shown on mobile.", False),
+    ("Test checkout with the keyboard open on mobile, except when the keyboard is hidden then shown.", True),
     ("Test mobile checkout when the keyboard is hidden then shown.", True),
     ("Test mobile checkout, not when the keyboard is dismissed and raised.", False),
     ("Test mobile checkout with the keyboard closed and the keyboard open.", True),

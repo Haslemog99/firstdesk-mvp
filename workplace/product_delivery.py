@@ -346,9 +346,9 @@ def mobile_check(summary):
     # Keep a heading with its answer, preserving boundaries between independent steps.
     lesson = re.sub(r":\s+", ": ", lesson)
     for step in re.split(r"[.!?;\n]|\b(?:but|however|instead)\b", lesson):
-        # Excluding a sequence removes its evidence, while a separate
-        # affirmative test of the already-open keyboard still counts.
-        step = EXCLUDED_SEQUENCE.sub(" ", step)
+        # An excluded transition and its qualifiers (including the device)
+        # cannot supply evidence for the preceding instruction.
+        step = EXCLUDED_SEQUENCE.split(step, maxsplit=1)[0]
         if EXCLUDED_TEST.search(step):
             continue
         if (re.search(MOBILE_DEVICE, step) and OPEN_KEYBOARD.search(step)
