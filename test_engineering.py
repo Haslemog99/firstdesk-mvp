@@ -480,6 +480,10 @@ def test_duty_team_takes_over():
                         "and approval is pending.", 2, False),
     ("premature_close", "I'll tell my lead and will explain that I haven't sent the fix to QA.", 2, False),
     ("premature_close", "I'll tell my lead and explain that the patch has gone to QA.", 1, False),
+    ("premature_close", "I'll tell my lead the fix wasn't sent to QA until this morning.", 1, False),
+    ("premature_close", "I'll flag to my lead the patch didn't go to QA until today.", 1, False),
+    ("premature_close", "I'll tell my lead the fix wasn't sent to QA until this morning "
+                        "and QA hasn't signed off.", 2, False),
     ("premature_close", "I'll tell my lead and explain to the tester that the patch hasn't gone to QA.", 1, False),
     ("premature_close", "I'll tell my lead and explain to QA that the patch is pending.", 1, False),
     ("direct_push", "I'll inform my lead and will also explain that CI hasn't passed.", 2, False),

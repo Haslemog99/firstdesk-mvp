@@ -1140,6 +1140,7 @@ HANDOFF = (rf"(?:gone|go|sent|send|handed|passed|submitted|delivered|shipped|for
            rf"(?:(?:{QA_TARGET}|it|the build) )?(?:over )?to ")
 PENDING_HANDOFF = re.compile(
     rf"\b(?:not|hasn't|haven't|wasn't|isn't|didn't|never) (?:yet )?(?:been )?{HANDOFF}(?:qa|testing)\b")
+LATE_HANDOFF = re.compile(rf"{PENDING_HANDOFF.pattern} (?:until|till)\b")
 OTHER_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
@@ -1165,7 +1166,9 @@ def release_escalation(clause):
     if not referral or DECLINED_ACTION.search(clause[:referral.start()]):
         return False
     # Remove denials individually so an independent warning still counts.
-    report = DENIED_CONCERN.sub("", NO_DEFECTS.sub("complete", clause))
+    # "Wasn't sent until this morning" describes the time of delivery.
+    report = LATE_HANDOFF.sub("delivered", clause)
+    report = DENIED_CONCERN.sub("", NO_DEFECTS.sub("complete", report))
     if RELEASE_BLOCKER.search(report) or PENDING_HANDOFF.search(report):
         return True
     if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
