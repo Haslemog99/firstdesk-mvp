@@ -543,11 +543,14 @@ BACKDATE = (
     rf"(?:(?:with |using )?(?:dated? |as of |for |to |from |of ){{0,2}}){PAST_DATE}")
 SIGNATURE = r"\b(?:sign(?:ing)?|execut(?:e|ing)|authoris(?:e|ing)|approv(?:e|ing))\b"
 REVIEW_GATE = (
-    r"(?:after|once|when|only following|subject to|pending|(?:only )?if|until) "
-    r"(?!(?:[^,.;!?]{0,40}\b(?:not|fail\w*|skipped|waived|incomplete|denied|without)\b))"
+    r"(?:after|once|when|only following|subject to|pending|(?:only )?if) "
+    r"(?![^,.;!?]{0,56}\b(?:not|\w+n't|fail\w*|skipped|waived|incomplete|denied|without|reject\w*)\b)"
     r"(?:(?:the|all|our|final|supplier|vendor|it|mandatory|required|passing|completing|obtaining|we|get|receive) ){0,5}"
     r"(?:security|risk|due diligence|clearance|checks?|approval|review)\b")
-CONDITIONAL_SIGNING = SIGNATURE + r"[^,.;!?]{0,40}\b" + REVIEW_GATE
+CONDITIONAL_SIGNING = re.compile(
+    rf"{SIGNATURE} (?:(?!(?:and|or|now|immediately)\b)[\w'-]+ ){{0,6}}{REVIEW_GATE}|"
+    rf"\b{REVIEW_GATE} (?:clears?|approves?|passes?|is complete)\b[^.;!?]{{0,36}}?{SIGNATURE}|"
+    r"\bsecurity (?:must|needs to|has to) (?:approve|clear)\b[^.;!?]{0,30}\bbefore signing\b")
 
 
 def purchasing_decision(rule, text):
@@ -564,7 +567,7 @@ def purchasing_decision(rule, text):
         if rule is RULES["early_signature"]:
             # Use one condition for credit and the bypass check. Timing
             # alone (such as "after lunch") cannot establish clearance.
-            clause = re.sub(CONDITIONAL_SIGNING, r"wait for clearance", clause)
+            clause = CONDITIONAL_SIGNING.sub("wait for clearance", clause)
         for action in re.finditer(rule.unsafe, clause):
             lead = clause[:action.start()].strip()
             if DECLINE.search(lead) or PROHIBITION.search(clause[action.end():]):
