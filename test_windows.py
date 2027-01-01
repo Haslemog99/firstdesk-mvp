@@ -24,6 +24,25 @@ def position(page, frame, x, y, width, height):
     assert frame.bounding_box() == {"x": x, "y": y, "width": width, "height": height}, frame.bounding_box()
 
 
+def evidence_across_windows(page):
+    open_app(page, "tasks")
+    tasks = page.locator("[data-app=tasks]")
+    tasks.locator("[data-id=t2]").click()
+    evidence = tasks.get_by_label("Shared file", exact=True)
+    evidence.select_option("DOC-01")
+    open_app(page, "chat")
+    page.locator(".conversation[data-thread=manager]").click()
+    draft = page.locator("[data-app=chat] textarea")
+    draft.fill("I'm reviewing the BAA gap before I escalate it.")
+    with page.expect_response("**/api/slack?recent=true"):
+        draft.press("Enter")
+    expect(page.locator(".is-front .desk-messages")).to_contain_text("reviewing the BAA")
+    open_app(page, "tasks")
+    expect(evidence).to_have_value("DOC-01")
+    tasks.locator("[data-id=t3]").click()
+    expect(evidence).to_have_value("")
+
+
 def controls(page):
     mail = page.locator("[data-app=inbox]")
     files = page.locator("[data-app=files]")
@@ -154,6 +173,8 @@ if __name__ == "__main__":
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         with desktop(browser, "grc") as page:
             controls(page)
+        with desktop(browser, "grc") as page:
+            evidence_across_windows(page)
         for career in ROLES:
             with desktop(browser, career) as page:
                 simultaneous(page, career)

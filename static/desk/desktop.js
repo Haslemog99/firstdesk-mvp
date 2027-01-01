@@ -86,7 +86,7 @@ function mount(frame, group) {
     app.render();
   };
   frame.refresh = background => {
-    if (app.updateChat) return app.updateChat();
+    if (app.updateView) return app.updateView();
     if (background && frame.body.contains(document.activeElement) &&
         document.activeElement.matches('input,select,textarea')) return;
     app.render();

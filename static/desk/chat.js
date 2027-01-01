@@ -124,7 +124,7 @@ export function chat(desk) {
       compose.requestSubmit();
     }
   };
-  desk.updateChat = display;
+  desk.updateView = display;
   display().catch(notifyError);
   return el('div', 'desk-page', toolbar('Relay', askAssistant(desk, 'chat')), layout);
 }

@@ -15,12 +15,12 @@ const actions = {
   meeting_attended: ['Meeting room', () => openMeeting()],
 };
 
-function taskView(desk, task, back) {
+function taskView(desk, task, back, evidence) {
   const state = task.review_status || task.status;
   const pending = !['approved', 'pending_review', 'reviewing'].includes(state) && task.status !== 'done';
   const attach = chooser('Shared file', desk.space.records
     .filter(r => r.kind === 'document' && r.fields.permission.startsWith('Team'))
-    .map(r => [r.id, r.title + ' · v' + r.fields.version]), '', 'Choose a shared file');
+    .map(r => [r.id, r.title + ' · v' + r.fields.version]), evidence, 'Choose a shared file');
   const submit = button('Submit for review', async () => {
     const query = task.needs_document ? '?document=' + encodeURIComponent(attach.value) : '';
     const result = await api.post('/api/task/' + encodeURIComponent(task.id) + '/complete' + query, {}, {silent: true});
@@ -60,11 +60,14 @@ export function tasks(desk) {
   const filter = chooser('Task status', [['all', 'All assignments'], ['open', 'Open'], ['done', 'Submitted']], 'all');
   let term = '';
   function select(task, show = true) {
+    // Reuse the selection only for this assignment. chooser drops a file
+    // automatically if it is no longer shared with the team.
+    const evidence = desk.selection === task.id ? detail.querySelector('select')?.value : '';
     desk.selection = task.id;
     layout.classList.toggle('reading', show);
     for (const child of list.children) child.setAttribute('aria-current', child.dataset.id === task.id);
     const back = button('← Assignments', () => layout.classList.remove('reading'), 'desk-back');
-    detail.replaceChildren(taskView(desk, task, back));
+    detail.replaceChildren(taskView(desk, task, back, evidence));
     detail.scrollTop = 0;
   }
   function render() {
@@ -91,6 +94,7 @@ export function tasks(desk) {
   }
   const search = searchBox('Find assignment', value => { term = value; render(); });
   filter.onchange = render;
+  desk.updateView = render;
   render();
   return el('div', 'desk-page', toolbar('Tasks', search, filter), layout);
 }
