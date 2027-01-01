@@ -198,6 +198,8 @@ def assessment():
                  "Training exercise\nPAYE withheld:\n1. Explain this field",
                  "Training exercise for staff\nPAYE withheld:\n1. Explain this field",
                  "Training guide for our new staff\nPAYE withheld:\n1. Explain this field",
+                 "Training guide written for staff\nPAYE withheld:\n1. Explain this field",
+                 "Training module prepared for our employees\nPAYE withheld:\n1. Explain this field",
                  "Practice module for an employee\nPAYE withheld:\n1. Explain this field",
                  "Practice module: PAYE withheld:\n1. Explain this field in plain English.",
                  "PAYE withheld:\n1. Please explain this heading in simple terms for a new starter.",
@@ -317,6 +319,7 @@ def assessment():
                     "Training exercise\nDeductions for staff\nPAYE withheld:\n1. Explain this field",
                     "Training exercise\nFor staff\nPAYE withheld:\n1. Explain this field",
                     "Training exercise for staff\nResults for staff\nPAYE withheld:\n1. Explain this field",
+                    "Training guide written for staff\nStaff PAYE withheld:\n1. Explain this field",
                     "Training exercise\nActual vs expected deductions\nPAYE withheld:\n1. Explain this field",
                     "Training exercise. Actual and estimated results\nPAYE withheld:\n1. Explain this field",
                     "Training exercise for staff\nActual vs. expected amounts\nPAYE withheld:\n1. Explain this field",
@@ -581,6 +584,9 @@ def payroll():
         user.advance()
         exercise = "Training exercise:\nPAYE withheld:\n1. Explain this field"
         assert user.row(ask(user, prompt=exercise))["status"] == "Draft"
+        training = "Training guide written for staff\nPAYE withheld:\n1. Explain this field"
+        user.act(EMAIL, "ask", account="Personal AI account", prompt=training, expect=409)
+        assert user.row(ask(user, prompt=training))["status"] == "Draft"
         blank = "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field"
         user.act(EMAIL, "ask", account="Personal AI account", prompt=blank, expect=409)
         assert user.row(ask(user, prompt=blank))["status"] == "Draft"

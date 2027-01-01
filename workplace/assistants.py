@@ -85,7 +85,8 @@ TRAINING_TOPIC = re.compile(
     rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
     rf"|{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
 TRAINING_AUDIENCE = re.compile(
-    rf"({TRAINING_SOURCE.pattern}) for (?:the |our |new |an? )*(?:staff|employees?)[ \t]*$")
+    rf"({TRAINING_SOURCE.pattern})(?: (?:written|prepared|created|designed|intended|made|developed|produced))?"
+    r" for (?:the |our |new |an? )*(?:staff|employees?)[ \t]*$")
 RELATIVE_DATE = re.compile(r"\b(?:last (?:week|month|quarter|year)|this (?:week|month|quarter)|yesterday)\b")
 RESULT_HEADING = re.compile(r"\b(?:results?|figures?|amounts?|totals?|values?|records?|extracts?)\b")
 ACTUAL_TAX = re.compile(TAX_RESULT.pattern + "|" + RELATIVE_DATE.pattern)
