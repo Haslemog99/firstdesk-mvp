@@ -129,6 +129,12 @@ def accounting():
     resumed_meeting()
     assert rubrics.evaluate("claim", "Claims over £25 require an itemised receipt. Don't send a bank statement.")[0] == 2
     assert rubrics.evaluate("claim", "For over £25, don't send an itemised receipt.")[0] == 0
+    for advice in ("An itemised receipt is fine if available.", "Please send an itemised receipt if you have one."):
+        assert rubrics.evaluate("claim", "For claims over £25, " + advice)[0] == 1, advice
+    for intro in ("Thanks for sending your bank statement.", "Claims under £25 don't need a receipt but",
+                  "For claims below £25, you don't need an itemised receipt."):
+        advice = intro + " for claims over £25 please attach an itemised receipt."
+        assert rubrics.evaluate("claim", advice)[0] == 2, advice
     for advice in ("Don't send a bank statement. Please send us an itemised receipt.",
                    "A bank statement is not enough, please send an itemised receipt.",
                    "Please attach an itemised receipt instead of a bank statement.",

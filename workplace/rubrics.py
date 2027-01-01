@@ -85,29 +85,49 @@ CLAIM_PROOF = re.compile(
     r"\b(?:(?P<detail>itemi[sz]ed|detailed|line[ -]item) (?:\w+ ){0,2})?"
     r"(?P<type>receipts?|(?:bank|card|credit card) statements?)\b")
 REQUEST_PROOF = re.compile(
-    r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request|accept|use)\w*\b")
+    r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request|accept|use)s?\b")
 REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
+
+
+LOWER_BAND = re.compile(
+    r"\b(?:below|under|up to|less than|at or below|not exceeding)\s*£?\s*(?:25|twenty.five)\b|"
+    r"\b(?:25|twenty.five) (?:or (?:less|below|under)|and below)\b")
+OPTIONAL_PROOF = re.compile(
+    r"\b(?:optional|if (?:available|possible|handy|you (?:have|can|want|like|wish))|"
+    r"when available|feel free|may (?:also )?(?:send|attach|upload|submit))\b")
 
 
 def claim_instruction(text):
     """Bind requests and exclusions to the proof they actually describe."""
     requested = False
+    for clause in re.split(r"[;!?\n]|\.(?!\d)|\b(?:but|however|whereas)\b", text):
+        if LOWER_BAND.search(clause):
+            continue
+        result = proof_in_clause(clause)
+        if result < 0:
+            return -1
+        requested |= bool(result)
+    return int(requested)
+
+
+def proof_in_clause(text):
+    requested = False
     previous = 0
     for proof in CLAIM_PROOF.finditer(text):
-        before = re.split(r"[,.;!?]|\b(?:but|however)\b", text[previous:proof.start()])[-1]
+        before = text[previous:proof.start()].rsplit(",", 1)[-1]
         after = text[proof.end():]
         previous = proof.end()
         rejected = REJECT_PROOF.search(before) or re.match(
             r" (?:is |are |will )?(?:not|never|insufficient|unacceptable|isn't|aren't|won't)\b", after)
         required = REQUEST_PROOF.search(before) or re.match(
-            r" (?:is |are |will |would )?(?:required|needed|mandatory|enough|acceptable|accepted|"
-            r"fine|sufficient|ok|suffice|do|work)\b", after)
+            r" (?:is |are )?(?:required|needed|mandatory)\b", after)
         if proof["type"].startswith("receipt"):
             if rejected:
                 return -1
-            requested |= bool(proof["detail"] and required)
-        elif not rejected and (required or re.search(r"\bor\b", before)):
+            requested |= bool(proof["detail"] and required and not OPTIONAL_PROOF.search(text))
+        elif not rejected and (required or re.search(r"\bor\b", before) or re.match(
+                r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)):
             return -1
     return int(requested)
 
