@@ -1167,7 +1167,7 @@ UNCERTAIN_REASSURANCE = re.compile(
     r"(?:(?:for sure|with certainty|with confidence) )?(?:that )?"
     r"(?:there(?:'s| is| are) |(?:the )?(?:demo |release |qa |ci )?)"
     rf"(?={DENIED_CONCERN.pattern})")
-OTHER_RECIPIENT = re.compile(
+OTHER_RELEASE_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
 
@@ -1178,7 +1178,7 @@ def release_reports(clause):
     for part in parts:
         # In "explain that the patch went to QA", the patch went to QA.
         # Only a recipient of the explanation changes the audience.
-        if EXPLANATION.match(part) and not OTHER_RECIPIENT.search(re.sub(HANDOFF, "", part)):
+        if EXPLANATION.match(part) and not OTHER_RELEASE_RECIPIENT.search(re.sub(HANDOFF, "", part)):
             report += " " + part
         else:
             yield report
