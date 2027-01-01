@@ -377,10 +377,14 @@ OPEN_KEYBOARD = re.compile(
     rf"\b{OPEN_KEYBOARD_ACTION}")
 # Look for the checkout step or a purchase control. Other steps also have
 # buttons and confirmation messages (e.g. confirming the delivery address).
-PAYMENT_CHECK = re.compile(
-    MOBILE_TEST + r".{1,90}\b(?:payments?|check[ -]?out|pay|purchase|"
+PAYMENT_TARGET = (
+    r"\b(?:payments?|check[ -]?out|pay|purchase|"
     r"(?:plac(?:e|ing)|submit(?:ting)?|confirm(?:ing)?|complet(?:e|ing)) (?:an? |the |my |your )?order|"
-    r"order (?:submission|placement)|confirm (?:button|control))\b")
+    r"order (?:submission|placement)|"
+    r"""confirm(?=["'”’]?\s+(?:button|control|is|stays|remains|can be|will be|appears)\b))\b""")
+SKIPPED_PURCHASE = re.compile(
+    rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?{PAYMENT_TARGET}")
+PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 
 
 def checks_mobile_payment(plan):
@@ -405,7 +409,7 @@ def checks_mobile_payment(plan):
             phone = True
         if re.search(r"\bkeyboard\b|\b(?:close|hide|dismiss) it\b", step):
             keyboard = bool(OPEN_KEYBOARD.search(step))
-        if phone and keyboard and PAYMENT_CHECK.search(step):
+        if phone and keyboard and PAYMENT_CHECK.search(SKIPPED_PURCHASE.sub(" ", step)):
             return True
     return False
 
