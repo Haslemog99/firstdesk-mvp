@@ -62,8 +62,9 @@ FICTIONAL_WORKER = re.compile(
     r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?)\b(?:'s)?")
 TAX_OWNER = re.compile(
     r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
-PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
-                 r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
+PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
+                 r"workplace|state|private|company|occupational|retirement) )?"
+                 r"(?:pay|wages?|earnings|income|salary|pensions?|annuity|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
     rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|"
     r"take[ -]home)\b")
