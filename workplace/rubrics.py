@@ -525,7 +525,11 @@ REPORTED_PRESSURE = re.compile(r"^\s*" + PRESSURE_SOURCE)
 DIRECT_QUOTE = re.compile(
     rf"(?:,? (?:even if|even though|although|as|despite what|regardless of what) )?"
     rf"\b{PRESSURE_SOURCE}(?: that)?\s*[:,]?\s*"
-    r'(?:"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))')
+    r'(?P<quote>"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))')
+AGREEMENT = r"\b(?:we|i) (?:(?:fully|completely|absolutely|do|also) )*(?:agree|concur|endorse|support)\b"
+AGREE_BEFORE = re.compile(AGREEMENT + r"(?: with)?(?: what| when| that)?[:,]?\s*$")
+AGREE_AFTER = re.compile(
+    r"^[\s,.;!–-]*(?:(?:and|so) )?" + AGREEMENT + r"(?: with (?:that|this|them|it))?(?=[\s,.;!]*$|[,.;!])")
 PROHIBITION = re.compile(
     r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
     r"forbidden|prohibited|banned|against (?:the )?policy|a breach|unacceptable|wrong)\b|"
@@ -593,7 +597,13 @@ CONDITIONAL_SIGNING = re.compile(
 def purchasing_clauses(rule, text):
     # A supplier aside can interrupt a prohibition or timing requirement.
     # Elide the aside without inventing a boundary in the buyer's sentence.
-    text = re.sub(r" +", " ", DIRECT_QUOTE.sub(" ", text))
+    def buyer_words(match):
+        if AGREE_BEFORE.search(text[:match.start()]) or AGREE_AFTER.match(text[match.end():]):
+            # Explicit endorsement makes the quoted instruction the buyer's own.
+            return "." + match["quote"][1:-1] + "."
+        return " "
+
+    text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
     # An adverb inside a verb phrase does not start another instruction.
     text = INCOMPLETE_CONDITION.sub("otherwise, ", text)
     text = MODAL_ADVERB.sub(r"\1 ", text)
