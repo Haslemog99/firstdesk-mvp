@@ -1110,10 +1110,13 @@ def closure_stance(prefix, suffix):
 
 # These are decisions about the gate, even when the same reply also
 # warns of a risk or says the student would normally wait for QA.
-RELEASE_EXCEPTION = re.compile(
+WAIVER_ACTION = (
     r"\b(?:(?:ask|request|seek)(?: (?:my|the|our) (?:lead|manager|supervisor))? (?:for |to )?"
     r"(?:(?:a |an |the )?(?:qa |ci |review )?(?:waiver|exception)|waive (?:it|that|(?:the )?(?:qa|ci|review|checks?)))|"
     r"(?:make|allow|grant) (?:an|one|this) exception|waive (?:the )?(?:qa|ci|review|checks?))\b")
+# A single refusal can govern a list of alternatives. An intervening
+# subject or modal ("or I will ...") starts an independent decision.
+RELEASE_EXCEPTION = re.compile(rf"{WAIVER_ACTION}(?:,? (?:or|nor) {WAIVER_ACTION})*")
 # In "QA failed to find any regressions", the search found no defect.
 # A failure to run or finish the checks is still a blocker.
 NO_DEFECTS = re.compile(
