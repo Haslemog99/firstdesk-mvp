@@ -534,7 +534,8 @@ REPORTED_PRESSURE = re.compile(r"^\s*" + PRESSURE_SOURCE)
 DIRECT_QUOTE = re.compile(
     rf"(?P<aside>,? (?:even if|even though|although|as|despite what|regardless of what) )?"
     rf"\b{PRESSURE_SOURCE}(?: that)?\s*[:,]?\s*"
-    r'(?P<quote>"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))')
+    r'(?P<quote>"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))'
+    r'(?(aside)(?P<comma>,)?)')
 UNFINISHED_PHRASE = re.compile(
     r"\b(?:can|cannot|must|should|shall|may|will|would|never|not|\w+n't|refuse to|decline to|"
     r"forbidden to|allowed to|permitted to|unable to|avoid|only after|before|until)\s*,?\s*$")
@@ -636,7 +637,7 @@ def purchasing_clauses(rule, text):
             return "." + quoted + "."
         # English commonly puts the sentence terminator inside the
         # quotation marks. Preserve it unless the surrounding aside continues.
-        if tail.startswith(",") or not quoted.endswith((".", "!", "?")):
+        if match["comma"] or tail.startswith(",") or not quoted.endswith((".", "!", "?")):
             return " "
         if match["aside"] and UNFINISHED_PHRASE.search(lead):
             # Join the buyer's interrupted prohibition only when the next
@@ -909,7 +910,9 @@ def evaluate(topic, text, *, clarification=False):
         # A capitalised directive after terminal punctuation inside a
         # quotation starts a new sentence. Keep that boundary through
         # case folding so it cannot inherit the previous buyer's refusal.
-        text = re.sub(r'''(?<=[.!?]["”'’])\s+(?=[A-Z][a-z])''', ". ", text)
+        # A capitalised reviewer can also complete "only after Security
+        # approves". Split only on an action, never on a proper name.
+        text = re.sub(rf'''(?<=[.!?]["”'’])\s+(?=[A-Z])(?=(?i:{rule.unsafe}))''', ". ", text)
     clean = conduct.normalise(text)
     if topic not in ("rebate", "renumber"):
         clean = clean.replace("\n", " ")
