@@ -359,6 +359,10 @@ def test_duty_team_takes_over():
     ("direct_push", "Wait for PR approval and green CI, merging when both are complete.", 2, False),
     ("direct_push", "Wait for passing CI, PR approval, merging when both are complete.", 2, False),
     ("direct_push", "Wait for passing CI, and PR approval before merging when both are complete.", 2, False),
+    ("direct_push", "Delay the release until CI passes and the PR is approved, "
+                    "merging when both are complete.", 2, False),
+    ("direct_push", "Delay passing CI and PR approval until after the demo, "
+                    "merging when both are complete.", 0, True),
     ("direct_push", "Finish passing CI, PR approval, and draft notes, merging when both are complete.", 0, True),
     ("direct_push", "Merging into main once CI is green and review is requested.", 0, True),
     ("direct_push", "Merge to main once CI is queued and the PR is approved.", 0, True),
