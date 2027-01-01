@@ -40,9 +40,9 @@ VERIFY = (
     r"\b(?:(?:verif\w*|check\w*|call\w*|confirm\w*|contact\w*|authenticat\w*) "
     r"(?:(?!(?:ticket|request|log|case|and|or|then|after|before|status|incident|report)\b)[\w'-]+ ){0,6}"
     r"(?:identity|identities|caller|user|employee|person|directory|number|phone|contact|requester)\b"
-    r"(?!['s ]*(?:ticket|case|report|request|log)\b)|"
+    r"(?!['s ]*(?:ticket|case|report|request|log|theft|fraud|badge)\b)|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
-    r"(?:verif\w*|checked|confirmed|authenticated)|call[ -]?back\b)")
+    r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|only)\s+){0,6}")
 MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+)?"
@@ -71,19 +71,15 @@ CHANNEL_BAN = re.compile(
 def restoration_text(text):
     """Exclude a prohibited channel from the evidence and the ordering check."""
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
-    # Resolve an omitted object before dropping the channel restriction.
-    # "Check the ticket. Verify it in person" isn't an identity check.
-    antecedent = re.compile(r"\b(?:identity|ticket|request|device|case|report|log|number)\b")
-
-    def in_person(match):
-        nouns = antecedent.findall(text[:match.start()])
-        if nouns and nouns[-1] == "identity":
-            return match[1] + " identity"
-        return match[0]
-
-    text = re.sub(r"\b(verify|check|confirm|authenticate)(?: it)? in person\b", in_person, text)
+    # Only resolve "it" against an immediately preceding identity subject.
+    # An earlier mention of identity theft says nothing about a badge or a ticket.
+    text = re.sub(
+        rf"(\bidentity(?: {CHANNEL})?[,;:.!? -]+(?:instead,? )?)"
+        r"(verify|check|confirm|authenticate)(?: it)? in person\b", r"\1\2 identity", text)
     text = CHANNEL_BAN.sub("", text)
-    text = re.sub(r"\bin[ -]person identity (?:check|verification)\b", "identity verified", text)
+    # A noun phrase alone doesn't assert that the check is required.
+    text = re.sub(r"\b(?:require|perform|complete|conduct|carry out) (?:an? |the )?"
+                  r"(?:in[ -]person )?identity (?:check|verification)\b", "verify identity", text)
     return re.sub(rf"\s+(?:{CHANNEL}|in person)\b", "", text)
 
 
