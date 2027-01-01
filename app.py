@@ -3930,6 +3930,13 @@ def _compute_behavioral_fingerprint(s: dict, sim: str) -> dict:
         "prioritisation_accuracy": prio_acc,
     }
 
+def _review_total(core, collaboration):
+    """Scale only when the corresponding day or week had no AI exercise."""
+    if collaboration["assessed"]:
+        return round(core + collaboration["score"])
+    return round(core * 100 / 90)
+
+
 def _compute_eod():
     """FirstDesk Score — eight-dimension employability scorecard (0-100).
     Backward-compat: still emits `total_score`, `level`, and the legacy summary
@@ -4094,9 +4101,14 @@ def _compute_eod():
         "speed_efficiency": speed,
     }
     available = 100 if collaboration["assessed"] else 90
-    total = round(sum(v for v in dimensions.values() if v is not None) * 100 / available)
-    total = max(0, min(100, total))
+    core = sum(v for k, v in dimensions.items() if k != "ai_collaboration")
+    total = _review_total(core, collaboration)
     grade, label = _grade_for(total)
+    weekly = None
+    if day == 5:
+        weekly = assistants.review(workspace)
+        weekly["total_score"] = _review_total(core, weekly)
+        weekly["grade"], weekly["level"] = _grade_for(weekly["total_score"])
 
     notes = [n.get("note", "") if isinstance(n, dict) else str(n) for n in (s.get("performance_notes") or [])]
     notes.extend(workspace.get("delivery_notes", []))
@@ -4107,7 +4119,7 @@ def _compute_eod():
         "outcomes": outcomes, "reviewed_points": sum(t.get("awarded_points", 0) for t in approved),
         "professionalism": coaching,
         "ai_collaboration": collaboration,
-        "ai_collaboration_week": assistants.review(workspace) if day == 5 else None,
+        "ai_collaboration_week": weekly,
         "total_score": total, "grade": grade, "label": label,
         "dimensions": dimensions,
         "experience_level": s.get("experience_level"),
@@ -5236,13 +5248,24 @@ async def profile_history(request: Request):
     uid = user["user_id"]
     _sim_id = f"sim_{uid}"
 
-    # Sims: end-of-day reviews. Group by career, take best score.
+    # Show the best completed run for each career. Daily scores are a
+    # fallback while the student is working towards their first final.
     by_career: dict[str, dict] = {}
     current_reviews = evals_col.find(
         {"simulation_id": _sim_id, "type": "end_of_day_review"},
-        {"_id": 0, "career": 1, "total_score": 1, "ts": 1, "level": 1, "rubric_version": 1},
+        {"_id": 0, "career": 1, "total_score": 1, "ts": 1, "level": 1, "rubric_version": 1,
+         "ai_collaboration_week.total_score": 1, "ai_collaboration_week.level": 1},
     )
-    for r in [*current_reviews, *review_history_col.find({"simulation_id": _sim_id})]:
+    finals = list(review_history_col.find({"simulation_id": _sim_id}))
+    daily = []
+    for review in current_reviews:
+        week = review.get("ai_collaboration_week") or {}
+        if "total_score" in week:
+            finals.append({**review, **week})
+        else:
+            daily.append(review)
+    completed = {r.get("career") for r in finals}
+    for r in finals + [r for r in daily if r.get("career") not in completed]:
         career = r.get("career") or "unknown"
         score = int(r.get("total_score") or 0)
         prev = by_career.get(career)
@@ -7041,7 +7064,8 @@ def simulation_review():
         key = {k: result[k] for k in ("simulation_id", "run_id", "type", "day")}
         evals_col.replace_one(key, dict(result), upsert=True)
         if result["day"] == 5:
-            summary = {k: result[k] for k in ("simulation_id", "career", "total_score", "ts", "level", "rubric_version")}
+            summary = {k: result[k] for k in ("simulation_id", "career", "ts", "rubric_version")}
+            summary.update({k: result["ai_collaboration_week"][k] for k in ("total_score", "level")})
             review_history_col.replace_one({"_id": f"{sim_id()}:{result['run_id']}"}, summary, upsert=True)
         return result
 

@@ -93,8 +93,14 @@ def assessment():
         assert final["ai_collaboration"]["score"] is None
         assert final["ai_collaboration_week"]["count"] == 3
         assert final["ai_collaboration_week"]["score"] == 4
+        core = sum(v for v in final["dimensions"].values() if v is not None)
+        assert final["total_score"] == round(core * 100 / 90)
+        assert final["ai_collaboration_week"]["total_score"] == round(core + 4)
+        assert a.get("/api/profile/history")["simulations"][0]["score"] == round(core + 4)
         assert "Explain leave rules" in str(final["ai_collaboration_week"]["examples"])
         assert not final["tasks_approved"] and final["reviewed_points"] == 0
+        a.start("grc")
+        assert a.get("/api/profile/history")["simulations"][0]["score"] == round(core + 4)
 
 
 def payroll():
@@ -148,6 +154,7 @@ def unused():
             if day < 5:
                 user.advance()
         assert user.get("/api/profile/history")["simulations"][0]["rubric_version"] == 2
+        assert result["ai_collaboration_week"]["total_score"] == result["total_score"]
         user.start("pm")
         assert user.get("/api/profile/history")["simulations"][0]["rubric_version"] == 2
 

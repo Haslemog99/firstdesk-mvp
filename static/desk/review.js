@@ -48,26 +48,32 @@ function showCoaching(feedback, ai, weekly) {
 }
 
 function renderReview(result) {
-  const score = result.total_score;
+  const week = result.ai_collaboration_week;
+  const score = week?.total_score ?? result.total_score;
   const level = document.getElementById('eodLvl');
   level.className = 'eod-level ' + (score >= 80 ? 'Excellent' : score >= 60 ? 'Good' : score >= 40 ? 'Satisfactory' : 'Needs');
-  level.textContent = result.label;
+  level.textContent = week?.level ?? result.label;
   document.getElementById('eodSub').textContent = result.day === 5 ?
     'Day 5 · Final performance review' : 'Day ' + result.day + ' · Performance review';
   const grade = document.getElementById('eodGrade');
-  grade.textContent = result.grade;
+  grade.textContent = week?.grade ?? result.grade;
   grade.style.display = 'inline-flex';
-  document.getElementById('tbsc').textContent = score + ' pts';
+  document.getElementById('tbsc').textContent = result.total_score + ' pts';
   document.getElementById('eodMeta').textContent = [result.experience_level + ' mode',
     result.time_taken_minutes + ' min real', 'Sim ' + result.sim_time_at_review,
     'Rubric v' + result.rubric_version, result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
   showCoaching(result.professionalism, result.ai_collaboration, result.ai_collaboration_week);
   const dimensions = document.getElementById('eodDims');
+  if (week) {
+    const message = week.assessed ? 'The final grade includes ' + week.score + '/10 for AI collaboration across the week.' :
+      'AI collaboration this week · Not assessed. The final grade scales 90 points to 100.';
+    dimensions.append(reviewItem('p', 'eod-desc', 'Day 5 score · ' + result.total_score + '/100. ' + message));
+  }
   for (const [key, label, max] of reviewDimensions) {
     const value = result.dimensions[key];
     const item = reviewItem('div', 'eod-dim');
     const top = reviewItem('div', 'top');
-    top.append(reviewItem('div', 'name', label),
+    top.append(reviewItem('div', 'name', week && key === 'ai_collaboration' ? label + ' today' : label),
       reviewItem('div', 'pts', value == null ? 'Not assessed' : value + '/' + max));
     const bar = reviewItem('div', 'bar');
     const fill = reviewItem('div', 'fill');
