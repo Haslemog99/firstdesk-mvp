@@ -367,7 +367,7 @@ STEP_BOUNDARY = re.compile(
     rf"(?={BEFORE_CLOSE})|"
     rf"(?P<coordinated>, *(?:and )?|\band\b *)(?={DISMISS_INSTRUCTION})")
 PREREQUISITE = re.compile(r"\b(?:after|once|when|until)\b")
-VISIBLE_CONDITION = re.compile(rf"when +{KEYBOARD_VISIBLE} *")
+VISIBLE_CONDITION = re.compile(rf" +{KEYBOARD_VISIBLE} *")
 # A skipped repeat doesn't change the keyboard state, but waiting for
 # the same keyboard ("it") to disappear does.
 NO_REPEAT = re.compile(
@@ -424,7 +424,7 @@ def payment_steps(plan):
             # Only a standalone visibility condition completes the check.
             # "After I verify the keyboard is visible, type and dismiss it"
             # lists prerequisites, including the dismissal.
-            if condition and not VISIBLE_CONDITION.fullmatch(step, condition.start()):
+            if condition and not VISIBLE_CONDITION.fullmatch(step, condition.end()):
                 continue
         yield step
         if deferred:
