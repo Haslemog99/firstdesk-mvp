@@ -351,11 +351,19 @@ OPEN_VERB = r"(?:open|show|raise|opening|showing|raising)"
 KEYBOARD_NAME = r"(?:the )?(?:on-screen )?keyboard"
 OPEN_KEYBOARD_ACTION = rf"{OPEN_VERB} {KEYBOARD_NAME}\b"
 KEYBOARD_OBJECT = rf"(?:{KEYBOARD_NAME}|it)"
-# Explicit sequencing always starts another step. A coordinated verb
-# can instead complete a prerequisite ("after I type and dismiss it").
+KEYBOARD_VISIBLE = (rf"\b{KEYBOARD_NAME}[ -](?:(?:is|stays|remains|kept|is kept|both) )?"
+                    rf"(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD}(?: and {KEYBOARD_NAME} {CLOSED_KEYBOARD})?)")
+DISMISS_KEYBOARD = rf"(?:close|hide|dismiss|closing|hiding|dismissing) {KEYBOARD_OBJECT}\b"
+KEYBOARD_CLOSED = (rf"{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismissed)|"
+                   rf"closes|hides|disappears|(?:(?:is|was|has|has been|had|had been) )?{CLOSED_KEYBOARD})\b")
+# "Before I dismiss it" ends the current check, but the dismissal still
+# applies to later steps. Adverbs alone don't establish a new instruction.
+DISMISS_INSTRUCTION = (rf"(?:(?:i|we)(?:'ll| will)? )?(?:(?:finally|afterwards?|subsequently) )?"
+                       rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
 STEP_BOUNDARY = re.compile(
-    rf"\b(?P<sequence>then|afterwards?|subsequently|finally)\b(?! +{VISIBLE_KEYBOARD})|"
-    rf"(?:,|\band\b)\s*(?=(?:(?:i|we)(?:'ll| will)? )?(?:close|dismiss|hide|wait for) {KEYBOARD_OBJECT}\b)")
+    rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
+    rf"\bbefore +(?={DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})|"
+    rf"(?:, *(?:and )?|(?P<coordinated>\band\b) *)(?={DISMISS_INSTRUCTION})")
 PREREQUISITE = re.compile(r"\b(?:after|once|when|until)\b")
 # A skipped repeat doesn't change the keyboard state, but waiting for
 # the same keyboard ("it") to disappear does.
@@ -382,13 +390,8 @@ EXCLUDED_TEST = re.compile(
 # Testing both states includes the open state. Waiting for a dismissal
 # before the next step is a change of state instead.
 KEYBOARD_CHANGE = re.compile(
-    rf"(?P<opened>\b{KEYBOARD_NAME}[ -](?:(?:is|stays|remains|kept|is kept|both) )?"
-    rf"(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD}(?: and {KEYBOARD_NAME} {CLOSED_KEYBOARD})?)|"
-    rf"\b{OPEN_KEYBOARD_ACTION})|"
-    rf"\b(?:close|hide|dismiss|closing|hiding|dismissing) {KEYBOARD_OBJECT}\b|"
-    rf"\b{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismissed)|"
-    rf"closes|hides|disappears|(?:(?:is|was|has|has been|had|had been) )?{CLOSED_KEYBOARD})\b")
-SKIPPED_CLOSE = re.compile(rf"(?:{EXCLUSION}|\bbefore (?:(?:i|we) )?)$")
+    rf"(?P<opened>{KEYBOARD_VISIBLE}|\b{OPEN_KEYBOARD_ACTION})|\b{DISMISS_KEYBOARD}|\b{KEYBOARD_CLOSED}")
+SKIPPED_CLOSE = re.compile(rf"{EXCLUSION}$")
 # Look for the checkout step or a purchase control. Other steps also have
 # buttons and confirmation messages (e.g. confirming the delivery address).
 PAYMENT_TARGET = (
@@ -411,9 +414,12 @@ def payment_steps(plan):
     start = 0
     for boundary in STEP_BOUNDARY.finditer(plan):
         step = plan[start:boundary.start()]
-        if not boundary["sequence"]:
+        if boundary["coordinated"]:
             check = PAYMENT_CHECK.search(step)
-            if check and PREREQUISITE.search(step, check.end()):
+            condition = check and PREREQUISITE.search(step, check.end())
+            # "After I type and dismiss it" qualifies payment. In "when
+            # the keyboard is visible and close it" the condition is complete.
+            if condition and not re.search(KEYBOARD_VISIBLE, step[condition.end():]):
                 continue
         yield step
         start = boundary.end()
