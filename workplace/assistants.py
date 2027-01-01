@@ -75,6 +75,13 @@ VALUE = re.compile(
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
+MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+         r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+# Remove calendar tokens before matching amounts, preserving a following
+# currency amount in the same sentence. A rate like 270/month is not a date.
+CALENDAR_DATE = re.compile(
+    rf"(?<![£$€])\b(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b"
+    r"(?:[ ,/.-]+\d{2}(?:\d{2})?\b)?|\b(?:19|20)\d{2}-\d{2}-\d{2}\b")
 
 
 def pay_context(row, label):
@@ -150,7 +157,7 @@ def private_line(label, before, after, amount, preceding):
 
 
 def pay_disclosure(text):
-    text = PAYROLL_AUDIENCE.sub("recipient", text)
+    text = PAYROLL_AUDIENCE.sub("recipient", CALENDAR_DATE.sub("date", text))
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
