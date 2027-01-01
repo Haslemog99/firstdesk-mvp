@@ -164,7 +164,10 @@ def private_line(label, before, after, amount, preceding):
         # amounts such as "270/month" for the normal source checks.
         if re.match(r"\s*(?:payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
             return False
-        if YEAR.fullmatch(amount["number"]) and label == "tax":
+        # "Tax 2022" can label the year. A field such as "Tax amount
+        # 2022" is explicit even when the next column is a report title.
+        bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
+        if bare and label == "tax" and YEAR.fullmatch(amount["number"]):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
