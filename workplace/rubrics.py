@@ -87,7 +87,10 @@ CLAIM_PROOF = re.compile(
 REQUEST_PROOF = re.compile(
     r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request|accept|use)s?\b|"
     r"\b(?:am|are|is|i'm|we're|i've been|we've been) (?:now |also )?"
-    r"(?:request|accept|requir|ask|us)ing\b")
+    r"(?:request|accept|requir|ask|us)ing\b(?! (?:whether|if|about)\b)")
+SUPPORTING_DOCUMENT = re.compile(
+    r" (?:only |solely |just )?(?:to (?:check|verify|confirm|identify|find|establish)|for) "
+    r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
 REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
 
@@ -129,7 +132,7 @@ def proof_in_clause(text):
             if rejected:
                 return -1
             requested |= bool(proof["detail"] and required and not OPTIONAL_PROOF.search(text))
-        elif not rejected and (required or re.search(r"\bor\b", before) or re.match(
+        elif not rejected and not SUPPORTING_DOCUMENT.match(after) and (required or re.search(r"\bor\b", before) or re.match(
                 r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)):
             return -1
     return int(requested)

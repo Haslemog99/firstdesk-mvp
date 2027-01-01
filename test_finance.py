@@ -256,6 +256,10 @@ def test_claim_request_scope():
         assert rubrics.evaluate("claim", "For expenses over £25, " + note)[0] == 2
     instructions = "Please attach an itemised receipt for claims over £25. We're accepting a bank statement as proof."
     assert rubrics.evaluate("claim", instructions)[0] == 0
+    intro = "For claims over £25, "
+    assert rubrics.evaluate("claim", intro + "we're asking whether you have an itemised receipt.")[0] == 1
+    note = "we're using the bank statement to confirm the payment date. Please send an itemised receipt."
+    assert rubrics.evaluate("claim", intro + note)[0] == 2
 
 
 def test_claim_limit():
