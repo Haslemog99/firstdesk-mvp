@@ -38,6 +38,7 @@ def corrections():
 
 def assessment():
     for safe in ("POL-04 says personal data must stay out of prompts.",
+                 "Draft an email for Payroll: explain the receipt policy",
                  "Omit restricted and proprietary records and the employee ID.",
                  "Please reconcile invoice 1234567890123 against PO-1234567890123456."):
         assert not confidential(safe)
@@ -94,6 +95,21 @@ def assessment():
         assert final["ai_collaboration_week"]["score"] == 4
         assert "Explain leave rules" in str(final["ai_collaboration_week"]["examples"])
         assert not final["tasks_approved"] and final["reviewed_points"] == 0
+
+
+def payroll():
+    with student("hr") as user:
+        key = ask(user, prompt="Draft an email for Payroll: explain the receipt policy")
+        assert user.row(key)["status"] == "Draft"
+        user.act("ME-01", "payslip")
+        statement = user.row("PAY-ME")["fields"]["content"]
+        prompt = "Explain the deductions in this statement.\n" + statement
+        user.act(EMAIL, "ask", account="Managed workspace", prompt=prompt, expect=409)
+        incident = ask(user, prompt=prompt, account="Personal AI account")
+        assert user.row(incident)["status"] == "Policy breach"
+        assert any(m.get("record_id") == incident and m["person"] == "it" for m in user.space["messages"])
+        assert "£2,400" not in str(user.rows("suggestion") + user.space["messages"])
+        assert user.get("/api/score")["professionalism"]["deduction"] > 0
 
 
 def retries():
@@ -196,6 +212,7 @@ def browser_journey():
 
 
 if __name__ == "__main__":
+    payroll()
     corrections()
     retries()
     unused()

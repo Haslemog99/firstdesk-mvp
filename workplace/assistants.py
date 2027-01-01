@@ -18,11 +18,14 @@ REJECT = "Reject"
 SENSITIVE = re.compile(
     r"[\w.+-]+@[\w.-]+\.\w+|"
     r"\b(?:cv|candidate|source code|customer list|internal only|proprietary|diagnosis|dob|restricted|"
-    r"client data|private key|personal data|confidential|medical record|grievance|payroll|payslip|"
+    r"client data|private key|personal data|confidential|medical record|grievance|payslip|"
     r"employee id|passport|salary|credit card)\s*[:=#]\s*\S+|"
     r"\b(?:employee id|passport|salary|credit card|phone|mobile|ssn|dob)(?: number)?\s+(?:is\s+)?"
     r"(?:[a-z]{0,5}[- ]?)?[+£$€(]?\d|"
     r"\b(?:emp|staff|candidate)-\d{3,}\b|"
+    r"\b(?:gross pay|net pay|national insurance|payroll|payslip|take[ -]home pay)\s*(?:is\b|[:=#])?\s*[£$€]?\s*\d|"
+    r"\b(?:payroll|pay statement|payslip)\b.{0,60}?\s[£$€]\d|"
+    r"\bgross\s+[£$€]\s*[\d,.]+\s+tax\s+[£$€]\s*[\d,.]+\s+net\s+[£$€]\s*\d|"
     r"\bconfidential\s+(?:salary details|payroll file|client list)\b|"
     r"\b\d{4}(?:[ -]\d{4}){3}\b|\b\d{3}-\d{2}-\d{4}\b", re.I,
 )
