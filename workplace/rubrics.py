@@ -509,7 +509,8 @@ def control_decision(rule, text):
 PURCHASE_SENTENCE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
 PURCHASE_CLAUSE = re.compile(
-    r"\bthen\b|(?:,|\band\b)\s*(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
+    r"\bthen\b|(?:,|\band\b)\s*(?:(?:which|that) (?:is|was) why |hence |as a result,? )?"
+    r"(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
 LEADING_ALTERNATIVE = re.compile(r"^\s*(?:instead of|rather than)\b")
 REPORTED_PRESSURE = re.compile(
     r"^\s*(?:(?:we|i) (?:have |had )?(?:heard|saw|understand|know|read|was told|were told) (?:that )?)?"
