@@ -431,10 +431,13 @@ PLAN_BOUNDARY = re.compile(
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 # A bare "after the test" refers to the current check. When the writer
 # names the object of the check, it must be the purchase step itself.
+TEST_COMPLETION = (
+    r"(?:(?:is|has been|was) (?:complete|completed|finished|done|over)|"
+    r"(?:has )?(?:finished|ended|completed)|finishes|ends|completes)")
 POST_TEST_DISMISSAL = re.compile(
     rf"{DISMISS_INSTRUCTION} (?:afterwards?\b|after (?:the |my |our )?"
     rf"(?:(?:(?:testing|checking|verifying) (?:the )?)?{PAYMENT_TARGET}|"
-    r"(?:test|check|verification|testing|checking) *(?=$|,|\band\b|\bthen\b)))")
+    rf"(?:test|check|verification|testing|checking)(?: {TEST_COMPLETION})? *(?=$|,|\band\b|\bthen\b)))")
 
 
 def payment_steps(plan):
