@@ -64,11 +64,21 @@ def check(page, content):
 
 
 def complete(page, day, used_ai=False):
+    if day == 1:
+        # Compare the current work record with Mail before sending it for review.
+        active = page.locator(".os-window.is-front")
+        key = active.get_attribute("data-app")
+        original = active.bounding_box()
+        active.locator(".app-content").press("Control+Alt+ArrowLeft")
+        assert active.bounding_box()["x"] == original["x"] - 24
+        open_app(page, "inbox")
+        page.keyboard.press("Alt+Backquote")
+        expect(active).to_have_attribute("data-app", key)
     click(page, "View task")
     click(page, "Submit for review")
     expect(page.locator(".is-front .desk-reading .desk-pill").first).to_have_text("Approved")
     check(page, "25 points earned")
-    review(page, day, used_ai=used_ai)
+    review(page, day, used_ai=used_ai, open_briefing=day == 1)
     if used_ai:
         expect(page.locator("#eodDims")).to_contain_text("10/10")
     if day == 5:
