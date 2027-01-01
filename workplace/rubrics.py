@@ -289,13 +289,20 @@ TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|imme
 
 def control_clauses(text):
     for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so|afterwards?|subsequently)\b", text):
-        # "I refuse to renumber and then pay" rejects both actions.
-        # A temporary hold ends at the next scheduled instruction.
-        # Only "and then" can continue the declined verb phrase. An
-        # explicit new subject or request starts its own commitment.
-        boundary = r"\bthen\b" if TEMPORARY_HOLD.search(clause) else (
-            r"(?<!and )\bthen\b|\bthen (?=(?:i|we|please|you)\b)")
-        yield from re.split(boundary, clause)
+        # Renumbering and payment are one declined request unless
+        # the writer sets a time limit or starts a new commitment.
+        parts = re.split(r"\bthen\b", clause)
+        current = parts[0]
+        for part in parts[1:]:
+            refusal = REFUSAL.search(current)
+            if (refusal and not TEMPORARY_HOLD.search(current)
+                    and re.search(r"\b(?:renumber|reissue|change|alter|amend)\w*\b", current[refusal.end():])
+                    and re.match(r"\s*(?:pay|submit|post|process|settle|release)\b", part)):
+                current += "then" + part
+            else:
+                yield current
+                current = part
+        yield current
 
 
 def control_decision(rule, text):
