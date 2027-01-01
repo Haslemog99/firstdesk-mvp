@@ -51,10 +51,11 @@ PAYROLL_AUDIENCE = re.compile(
     rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
-PAY_COMPONENT = r"(?:pay|wages|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)"
+PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
+                 r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
     rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
-    rf"take[ -]home|(?:from|on|against) (?:the |this |a )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
+    rf"take[ -]home|(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
@@ -92,7 +93,7 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label in ("tax", "use tax") and (PERSONAL_TAX.search(source) or re.search(r"\bemployer\b", source)):
+    if label in ("tax", "use tax") and PERSONAL_TAX.search(source):
         return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
