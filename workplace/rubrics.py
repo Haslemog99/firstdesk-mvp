@@ -85,12 +85,16 @@ RULES = {
         r"(?:avoid|prevent|before|keep).{0,30}(?:outage|offline|running|online|available|impact)"),
     "patch": Rubric(
         "Ask IT to apply the required viewer update to the selected endpoint.",
-        r"\b(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\b.{0,50}"
+        # Require an instruction. A noun such as "the update" in a
+        # request to reschedule is not authorisation to install anything.
+        r"(?:^|[.!?,;:]\s*|\b(?:please|kindly|can you|could you|would you|need you to|request to) )"
+        r"(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\b.{0,50}"
         r"(?:viewer|pdf|version|release|patch|lab[ -]?0?7|14\.2|update|latest|required|current)",
         r"\b14\.2\b|(?:required|latest|current|patched|approved|fixed|minimum) (?:build|release|version|update|patch)",
         r"(?:keep|install|downgrade to|stay on) (?:version )?14\.0|"
-        r"\b(?:defer|delay|postpone|cancel|wait|skip|avoid|hold (?:off|back)|leave unchanged|not yet|"
-        r"don't|do not|never|mustn't|shouldn't|not to|no need to)\b"),
+        r"\b(?:defer\w*|delay\w*|postpon\w*|cancel\w*|reschedul\w*|wait\w*|skip|avoid|hold|put off|"
+        r"leave unchanged|later today|tomorrow|next (?:week|month)|after the|only (?:if|when|after)|"
+        r"until|not|never|no need to|\w+n't)\b"),
     "change": Rubric(
         "Connect the sampled deployment to the missing independent approval.",
         r"(?:pr[ #–-]*83|pull request [# ]?83|change|deployment|release|code|merge).{0,35}"
