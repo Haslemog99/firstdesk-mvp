@@ -966,12 +966,13 @@ REVIEWED = re.compile(
     r"\b(?:(?:pr|pull request|review) (?:is |has been |was )?(?:approved|accepted|passed|signed off)|"
     r"(?:pr|pull request|reviewer|independent|peer) approval|approved (?:pr|pull request)|"
     r"(?:reviewer|peer) (?:approves|signs off)|(?:passing|successful) (?:peer )?review)\b")
+CHECK_GROUP = r"(?:(?:required|ci|qa|automated) )*(?:checks?|tests?|jobs?|builds?|stages?)"
+PARTIAL_GROUP = rf"(?:some|most|a few|a subset|half) (?:of )?(?:the )?{CHECK_GROUP}"
 UNMET_CHECK = re.compile(
     r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't|"
-    r"partial(?:ly)?|incomplete|(?:some|most|a few|a subset|half) (?:of )?(?:the )?"
-    r"(?:(?:required|ci|automated) )*(?:checks?|tests?|jobs?|builds?|stages?) "
-    r"(?:(?:are|have) )?(?:green|pass(?:ed|ing)?|successful)|"
-    r"(?:passes|passing|passed) (?:some|most|a few|half|a subset)|"
+    rf"partial(?:ly)?|incomplete|{PARTIAL_GROUP} (?:(?:are|have) )?(?:green|pass(?:ed|ing)?|successful)|"
+    rf"(?:passes|passing|passed) {PARTIAL_GROUP}|"
+    rf"{CHECK_GROUP} (?:(?:is|are|remain|remains) )?(?:still )?(?:running|in progress|unfinished|ongoing)|"
     r"(?:ci|checks?) (?:is |are )?(?:passing|passes|passed|green) (?:only|just) (?!after\b)|"
     r"optional|waiv\w*|denied|declined|rejected|outstanding|queued|requested|requesting|awaiting|"
     r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
