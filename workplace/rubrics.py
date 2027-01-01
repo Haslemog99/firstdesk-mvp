@@ -97,7 +97,9 @@ OUTAGE = re.compile(
 RETRY_BOUNDARY = re.compile(r"[,:\u2013\u2014]|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
 RETRY = re.compile(
     r"(?:(?:now|first|instead|again|still|also|always|in person|after|once|when|only if) )*"
-    r"(?:(?:ask|tell|require|instruct) (?:it|them|the helpdesk) to )?" + MODAL_LEAD + VERIFY)
+    rf"(?:(?:ask|tell|require|instruct) (?:{DESK}|them) to )?"
+    + LEAD + r"(?:(?:should|must|need to|have to) (?:first )?)?" + VERIFY)
+DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?)\b")
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
@@ -198,7 +200,11 @@ def restoration_order(text):
             # still belongs to the attempt. Require an independent check.
             last_failure = list(FAILED_CHECK.finditer(sentence))[-1]
             instructions = RETRY_BOUNDARY.split(sentence[last_failure.end():])[1:]
-            if not any(RETRY.match(part.strip()) for part in instructions):
+            # Capability or a promise to retry is not a completed check.
+            # A future check can precede future access, never immediate access.
+            if not any(RETRY.match(part.strip()) and not (
+                    DEFERRED_RETRY.search(part) and re.search(r"\b(?:now|immediately|today)\b", instruction))
+                    for part in instructions):
                 return -1
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
