@@ -380,6 +380,11 @@ def launch(u):
     ("Test mobile checkout with the keyboard open but don’t confirm payment actually works.", False),
     ("On mobile test checkout with the keyboard open but don't confirm payment reliably succeeds.", False),
     ("Check Pay on mobile with the keyboard open, don't confirm a real payment accidentally.", True),
+    ("Verify the Pay button on mobile with the keyboard open but don't confirm the payment yet.", True),
+    ("On a phone with the keyboard open, don't confirm the payment just yet and only check Pay.", True),
+    ("Check Pay on a phone with the keyboard open but don't confirm the payment right now.", True),
+    ("Check the address on a phone with the keyboard open but don't confirm the payment yet.", False),
+    ("Test mobile checkout with the keyboard open but don't confirm payment yet again fails.", False),
     ("Check Pay on mobile with the keyboard open but don't confirm a real payment directly through the app.", True),
     ("On a phone with the keyboard open, check the shipping address without confirming a real payment "
      "directly through the app.", False),

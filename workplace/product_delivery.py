@@ -431,7 +431,7 @@ CHARGE_SAFEGUARD = re.compile(
 # Only a time or method adjunct can follow a bare transaction. A direct
 # complement ("payment reaches ...", "payment returns ...") is a claim,
 # regardless of the verb the student chose.
-CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|now|[a-z]+ly)\b)+")
+CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|(?:right )?now|(?:just )?yet|[a-z]+ly)\b)+")
 # "As a guest" describes how to pay. Only causal uses of "as", such as
 # "as this would charge my card", introduce a separate explanation.
 CHARGE_REASON = re.compile(
