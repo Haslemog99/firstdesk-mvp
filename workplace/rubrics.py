@@ -45,8 +45,9 @@ CALLBACK_NUMBER = (
     r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) "
     r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
 CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
+LEAVE_MESSAGE = r"(?:leav(?:e|ing)|left)"
 VOICEMAIL = (
-    r"(?:leav(?:e|ing)|left|(?:went|go|goes) (?:straight )?to|reach(?:ed|es|ing)?|got|get) "
+    rf"(?:{LEAVE_MESSAGE}|(?:went|go|goes) (?:straight )?to|reach(?:ed|es|ing)?|got|get) "
     rf"(?:(?:a|their|the|only|short|brief|quick|detailed|urgent) ){{0,3}}"
     rf"(?:(?:{DESK}|(?:the )?{PERSON})(?:'s)? )?(?:voice[ -]?mail|recorded message)\b")
 CALL_OUTCOME = re.compile(
@@ -112,7 +113,7 @@ FAILED_CHECK = re.compile(
     r"\b(?:could(?: not|n't)|can(?:not|'t)|unable to|failed to|couldn'?t|did(?: not|n't)) "
     r"(?:be |get |successfully )?(?:reach|contact|confirm|verif|check|authenticat|speak|connect|answer)|"
     r"\b(?:tried|trying|attempted|attempting) (?:to )?(?:verif|check|contact|call|reach|confirm)|"
-    r"\b(?:no (?:answer|response|reply|luck|success)|without success|unreachable|unavailable|"
+    r"\b(?:no (?:answer|response|reply|luck|success)|never answered|without success|unreachable|unavailable|"
     r"unsuccessful|unanswered|failed|unverified|not verified|not confirmed)\b")
 OUTAGE = re.compile(
     r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
@@ -204,7 +205,9 @@ def restoration_text(text):
             # An additional message to another team says nothing about
             # whether the employee answered the directory call.
             join = text[call.end():outcome.start("outcome")]
-            if re.search(r"\b(?:and|then)\b", join) and OTHER_RECIPIENT.match(text, outcome.end()):
+            message = outcome["outcome"]
+            other_team = re.search(rf"\b{DESK}\b", message) or OTHER_RECIPIENT.match(text, outcome.end())
+            if other_team and re.match(LEAVE_MESSAGE, message) and re.search(r"\b(?:and|then)\b", join):
                 continue
             text = text[:callback.start()] + "no answer" + text[callback.end():]
     # In "tell IT when they can restore" the embedded question is the
