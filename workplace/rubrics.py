@@ -968,6 +968,9 @@ REVIEWED = re.compile(
     r"(?:reviewer|peer) (?:approves|signs off)|(?:passing|successful) (?:peer )?review)\b")
 UNMET_CHECK = re.compile(
     r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't|"
+    r"partial(?:ly)?|incomplete|(?:(?:only|just) )?(?:some|most|a few|a subset|half) (?:of )?(?:the )?"
+    r"(?:(?:required|ci|automated) )*(?:checks?|tests?|jobs?|builds?|stages?)|"
+    r"(?:ci|checks?) (?:is |are )?(?:passing|passes|passed|green) (?:only|just) (?!after\b)|"
     r"optional|waiv\w*|denied|declined|rejected|outstanding|queued|requested|requesting|awaiting|"
     r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
 
