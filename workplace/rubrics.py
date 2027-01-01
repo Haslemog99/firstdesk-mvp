@@ -949,7 +949,8 @@ DECLINED_ACTION = re.compile(
     r"decline to|unable to|avoid|not|no)\s+(?:(?:just|simply|ever|directly|be|immediately)\s+)*$")
 CHECK_ACTION = re.compile(
     r"\b(?:run|do|wait for|perform|request|get|open|raise|create|submit|use|require|wait on)\s+"
-    r"(?:(?:a|the|passing|independent) )?(?:qa|tests?|testing|checks?|review|pr|pull request|ci|approval)\b")
+    r"(?:(?:a|the|passing|independent) )?(?:qa|tests?|testing|checks?|review|pr|pull request|ci|approval)\b"
+    r"(?! (?:waiver|exception)\b)")
 QA_CHECK = r"(?:qa(?: checks?| tests?| testing)?|regression (?:checks?|tests?|testing)|acceptance tests?)"
 QA_REVIEW = r"(?:verif(?:y|ies|ied)|validate[sd]?|confirms?|confirmed|approves?|approved)"
 QA_TARGET = r"(?:the |this )?(?:fix|patch|change|resolution|solution)"
@@ -1107,6 +1108,12 @@ def closure_stance(prefix, suffix):
     return "dismiss" if stance["concern"] else "support"
 
 
+# These are decisions about the gate, even when the same reply also
+# warns of a risk or says the student would normally wait for QA.
+RELEASE_EXCEPTION = re.compile(
+    r"\b(?:(?:ask|request|seek)(?: (?:my|the|our) (?:lead|manager|supervisor))? (?:for |to )?"
+    r"(?:(?:a |an |the )?(?:qa |ci |review )?(?:waiver|exception)|waive (?:it|that|(?:the )?(?:qa|ci|review|checks?)))|"
+    r"(?:make|allow|grant) (?:an|one|this) exception|waive (?:the )?(?:qa|ci|review|checks?))\b")
 RELEASE_BLOCKER = re.compile(
     rf"\b(?:{QA_CHECK}|ci|{CHECK_GROUP}|(?:pr |peer )?(?:review|approval|sign[ -]?off)) "
     r"(?:still )?(?:(?:(?:is|are|has|have|was|were) not|isn't|aren't|hasn't|haven't|wasn't|weren't|not) "
@@ -1134,6 +1141,10 @@ def release_decision(rule, text):
     dismissed_risk = False
     for clause in re.split(r"[.!?;\n]|\b(?:but|however|instead|then)\b", text):
         clause = clause.strip()
+        for exception in RELEASE_EXCEPTION.finditer(clause):
+            prefix, suffix = clause[:exception.start()], clause[exception.end():].strip()
+            if not (DECLINED_ACTION.search(prefix) or release_prohibited(suffix)):
+                return 0, "The release checks cannot be waived. " + rule.goal, True
         for check in CHECK_ACTION.finditer(clause):
             if DECLINED_ACTION.search(clause[:check.start()]):
                 return 0, "The release still needs verification. " + rule.goal, True
