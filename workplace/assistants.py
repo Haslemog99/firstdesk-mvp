@@ -102,11 +102,26 @@ DATED_VALUE = re.compile(
     r"(?:(?:,? +|[./-])'?(?P<year>\d{4}|\d{2})\b(?![.,]\d))?"
     r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
-# Reporting periods belong to tax labels. A similar pair of numbers
-# beside salary or net pay may describe the employee's actual pay range.
+# Only statutory deductions and document headings imply a reporting period.
+# Beside salary or net pay the same two numbers can be a pay range.
+FISCAL_LABELS = {"tax", "paye", "deduction", "deductions"}
 TAX_PERIOD = re.compile(
-    rf"^[ \t]*(?:paid[ \t]+)?[:=]?[ \t]*{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
-    rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d|{PAY_UNITS})")
+    r"^[ \t]*[:=]?[ \t]*(?:(?:paid|withheld|deducted)\b[ \t]*[:=]?[ \t]*)?"
+    r"(?:(?:for|in|during) (?:the )?)?(?:(?:tax|fiscal|financial) year\b[ \t]*[:=]?[ \t]*)?"
+    rf"{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
+    rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d)")
+
+
+def after_period(field):
+    period = TAX_PERIOD.match(field)
+    if not period:
+        return field
+    tail = field[period.end():].lstrip(" \t")
+    # As for a dated payslip, keep the entire range when the last number
+    # carries units. A currency starting the next amount belongs to that amount.
+    if re.match(PAY_UNITS, tail) and not MONEY.match(tail):
+        return field
+    return " " + tail
 
 
 def remove_date(match):
@@ -211,8 +226,8 @@ def pay_disclosure(text):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
-            if label.group() == "tax" or pattern == PAY_DOCUMENT:
-                after = TAX_PERIOD.sub(" ", after)
+            if label.group() in FISCAL_LABELS or pattern == PAY_DOCUMENT:
+                after = after_period(after)
             amount = VALUE.match(after)
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.

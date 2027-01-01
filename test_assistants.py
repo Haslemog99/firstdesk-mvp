@@ -44,6 +44,10 @@ def assessment():
                  "Explain National Insurance 2023/24: 12 monthly contributions",
                  "Explain payslip tax 2026/27.",
                  "Explain the payslip heading Tax paid 2022 to 2023",
+                 "Explain the payslip heading Tax paid: 2022 to 2023",
+                 "Explain my payslip PAYE 2022 to 2023",
+                 "Explain my payslip deductions 2022-2023",
+                 "Explain payslip deductions for the tax year 2022/23",
                  "Explain my payslip Tax paid 2022–2023",
                  "Explain payslip Tax paid 2022 through 2023",
                  "Payroll tax 6/Apr/2026",
@@ -184,6 +188,10 @@ def assessment():
                     "Payslip Tax 2022 dollars",
                     "Payslip Tax amount 2022 monthly breakdown",
                     "Payslip Tax paid 2022 to 2023: £270",
+                    "Payslip Tax paid for 2022 to 2023: £270",
+                    "My payslip tax for 2023/24: £270",
+                    "Payslip deductions for 2023/24 GBP 270",
+                    "Payslip PAYE 2022 to 2023: 270",
                     "My payslip Tax total: 2022 weekly summary",
                     "Payslip Tax figure 2022",
                     "Payslip Tax 2022/4 weeks",
@@ -306,10 +314,11 @@ def payroll():
         decide(user, key, reason="Use tax £270 taken by my employer")
         assert user.row(key)["fields"]["handover"] == "[detail withheld]"
         assert "£270" not in str(user.space["messages"])
-        key = ask(user, prompt="Help me draft another policy clarification")
-        decide(user, key, reason="My net pay 2022 to 2023")
-        assert user.row(key)["fields"]["handover"] == "[detail withheld]"
-        assert "2022 to 2023" not in str(user.space["messages"])
+        for example in ("My net pay 2022 to 2023", "My payslip tax for 2023/24: £270"):
+            key = ask(user, prompt="Help me draft another policy clarification")
+            decide(user, key, reason=example)
+            assert user.row(key)["fields"]["handover"] == "[detail withheld]"
+            assert example not in str(user.space["messages"])
         user.act("ME-01", "payslip")
         statement = user.row("PAY-ME")["fields"]["content"]
         prompt = "Explain the deductions in this statement.\n" + statement
