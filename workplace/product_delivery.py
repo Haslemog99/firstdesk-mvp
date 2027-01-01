@@ -416,12 +416,15 @@ TRANSACTION = (r"(?:(?:an?|any|the|my|your) )?(?:(?:real|actual|live) )?"
 # "Confirm" can mean authorise a transaction or verify a claim about it.
 # Read the whole clause: a method can occur *before* the predicate, as in
 # "confirm payment through the wallet works".
+# Stop at a coordinating conjunction even when the next instruction has
+# modifiers. A second named wallet ("or Google Pay") shares the predicate.
+WALLET_CHOICE = rf"(?!{TEST_ACTION})[\w-]+ pay\b"
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     r"(?:(?P<confirm>confirm(?:ing)?)|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
     rf"{TRANSACTION}(?P<tail>[^,;:.!?\n]*?)"
     rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|"
-    rf"\b(?:and|or) (?={TEST_ACTION}|{EXCLUSION_VERB}|{OPEN_KEYBOARD_ACTION}|{DISMISS_INSTRUCTION}|{SUBJECT.pattern}))")
+    rf"\b(?:and|or)\b(?! {WALLET_CHOICE}))")
 # Only a time or method adjunct can follow a bare transaction. A direct
 # complement ("payment reaches ...", "payment returns ...") is a claim,
 # regardless of the verb the student chose.
