@@ -5811,7 +5811,8 @@ async def api_sent():
     docs = list(emails_col.find(
         {"simulation_id": sim_id(), "replied": True},
         {"_id": 0, "id": 1, "from_name": 1, "from_email": 1, "from_role": 1,
-         "subject": 1, "reply_text": 1, "reply_time": 1, "time": 1, "priority": 1},
+         "subject": 1, "reply_text": 1, "reply_time": 1, "time": 1, "priority": 1,
+         "thread_id": 1, "mailbox": 1, "day": 1},
     ))
     items = list(sent_mail_col.find({"simulation_id": sim_id()}, {"_id": 0}))
     for d in docs:
@@ -5822,6 +5823,8 @@ async def api_sent():
             "id": "sent-" + d["id"],
             "orig_email_id": d["id"],
             "thread_id": d.get("thread_id", d["id"]),
+            "mailbox": d.get("mailbox", "Personal"),
+            "day": d.get("day", 1),
             "to_name": d.get("from_name", ""),
             "to_email": d.get("from_email", ""),
             "to_role": d.get("from_role", ""),
@@ -5855,7 +5858,7 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     if person:
         _, job = _workspace(lambda w: comms.send(w, person, req.text, _conversation(person),
                                                 subject=e["subject"], thread_id=e.get("thread_id", e["id"]),
-                                                reply=True))
+                                                reply=True, mailbox=e.get("mailbox", "Personal")))
         background.add_task(_personalise_reply, job)
     # Tone observer, escalations and the in-character follow-up are all LLM
     # calls — run them off the request path so the reply returns immediately.
