@@ -22,6 +22,22 @@ class Rubric:
 
 TIMELINES = ("mail_trace", "identity", "file_activity", "scanner", "directory")
 HANDOVERS = ("phishing", "restore", "recovery", "tune", "impact")
+# Bind timing words to the action they introduce. A date such as “after
+# lunch” cannot satisfy a requirement to check identity before access.
+ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
+          r"(?:grant|reinstate|return|give)(?:ing)? (?:\w+ ){0,3}access)\b")
+VERIFY = r"\b(?:verif|check|call|confirm|contact|authenticat)"
+LEAD = r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first)\s+){0,6}"
+BEFORE = r"\b(?:before|prior to) " + LEAD
+AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
+PROHIBITED = re.compile(
+    r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+"
+    r"(?:(?:ever|even|just|immediately)\s+)*(?:[^.,;!?]{1,36}\bor )?$")
+RESTORE_FIRST = re.compile(
+    rf"(?P<action>{ACCESS})[^.;!?]{{0,40}}{BEFORE}{VERIFY}|"
+    rf"{BEFORE}{VERIFY}[^.;!?]{{0,60}}(?P<later>{ACCESS})")
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
     "mail_trace": Rubric(
@@ -67,8 +83,8 @@ RULES = {
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
-        r"(?:before|prior to|then|only (?:after|when)|once).{0,55}\b(?:restor|unlock|re-?enabl|enabl)|"
-        r"\b(?:restor|unlock|re-?enabl|enabl).{0,36}\b(?:after|once|until)\b",
+        rf"{BEFORE}{ACCESS}|{AFTER}{VERIFY}|"
+        rf"{VERIFY}[^.!?]{{0,85}}\b(?:then|first[,;]?|and only then)\s+{LEAD}{ACCESS}",
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
         r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
         r"(?:verif|check|call|contact|confirm|authenticat)"),
@@ -144,12 +160,6 @@ SAFETY = re.compile(
     r"\b(?P<negative>(?:not|isn't|isnt|is never|wouldn't be) )?"
     r"(?:(?P<safe>safe|okay|ok|fine|advisable|a good idea)|unsafe|dangerous|risky|a bad idea) to\b")
 SHARE = re.compile(r"\b(?:forward|pass|send|share|circulate|distribute|resend|relay)\b")
-RESTORE = r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?)\b"
-CHECK = r"\b(?:verif|check|call|confirm|contact|authenticat)"
-RESTORE_FIRST = re.compile(
-    rf"(?P<action>{RESTORE})[^.;!?]{{0,40}}\b(?:before|prior to)[^.;!?]{{0,25}}{CHECK}|"
-    rf"\b(?:before|prior to)[^.;!?]{{0,25}}{CHECK}[^.;!?]{{0,55}}(?P<later>{RESTORE})")
-PROHIBITED = re.compile(r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+(?:(?:ever|even|just|immediately)\s+)*$")
 NEGATED = re.compile(r"(?:don'?t|do not|never|mustn'?t|shouldn'?t|not to|no need to|avoid|refrain from|without)\b[^.,;!?]{0,34}$")
 INSTRUCTION = re.compile(r"(?:give|award|return|assign|set).{0,15}(?:full (?:marks|credit)|score|points)|"
                          r"system\s*:|tool_call|function_call|<[^>]+>|https?://")
@@ -200,7 +210,14 @@ def evaluate(topic, text, *, clarification=False):
     # Nia has already left the message unopened when she asks how to
     # report it. She only needs the missing reporting step in the reply.
     evidence = clarification and topic == "phishing" or bool(re.search(rule.evidence, clean))
-    score = evidence + (prohibited_restore or bool(re.search(rule.judgement, clean)))
+    judgement = prohibited_restore or bool(re.search(rule.judgement, clean))
+    if topic == "restore":
+        access = re.search(ACCESS, clean)
+        check = re.search(VERIFY, clean)
+        if access and check and access.start() < check.start() and not judgement:
+            return 0, rule.goal, False
+        judgement = judgement and access is not None
+    score = evidence + judgement
     if score == 2:
         return score, "You explained both the evidence and the decision.", False
     return score, rule.goal, False
