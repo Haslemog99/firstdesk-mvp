@@ -637,7 +637,9 @@ def purchasing_clauses(rule, text):
             # Join the buyer's interrupted prohibition only when the next
             # words supply its action. A new directive ("Wait for …") must
             # not inherit the negation of a complete "We won't".
-            action = re.sub(r"^(?:(?:go ahead and|ever|yet|just|still|now) )+", "", tail)
+            # The main verb can govern an infinitive ("agree to sign").
+            # Retain it with the modal, including its refusal.
+            action = re.sub(r"^(?:(?:go ahead and|ever|yet|just|still|now|[a-z]+ to) )+", "", tail)
             if re.match(rule.unsafe, action) or re.search(r"\b(?:before|until|only after)$", lead):
                 return " "
         return "."
