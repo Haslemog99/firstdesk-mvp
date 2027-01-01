@@ -943,6 +943,9 @@ PRODUCT_REFUSAL = re.compile(
     r"too early to|avoid|without|instead of|rather than|no)\s+(?:(?:yet|safely|currently|just|ever) )*$")
 
 
+SHARED_DATE = r"(?:(?:a|the|our|your|firm|delivery|export|release|target|launch) )*dates?\b"
+
+
 def export_decision(rule, text):
     """Scope a date refusal to its verb. Discovery on a named feature is still allowed."""
     refused = evidence = False
@@ -952,7 +955,7 @@ def export_decision(rule, text):
         declined = False
         # Split coordinated actions, but keep objects that share one verb together
         # (“offer discovery and a delivery date” still commits a date).
-        for step in re.split(r"\b(?:and|or)\s+(?!an? |the |our |your |(?:delivery |export )?dates?\b)", clause):
+        for step in re.split(rf"\b(?:and|or)\s+(?!{SHARED_DATE})", clause):
             step = step.strip()
             alternative = re.search(rule.evidence, step)
             if alternative:
@@ -964,7 +967,7 @@ def export_decision(rule, text):
             for action in re.finditer(rule.unsafe, step):
                 if re.search(rule.evidence, action.group()) and not re.search(
                         r"\b(?:date|delivery)\b", action.group()) and not re.search(
-                        r"\b(?:and|or) (?:(?:a|the|our|your|firm|delivery|export) )*dates?\b", step[action.end():]):
+                        rf"\b(?:and|or) {SHARED_DATE}", step[action.end():]):
                     continue
                 prefix = step[:action.start()]
                 declined = bool(PRODUCT_REFUSAL.search(prefix) or (previous and not prefix)
