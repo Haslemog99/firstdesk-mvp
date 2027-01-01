@@ -77,11 +77,14 @@ VALUE = re.compile(
 YEAR = re.compile(r"(?:19|20)\d{2}")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
-# Remove calendar tokens before matching amounts, preserving a following
-# currency amount in the same sentence. A rate like 270/month is not a date.
-CALENDAR_DATE = re.compile(
-    rf"(?<![£$€])\b(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b"
-    r"(?:[ ,/.-]+\d{2}(?:\d{2})?\b)?|\b(?:19|20)\d{2}-\d{2}-\d{2}\b")
+# Tokenise currency first. A following month (or the verb "may") cannot
+# turn a monetary value into a calendar day. Keep row boundaries intact.
+DATED_VALUE = re.compile(
+    rf"(?P<money>{MONEY.pattern})|"
+    r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
+    rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
+    r"(?:[ ,/.-]+(?:\d{4}|['/-]\d{2})\b|[./-]\d{2}\b)?|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
+)
 
 
 def pay_context(row, label):
@@ -157,7 +160,10 @@ def private_line(label, before, after, amount, preceding):
 
 
 def pay_disclosure(text):
-    text = PAYROLL_AUDIENCE.sub("recipient", CALENDAR_DATE.sub("date", text))
+    # Remove the date column, so the value search can still reach the
+    # actual amount in entries like "Tax on 6/Apr/2026: £270".
+    text = DATED_VALUE.sub(lambda match: match["money"] or " ", text)
+    text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
