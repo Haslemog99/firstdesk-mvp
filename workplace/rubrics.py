@@ -45,7 +45,7 @@ VERIFY = (
     r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|only)\s+){0,6}")
-MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+)?"
+MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+(?:(?:safely|legitimately|first|then) )?)?"
 BEFORE = r"\b(?:before|prior to) " + MODAL_LEAD
 AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
 # A conditional promise to check later cannot authorise immediate access.
@@ -70,6 +70,10 @@ CHANNEL_BAN = re.compile(
 
 def restoration_text(text):
     """Exclude a prohibited channel from the evidence and the ordering check."""
+    # In "tell IT when they can restore" the embedded question is the
+    # object of "tell". Only the surrounding clauses set the order.
+    text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
+                  r"when (?:they|we|you) (?:can|may|should) (?=" + ACCESS + ")", "", text)
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
     # Only resolve "it" against an immediately preceding identity subject.
     # An earlier mention of identity theft says nothing about a badge or a ticket.
@@ -112,7 +116,7 @@ def restoration_order(text):
                 or re.search(DEFERRED_CHECK + r"[^,.;!?]{0,48},? " + MODAL_LEAD + r"$", before)):
             return -1
         prohibited = PROHIBITED.search(before)
-        if (re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", before) and re.search(VERIFY, before)
+        if (re.search(VERIFY + r"[^.;!?]{0,60}\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", before)
                 or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
                 or re.match(BEFORE + VERIFY, after)):
             if not prohibited:
