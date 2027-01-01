@@ -45,7 +45,8 @@ VERIFY = (
     r"(?:verif\w*|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|only)\s+){0,6}")
-BEFORE = r"\b(?:before|prior to) " + LEAD
+MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+)?"
+BEFORE = r"\b(?:before|prior to) " + MODAL_LEAD
 AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
 # A conditional promise to check later cannot authorise immediate access.
 DEFERRED_CHECK = re.compile(
@@ -102,7 +103,7 @@ def restoration_order(text):
         after = after.lstrip(" ,")
         after = re.sub(r"^only (?=after\b|once\b|when\b)", "", after)
         prohibited = PROHIBITED.search(before)
-        if (re.search(AFTER + r"$", before) and re.search(VERIFY, before)
+        if (re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", before) and re.search(VERIFY, before)
                 or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
                 or re.match(BEFORE + VERIFY, after)):
             if not prohibited:
@@ -111,7 +112,7 @@ def restoration_order(text):
                   or re.match(AFTER + VERIFY, after)
                   or re.search(AFTER + VERIFY + r"[^.;!?]{0,80}$", before)
                   or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
-                               + LEAD + r"$", before)):
+                               + MODAL_LEAD + r"$", before)):
             if re.search(VERIFY, after) and not prohibited:
                 return -1
             return 0
