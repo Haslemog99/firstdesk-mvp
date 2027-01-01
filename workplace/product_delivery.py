@@ -422,16 +422,24 @@ CHARGE_SAFEGUARD = re.compile(
     rf"{TRANSACTION}(?P<tail>[^,;:.!?\n]*?)"
     rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|"
     rf"\b(?:and|or) (?={TEST_ACTION}|{EXCLUSION_VERB}|{OPEN_KEYBOARD_ACTION}|{DISMISS_INSTRUCTION}|{SUBJECT.pattern}))")
+# Only a time or method adjunct can follow a bare transaction. A direct
+# complement ("payment reaches ...", "payment returns ...") is a claim,
+# regardless of the verb the student chose.
+CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|now|[a-z]+ly)\b)+")
+CHARGE_CONTEXT = re.compile(
+    r"(?:at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
+    r"across|against|between|beyond|off|out of|instead of|regardless of)\b")
 PAYMENT_PREDICATE = re.compile(
-    rf"^\s*(?:{CHECK_TARGET}|(?:buttons?|controls?|links?|screens?|forms?|pages?|fields?|options?)\b)|"
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
     r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|opens?|loads?|appears?|"
-    r"remains?|stays?|shows?|responds?|fits?|renders?|passes?|disappears?)\b")
+    r"remains?|stays?|shows?|responds?|fits?|renders?|passes?|disappears?|reach(?:es)?|returns?)\b")
 
 
 def remove_charge_safeguard(match):
-    if match["confirm"] and PAYMENT_PREDICATE.search(match["tail"]):
-        return match[0]
+    if match["confirm"]:
+        tail = CHARGE_MODIFIERS.sub("", match["tail"]).strip()
+        if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(tail)):
+            return match[0]
     # A wallet name containing "Pay" is part of the safeguard, not a second check.
     return " "
 
