@@ -201,7 +201,7 @@ def remove_date(match):
     return " "
 
 
-def pay_context(row, label):
+def pay_context(row, label, *, income_tax=False):
     """An explicit source on the amount's own row wins over any inherited header."""
     source = BLANK_STATEMENT.sub("blank form", PAYROLL_PRODUCT.sub("expense", row))
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
@@ -218,8 +218,7 @@ def pay_context(row, label):
                 return False
         if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
             return True
-        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source)
-                                            or re.search(r"\bincome tax\b", source)):
+        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source) or income_tax):
             return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
@@ -309,8 +308,9 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             return bool(pay and not HEADING.search(before) and (pay["link"] == "from" or personal))
     if re.search(r"\bmy\s+$", before):
         return True
+    income_tax = label == "tax" and bool(re.search(r"\bincome\s+$", before))
     for source in (context, row, *reversed(headings)):
-        private = pay_context(source, label)
+        private = pay_context(source, label, income_tax=income_tax)
         if private is not None:
             return private
     if label == "use tax" or (label in ("gross", "net") and USE_TAX.search(row)):

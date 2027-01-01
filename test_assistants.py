@@ -99,6 +99,8 @@ def assessment():
                  "How does an employer report tax £0 below the personal allowance?",
                  "How would an employer show tax £60 above the personal allowance?",
                  "The employer confirmed invoice tax £27.",
+                 "In this sample invoice the employer reported tax £50 rather than income tax.",
+                 "In contrast to income tax, the employer reported invoice tax £50.",
                  "My employer confirmed tax £27 on the invoice.",
                  "Explain tax £200 on our staff training invoice",
                  "Explain tax £45 from an employee uniform supplier invoice",
