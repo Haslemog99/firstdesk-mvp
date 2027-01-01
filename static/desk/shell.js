@@ -151,7 +151,7 @@ async function loadDashboard(){
   try{
     const d=await api.get('/api/profile/history',{silent:true});
     const name=esc((currentUser&&currentUser.name)||'there');
-    const sims=(d.simulations||[]).slice(0,5).map(s=>'<div class="hist-row"><span class="hist-ic">📊</span><span class="hist-t">'+esc((s.career||'').replace(/^./,c=>c.toUpperCase()))+' simulation</span><span class="hist-s">'+esc(s.score)+'/100</span><span class="hist-d">'+esc(s.date||'')+'</span></div>').join('');
+    const sims=(d.simulations||[]).slice(0,5).map(s=>'<div class="hist-row"><span class="hist-ic">📊</span><span class="hist-t">'+esc((s.career||'').replace(/^./,c=>c.toUpperCase()))+' simulation · rubric v'+esc(s.rubric_version||1)+'</span><span class="hist-s">'+esc(s.score)+'/100</span><span class="hist-d">'+esc(s.date||'')+'</span></div>').join('');
     const ints=(d.interviews||[]).slice(0,5).map(i=>'<div class="hist-row"><span class="hist-ic">🎤</span><span class="hist-t">'+esc(i.role||'')+' interview</span><span class="hist-s">'+esc(i.score)+'/100</span><span class="hist-d">'+esc(i.date||'')+'</span></div>').join('');
     const histBlock=(sims||ints)?('<div class="hist-list">'+sims+ints+'</div>'):'<div class="hist-empty">No history yet — start your first simulation or interview below.</div>';
     const isGuest=currentUser.is_guest||d.is_guest;

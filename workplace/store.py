@@ -6,6 +6,7 @@ from bson import BSON
 from pymongo.errors import DuplicateKeyError
 
 from tool_dispatch import ActionError, require
+from . import assistants
 from .engine import Workspace, new_state
 from .intents import chase
 
@@ -52,6 +53,11 @@ class Store:
                 require(state["run_id"] == generation, "Refresh to open the current simulation.")
                 state["level"] = session.get("experience_level", "studied")
                 workspace = Workspace(state, now=now, clock=clock)
+                # Migrate an in-flight desk created before the assistant policy
+                # on its first write. Fresh desks are seeded by start_day below.
+                if previous and "POL-04" not in workspace.records and "POL-01" in workspace.records:
+                    with workspace.acting("system"):
+                        assistants.onboard(workspace)
                 while workspace.day < session.get("current_day", 1):
                     workspace.day += 1
                     state["day"] = workspace.day

@@ -1,12 +1,13 @@
 // Review content is rendered with text nodes, including all student quotations.
 const reviewDimensions = [
   ['professionalism', 'Professionalism', 10],
+  ['ai_collaboration', 'AI collaboration', 10],
   ['task_execution', 'Task execution', 25],
   ['communication', 'Correspondence', 10],
-  ['prioritisation', 'Prioritisation', 20],
+  ['prioritisation', 'Prioritisation', 15],
   ['independence', 'Independence', 15],
   ['pushback_judgment', 'Pushback & judgement', 10],
-  ['speed_efficiency', 'Speed & efficiency', 10],
+  ['speed_efficiency', 'Speed & efficiency', 5],
 ];
 
 function reviewItem(tag, className, value) {
@@ -16,9 +17,17 @@ function reviewItem(tag, className, value) {
   return item;
 }
 
-function showCoaching(feedback) {
+function showCoaching(feedback, ai, weekly) {
   const box = document.getElementById('eodCoaching');
   box.replaceChildren();
+  if (weekly?.assessed || ai.assessed) {
+    const assessment = weekly || ai;
+    const period = weekly ? 'AI collaboration this week' : 'AI collaboration';
+    box.append(reviewItem('h3', '', period + ' · ' + assessment.score + '/10'));
+    for (const item of assessment.examples) {
+      box.append(reviewItem('blockquote', '', '“' + item.quote + '”'), reviewItem('p', '', item.advice));
+    }
+  }
   box.append(reviewItem('h3', '', 'Professionalism · ' + feedback.score + '/10'));
   for (const item of feedback.examples) {
     box.append(reviewItem('div', 'eod-source', 'Day ' + item.day + ' · ' + item.time + ' · ' + item.channel),
@@ -39,30 +48,38 @@ function showCoaching(feedback) {
 }
 
 function renderReview(result) {
-  const score = result.total_score;
+  const week = result.ai_collaboration_week;
+  const score = week?.total_score ?? result.total_score;
   const level = document.getElementById('eodLvl');
   level.className = 'eod-level ' + (score >= 80 ? 'Excellent' : score >= 60 ? 'Good' : score >= 40 ? 'Satisfactory' : 'Needs');
-  level.textContent = result.label;
+  level.textContent = week?.level ?? result.label;
   document.getElementById('eodSub').textContent = result.day === 5 ?
     'Day 5 · Final performance review' : 'Day ' + result.day + ' · Performance review';
   const grade = document.getElementById('eodGrade');
-  grade.textContent = result.grade;
+  grade.textContent = week?.grade ?? result.grade;
   grade.style.display = 'inline-flex';
-  document.getElementById('tbsc').textContent = score + ' pts';
+  document.getElementById('tbsc').textContent = result.total_score + ' pts';
   document.getElementById('eodMeta').textContent = [result.experience_level + ' mode',
     result.time_taken_minutes + ' min real', 'Sim ' + result.sim_time_at_review,
-    result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
-  showCoaching(result.professionalism);
+    'Rubric v' + result.rubric_version, result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
+  showCoaching(result.professionalism, result.ai_collaboration, result.ai_collaboration_week);
   const dimensions = document.getElementById('eodDims');
+  if (week) {
+    const message = week.assessed ? 'The final grade includes ' + week.score + '/10 for AI collaboration across the week.' :
+      'AI collaboration this week · Not assessed. The final grade scales 90 points to 100.';
+    dimensions.append(reviewItem('p', 'eod-desc', 'Day 5 score · ' + result.total_score + '/100. ' + message));
+  }
   for (const [key, label, max] of reviewDimensions) {
     const value = result.dimensions[key];
     const item = reviewItem('div', 'eod-dim');
     const top = reviewItem('div', 'top');
-    top.append(reviewItem('div', 'name', label), reviewItem('div', 'pts', value + '/' + max));
+    top.append(reviewItem('div', 'name', week && key === 'ai_collaboration' ? label + ' today' : label),
+      reviewItem('div', 'pts', value == null ? 'Not assessed' : value + '/' + max));
     const bar = reviewItem('div', 'bar');
     const fill = reviewItem('div', 'fill');
     fill.style.width = Math.round(value / max * 100) + '%';
     bar.append(fill);
+    if (value == null) bar.hidden = true;
     item.append(top, bar, reviewItem('div', 'desc', result.breakdown[key]));
     dimensions.append(item);
   }

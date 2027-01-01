@@ -66,7 +66,7 @@ from tool_dispatch import (
 )
 from workplace_physics import WorkplacePhysicsEngine
 import workplace
-from workplace import comms, conduct, conversation, people, routes
+from workplace import assistants, comms, conduct, conversation, people, routes
 from workplace.validation import SafeStr, SafeOptStr
 from workplace.packs import _DAY_PACKS, _MEETINGS
 from workplace.guides import _LEVEL_HINTS, _STUDY_GUIDES, _TOOL_TOOLTIPS
@@ -3930,8 +3930,15 @@ def _compute_behavioral_fingerprint(s: dict, sim: str) -> dict:
         "prioritisation_accuracy": prio_acc,
     }
 
+def _review_total(core, collaboration):
+    """Scale only when the corresponding day or week had no AI exercise."""
+    if collaboration["assessed"]:
+        return round(core + collaboration["score"])
+    return round(core * 100 / 90)
+
+
 def _compute_eod():
-    """FirstDesk Score — seven-dimension employability scorecard (0-100).
+    """FirstDesk Score — eight-dimension employability scorecard (0-100).
     Backward-compat: still emits `total_score`, `level`, and the legacy summary
     counters so /api/profile/history and existing UI keep working."""
     s = sessions_col.find_one({"session_id": session_id()}) or {}
@@ -3980,8 +3987,9 @@ def _compute_eod():
         quality_avg = 3.5 if reply_rate > 0 else 0
     communication = round((reply_rate * 0.5 + (quality_avg / 5.0) * 0.5) * 10, 1)
     coaching = conduct.review(workspace, day, clock["sim_time"])
+    collaboration = assistants.review(workspace, day)
 
-    # ── 3. PRIORITISATION (20) ─────────────────────────────────────
+    # Prioritisation (20 raw points scaled to 15).
     # Read high-priority before low (5) + start high before low (5) +
     # handled deadline change (5) + client response (5).
     reads = list(emails_col.find({**visible, "read": True}, {"priority": 1, "_id": 0}).sort("read_at", 1))
@@ -4007,7 +4015,7 @@ def _compute_eod():
         prio_pts += 5
     elif rp_emails:
         prio_pts += 3
-    prioritisation = round(min(20, prio_pts), 1)
+    prioritisation = round(min(20, prio_pts) * 0.75, 1)
 
     # ── 4. INDEPENDENCE (15) ───────────────────────────────────────
     # Start at 15; deduct for over-asking / chasing. Bonus for proactive tool use.
@@ -4036,7 +4044,7 @@ def _compute_eod():
         pushback_pts += 2
     pushback = round(min(10, pushback_pts), 1)
 
-    # ── 6. SPEED & EFFICIENCY (10) ─────────────────────────────────
+    # Speed and efficiency (10 raw points scaled to 5).
     # Avg task time (4) + avg email reply time (3) + productive_time (3).
     speed_pts = 0
     if done:
@@ -4080,28 +4088,38 @@ def _compute_eod():
     elif reply_rate > 0:
         speed_pts += 1
     speed_pts += round(3 * timeliness_rate) if approved or correct_evals else 0
-    speed = round(min(10, speed_pts), 1)
+    speed = round(min(10, speed_pts) / 2, 1)
 
     dimensions = {
         "task_execution": task_execution,
         "communication": communication,
         "professionalism": coaching["score"],
+        "ai_collaboration": collaboration["score"],
         "prioritisation": prioritisation,
         "independence": independence,
         "pushback_judgment": pushback,
         "speed_efficiency": speed,
     }
-    total = round(sum(dimensions.values()))
-    total = max(0, min(100, total))
+    available = 100 if collaboration["assessed"] else 90
+    core = sum(v for k, v in dimensions.items() if k != "ai_collaboration")
+    total = _review_total(core, collaboration)
     grade, label = _grade_for(total)
+    weekly = None
+    if day == 5:
+        weekly = assistants.review(workspace)
+        weekly["total_score"] = _review_total(core, weekly)
+        weekly["grade"], weekly["level"] = _grade_for(weekly["total_score"])
 
     notes = [n.get("note", "") if isinstance(n, dict) else str(n) for n in (s.get("performance_notes") or [])]
     notes.extend(workspace.get("delivery_notes", []))
     return {
         "simulation_id": sim, "type": "end_of_day_review", "career": career,
+        "rubric_version": 2, "available_points": available,
         "run_id": s.get("run_id") or s.get("started_at"), "day": day,
         "outcomes": outcomes, "reviewed_points": sum(t.get("awarded_points", 0) for t in approved),
         "professionalism": coaching,
+        "ai_collaboration": collaboration,
+        "ai_collaboration_week": weekly,
         "total_score": total, "grade": grade, "label": label,
         "dimensions": dimensions,
         "experience_level": s.get("experience_level"),
@@ -4119,10 +4137,13 @@ def _compute_eod():
             "task_execution":    f"{task_execution}/25 ({len(done)}/{len(ts)} done, quality {int(quality_rate*100)}%)",
             "communication":     f"{communication}/10 ({len(rp_emails)}/{len(ae)} replied)",
             "professionalism":    f"{coaching['count']} communications · {coaching['missed']} unflagged delays",
-            "prioritisation":    f"{prioritisation}/20",
+            "ai_collaboration":   (f"{collaboration['count']} assessed · {collaboration['undecided']} undecided"
+                                   if collaboration["assessed"] else
+                                   "You didn’t use an assistant today. The other 90 points are scaled to 100."),
+            "prioritisation":    f"{prioritisation}/15",
             "independence":      f"{independence}/15 (chases:{chase_count}, asks:{help_requests})",
             "pushback_judgment": f"{pushback}/10",
-            "speed_efficiency":  f"{speed}/10",
+            "speed_efficiency":  f"{speed}/5",
         },
         "manager_notes": notes, "notes": notes,
         "behavioral_fingerprint": _compute_behavioral_fingerprint(s, sim),
@@ -5227,13 +5248,24 @@ async def profile_history(request: Request):
     uid = user["user_id"]
     _sim_id = f"sim_{uid}"
 
-    # Sims: end-of-day reviews. Group by career, take best score.
+    # Show the best completed run for each career. Daily scores are a
+    # fallback while the student is working towards their first final.
     by_career: dict[str, dict] = {}
     current_reviews = evals_col.find(
         {"simulation_id": _sim_id, "type": "end_of_day_review"},
-        {"_id": 0, "career": 1, "total_score": 1, "ts": 1, "level": 1},
+        {"_id": 0, "career": 1, "total_score": 1, "ts": 1, "level": 1, "rubric_version": 1,
+         "ai_collaboration_week.total_score": 1, "ai_collaboration_week.level": 1},
     )
-    for r in [*current_reviews, *review_history_col.find({"simulation_id": _sim_id})]:
+    finals = list(review_history_col.find({"simulation_id": _sim_id}))
+    daily = []
+    for review in current_reviews:
+        week = review.get("ai_collaboration_week") or {}
+        if "total_score" in week:
+            finals.append({**review, **week})
+        else:
+            daily.append(review)
+    completed = {r.get("career") for r in finals}
+    for r in finals + [r for r in daily if r.get("career") not in completed]:
         career = r.get("career") or "unknown"
         score = int(r.get("total_score") or 0)
         prev = by_career.get(career)
@@ -5242,6 +5274,7 @@ async def profile_history(request: Request):
                 "id": f"sim_{uid}_{career}",
                 "career": career,
                 "score": score,
+                "rubric_version": r.get("rubric_version", 1),
                 "level": r.get("level") or "",
                 "date": (r.get("ts") or "")[:10],
             }
@@ -7031,7 +7064,8 @@ def simulation_review():
         key = {k: result[k] for k in ("simulation_id", "run_id", "type", "day")}
         evals_col.replace_one(key, dict(result), upsert=True)
         if result["day"] == 5:
-            summary = {k: result[k] for k in ("simulation_id", "career", "total_score", "ts", "level")}
+            summary = {k: result[k] for k in ("simulation_id", "career", "ts", "rubric_version")}
+            summary.update({k: result["ai_collaboration_week"][k] for k in ("total_score", "level")})
             review_history_col.replace_one({"_id": f"{sim_id()}:{result['run_id']}"}, summary, upsert=True)
         return result
 

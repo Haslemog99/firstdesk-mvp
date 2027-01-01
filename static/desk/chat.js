@@ -1,4 +1,5 @@
 import {avatar, button, el, empty, notifyError, pill, toolbar} from './ui.js';
+import {askAssistant} from './records.js';
 
 function timeOf(item) {
   if (item.time) return item.time;
@@ -124,5 +125,5 @@ export function chat(desk) {
   };
   desk.updateChat = display;
   display().catch(notifyError);
-  return el('div', 'desk-page', toolbar('Relay'), layout);
+  return el('div', 'desk-page', toolbar('Relay', askAssistant(desk, 'chat')), layout);
 }

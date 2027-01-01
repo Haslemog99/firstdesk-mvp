@@ -80,7 +80,8 @@ def channels():
         final = user.post("/api/simulation/review")
         assert final["day"] == 5 and not final["professionalism"]["missed"]
         assert "before the deadline" in str(final["professionalism"]["examples"])
-        assert final["total_score"] == round(sum(final["dimensions"].values()))
+        points = sum(v for v in final["dimensions"].values() if v is not None)
+        assert final["total_score"] == round(points * 100 / 90)
 
 
 @patch.dict(app._chat_rate, clear=True)  # TestClient shares one IP across the independent scenarios.
