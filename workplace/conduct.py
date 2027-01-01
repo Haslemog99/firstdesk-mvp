@@ -29,13 +29,15 @@ REASSURANCE = re.compile(
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
 APPROXIMATION = r"(?:about|almost|roughly|approximately|around|nearly|over|under|just|more than|less than)"
-# A progress percentage belongs to the document itself. A reported
-# completion rate, e.g. “shows 8% completed since checkout”, is a result.
+# A checkout meeting is a time reference for document progress. Entering
+# checkout itself can be the starting point for a reported completion rate.
+MEETING = r"(?:meeting|review|call|presentation|briefing|workshop|discussion|sync)\b"
 PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
             r"(?!\s+(?:since|by|with|before|until|at|in|on|after)\s+(?:(?:entering|starting|the|mobile|desktop|"
-            r"new|pilot|online|a|our|their)\s+)*(?:checkout|sign[ -]?ups?|purchases?|payments?|orders?)\b)"
+            r"new|pilot|online|a|our|their)\s+)*(?:checkout|sign[ -]?ups?|purchases?|payments?|orders?)\b"
+            rf"(?!\s+(?:(?:pilot|team|launch|status)\s+)*{MEETING}))"
             r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before|"
-            r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until)\b))")
+            r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until|at|after)\b))")
 DOCUMENT_PROGRESS = re.compile(
     rf"(\b(?:pack|deck|report|slides?|document|appendix|headline)\b(?:'s)?\s*(?:[:=–—-]\s*)?"
     rf"(?:(?:is|are|was|were|now|still|at|already|currently|{APPROXIMATION})\s+)*){PERCENT}\s+{PROGRESS}")
