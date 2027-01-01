@@ -141,10 +141,16 @@ def scheduled_time(step):
             hour = hour % 12 + (12 if period == "pm" else 0)
         minute = hour * 60 + int(clock[2] or 0)
         return minute, minute
-    for name, window in DAY_PARTS.items():
-        if re.search(rf"\b{name}\b", step):
-            return window
-    return None
+    part = re.search(r"\b(?:(early|late) (?:this |in the )?)?(" + "|".join(DAY_PARTS) + r")\b", step)
+    if not part:
+        return None
+    start, end = DAY_PARTS[part[2]]
+    midpoint = (start + end) // 2
+    if part[1] == "early":
+        return start, midpoint
+    if part[1] == "late":
+        return midpoint, end
+    return start, end
 
 
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"

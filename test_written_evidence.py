@@ -204,6 +204,8 @@ def language():
         ("restore", "No answer, verify identity next week at 10:00 then restore access tomorrow at noon."),
         ("restore", "The call failed, verify identity later this afternoon then restore access today at noon."),
         ("restore", "No answer, verify identity at 15:00 then restore access today at noon."),
+        ("restore", "No answer, verify identity at 17:30 before restoring access early this afternoon."),
+        ("restore", "No answer, verify identity late this afternoon before restoring access at 13:30."),
         ("restore", "The call failed but you must verify identity later, so restore access now."),
         ("restore", "No answer: we could verify the user later, then restore access immediately."),
         ("restore", "The directory is unavailable, and I could not verify identity, so restore access."),
