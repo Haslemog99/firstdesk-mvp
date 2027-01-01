@@ -1062,13 +1062,24 @@ def release_prohibited(suffix):
     return PROHIBITION.match(suffix)
 
 
+CLOSURE_STANCE = re.compile(
+    r"\b(?:(?P<support>support|endorse|recommend|suggest|advise|approve of|agree with|in favou?r of|"
+    r"(?:accept|take|ignore|dismiss) (?:the )?risk of)|"
+    r"(?:advise|recommend|warn\w*) against|against|oppose|opposed to|object to|reject|"
+    r"(?:risk|risks)(?: of)?|(?:concerned|worried|warn\w*|concerns?) about|objection to)\s+$")
+NEGATED_STANCE = re.compile(
+    r"\b(?:nothing|not|never|no|cannot|\w+n't|without) "
+    r"(?:(?:at all|really|particularly|very|fully|any|see|have|a|the|think|believe|that) )*$")
+
+
 def closure_warning(prefix, suffix):
-    """Distinguish opposing early closure from having no objection to it."""
-    if re.search(r"\bagainst\s+$", prefix):
-        return not re.search(r"\b(?:nothing|not|never|\w+n't|no objection|no problem) "
-                             r"(?:at all |really )?against\s+$", prefix)
-    return bool(re.search(r"\b(?:risk(?: of)?|concerned about|warn\w* about)\s+$", prefix)
-                or re.match(r"before [^,]+? (?:is|would be) (?:a risk|risky|unsafe|dangerous)\b", suffix))
+    """Negation reverses both endorsements and objections to early closure."""
+    stance = CLOSURE_STANCE.search(prefix)
+    if stance:
+        negated = bool(NEGATED_STANCE.search(prefix[:stance.start()]))
+        return bool(stance["support"]) == negated
+    warning = re.match(r"before [^,]+? (?:is|would be) (?:a risk|risky|unsafe|dangerous)\b", suffix)
+    return bool(warning and not NEGATED_STANCE.search(prefix))
 
 
 def release_decision(rule, text):
