@@ -110,22 +110,35 @@ RETRY = re.compile(
     rf"(?:(?:ask|tell|require|instruct) (?:{DESK}|them) to )?"
     + LEAD + r"(?:(?:should|must|need to|have to) (?:first )?)?" + VERIFY)
 DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?|afternoon|evening|tonight)\b")
-DAY_PARTS = {"morning": 9, "noon": 12, "midday": 12, "afternoon": 15, "evening": 18, "tonight": 20}
+DAY_PARTS = {"morning": (0, 719), "noon": (720, 720), "midday": (720, 720),
+             "afternoon": (721, 1079), "evening": (1080, 1439), "tonight": (1080, 1439)}
+RELATIVE_DAYS = {"today": 0, "tonight": 0, "this morning": 0, "this afternoon": 0, "this evening": 0,
+                 "tomorrow": 1, "next day": 1, "next week": 2, "next month": 3}
+
+
+def scheduled_day(step):
+    for name, order in RELATIVE_DAYS.items():
+        if re.search(rf"\b{name}\b", step):
+            return order
+    return None
 
 
 def scheduled_time(step):
-    """Resolve an explicit clock or day part within a single instruction."""
+    """Return the time window permitted by an exact clock or an approximate day part."""
     clock = re.search(r"\b(?:at |by )?(\d{1,2})(?::(\d{2})\s*([ap]m)?| *([ap]m))\b", step)
     if clock:
         hour = int(clock[1])
         period = clock[3] or clock[4]
         if period:
             hour = hour % 12 + (12 if period == "pm" else 0)
-        return hour * 60 + int(clock[2] or 0)
-    for name, hour in DAY_PARTS.items():
+        minute = hour * 60 + int(clock[2] or 0)
+        return minute, minute
+    for name, window in DAY_PARTS.items():
         if re.search(rf"\b{name}\b", step):
-            return hour * 60
+            return window
     return None
+
+
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
@@ -270,16 +283,14 @@ def restoration_order(text):
 def eligible_retry(part, instruction):
     if not RETRY.match(part):
         return False
-    if DEFERRED_RETRY.search(part) and re.search(r"\bnow\b", instruction):
+    if DEFERRED_RETRY.search(part) and re.search(r"\b(?:now|in the meantime|meanwhile|in the interim)\b", instruction):
         return False
-    future = re.search(r"\b(?:tomorrow|next (?:day|week|month))\b", part)
-    if future and re.search(r"\b(?:today|this morning|this afternoon|tonight)\b", instruction):
-        return False
-    if not future and re.search(r"\btomorrow\b", instruction):
-        return True
+    check_day, release_day = scheduled_day(part), scheduled_day(instruction)
+    if release_day is not None and release_day != (check_day or 0):
+        return (check_day or 0) < release_day
     check = scheduled_time(part)
     release = scheduled_time(instruction)
-    return check is None or release is None or check <= release
+    return check is None or release is None or check[0] <= release[1]
 
 
 # Two independent observations per answer. Match relationships, not case IDs.
