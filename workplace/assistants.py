@@ -74,10 +74,12 @@ CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 CURRENCY_NAME = r"(?:pounds?|dollars?|euros?|gbp|usd|eur)\b"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
+FIELD_SEPARATOR = r"(?:[:=#|–—−+-]\s*)?"
 VALUE = re.compile(
-    r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line(?!\s*#?\d)|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
+    rf"\s*{FIELD_SEPARATOR}"
+    r"(?:(?:amount|total|figure|line(?!\s*#?\d)|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
-    rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
+    rf"{FIELD_SEPARATOR}[(\[]?\s*(?P<unit>{CURRENCY})?\s*[-−+]?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
@@ -213,8 +215,8 @@ def private_line(label, before, after, amount, preceding):
     # not amounts embedded in general prose about tax rules.
     if preceding or amount["unit"]:
         return True
-    return label in ("tax", "paye", "deductions") and bool(
-        re.match(rf"\s*[:=#–-]?\s*{NUMBER}(?:\s*[,.;?!\n]|$|\s+[-–—])", after))
+    return label in FISCAL_LABELS and bool(
+        re.match(r"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—])", after[amount.end():]))
 
 
 def pay_disclosure(text):
