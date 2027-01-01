@@ -78,7 +78,10 @@ def channels():
         for _ in range(3):
             user.advance()
         final = user.post("/api/simulation/review")
-        assert final["day"] == 5 and not final["professionalism"]["missed"]
+        assert user.row(minutes["id"])["delay_flagged"]
+        # The student reported the meeting action, then skipped four
+        # independent Branchline deadlines without updating the lead.
+        assert final["day"] == 5 and final["professionalism"]["missed"] == 4
         assert "before the deadline" in str(final["professionalism"]["examples"])
         points = sum(v for v in final["dimensions"].values() if v is not None)
         assert final["total_score"] == round(points * 100 / 90)
