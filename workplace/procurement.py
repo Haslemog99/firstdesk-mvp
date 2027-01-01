@@ -214,7 +214,7 @@ def short_delivery(w):
                  **{key: f[key] for key in ("quantity", "unit_gbp", "freight_gbp", "total_gbp", "supplier")})
     w.brief(bill, "Investigate the full-quantity invoice",
             "Compare the order, receipt and bill. Hold the invoice for the shortfall and check with Goods In "
-            "and the supplier. Reconcile the second delivery and request Finance release. Close the order.")
+            "and the supplier. Reconcile the second delivery and request Finance release. Close the order.", "14:00")
     w.mail("director", "AP-536 · quantity exceeds receipt",
            "The overnight import failed the match. Can you check the difference before the payment run?",
            record_id=bill["id"])
@@ -296,10 +296,26 @@ def match(w, row, received, amount):
 def release(w, row):
     require(reconciled(w, row), "The receiving evidence changed.")
     w.review(row, reviewer="director", pending="Awaiting Finance", approved="Paid", seconds=6)
+    complete_update(w, row, "director", "Both receipts matched. Release requested.")
+
+
+def complete_update(w, row, sender, note):
     for update in w.linked(row, "assignment"):
-        if update["fields"]["_sender"] == "director" and update["status"] != "Done":
-            w.change(update, "Done", handover="Both receipts matched. Release requested.")
-            w.emit("assignment.changed", update, reason="match confirmed")
+        if update["fields"]["_sender"] == sender and update["status"] != "Done":
+            w.change(update, "Done", handover=note)
+            w.emit("assignment.changed", update, reason="update sent")
+
+
+@on("assignment.changed")
+def escalate_procurement(w, row, data):
+    if (w.career != "procurement" or data["reason"] not in ("reminder", "manager check-in")
+            or row["status"] != "Overdue" or row["fields"].get("escalated")):
+        return
+    sender = row["fields"]["_sender"]
+    kind = {"director": "payable", "client": "order"}.get(sender)
+    if kind and w.linked(row, kind):
+        with w.acting(sender):
+            intents.apply(w, {"action": "escalate", "record_id": row["id"]}, intents.offers(w, sender), automatic=True)
 
 
 def post_payment(w, row):
@@ -450,6 +466,10 @@ def missed_delivery(w):
            record_id=order["id"])
     w.mail(WAREHOUSE, "No booking for PO-2412", "Yesterday's truck never checked in. Please chase Hollin.",
            record_id=order["id"])
+    if w.clock < "15:00":
+        with w.acting("client"):
+            intents.apply(w, {"action": "assign_task", "record_id": order["id"], "day": w.day, "time": "15:00"},
+                          intents.offers(w, "client"), automatic=True)
 
 
 @operation("order", "chase", "Chase delivery", ("Overdue",), memo("message", "Request an ETA"))
@@ -487,6 +507,7 @@ def advise(w, row, plan):
     require(plan == "Keep the loan until delivery", "Check Engineering's loan window in Chat.")
     date = row["fields"]["delivery"]
     send(w, row, "client", "Rebooked delivery", f"The revised order is confirmed for {date}. {plan}.")
+    complete_update(w, row, "client", f"Confirmed {date}. {plan}.")
     w.change(row, "Requester informed", contingency=plan)
     w.finish(row, f"Approved amendment issued. Engineering can cover the delay until {date}.")
 

@@ -376,8 +376,10 @@ try{
       const day=Number(sd.current_day)||1;
       const sub=document.getElementById('resumeSub');
       const desc=document.getElementById('resumeDesc');
-      if(sub)sub.textContent='You already have a '+career+' desk on day '+day+'. Continue compounds. Start over wipes it.';
-      if(desc)desc.textContent='Day '+day+' · same inbox, same tools. This is not a new attempt.';
+      if(sub)sub.textContent='Continue day '+day+' or start a new week. Starting over clears your current work.';
+      if(desc)desc.textContent=career==='procurement'&&!sd.role_desk
+        ? 'Continue opens your original purchasing tools. Choose Start over to begin the Orderwell week.'
+        : 'Continue keeps your inbox, tools and progress.';
       showResumePicker();
       return;
     }

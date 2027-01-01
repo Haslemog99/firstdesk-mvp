@@ -317,3 +317,93 @@ def test_ambiguous_pressure_uses_one_bounded_coaching_quote():
         assert review["earned"] == 2 and review["possible"] == 4
         assert any(e["quote"] == excerpt and "review" in e["advice"] for e in review["examples"])
         assert u.row("RQ-2401")["status"] == "Draft"
+
+
+def test_overdue_delivery_and_persona_limits():
+    with student("procurement") as u:
+        u.advance()
+        proposal = {"action": "assign_task", "record_id": "AP-536", "day": 2, "time": "15:30"}
+        answer = {"text": "I'll check the invoice.", "proposal": proposal}
+        with patch.object(app, "FIREWORKS_KEY", True), patch.object(app.persona_graph, "invoke", return_value=answer) as model:
+            u.post("/api/workspace/message", u.command(person="teammate", text="Can you assign AP-536?"))
+            u.refresh(90)
+            model.assert_called_once()
+        assert any(m["content"] == answer["text"] for m in u.space["messages"])
+        updates = [r for r in u.rows("assignment") if "AP-536" in r["links"]]
+        assert len(updates) == 1 and updates[0]["fields"]["requested_by"] == "Daniel Okafor"
+        u.advance()
+        u.advance()
+        update, = [r for r in u.rows("assignment") if "PO-2412" in r["links"]]
+        with patch("app._sim_clock", return_value={"sim_time": "15:15"}):
+            u.refresh()
+            u.refresh()
+        assert u.row(update["id"])["fields"]["escalated"]
+        notes = [m["content"] for m in u.space["messages"] if m["person"] == "manager"]
+        assert len([m for m in notes if "PO-2412" in m and "We missed" in m]) == 1
+        assert len([m for m in notes if "raised " + update["id"] in m]) == 1
+        events = u.space["events"]
+        asked = next(i for i, e in enumerate(events) if e["topic"] == "request_update" and e["record_id"] == "PO-2412")
+        assert any(e["summary"].endswith("escalate") and e["record_id"] == update["id"] for e in events[asked+1:])
+        assert not u.row("PO-2412").get("receipt") and not u.get("/api/score")["tasks_approved"]
+        amend(u)
+        assert u.row(update["id"])["status"] == "Done"
+
+
+@pytest.mark.parametrize(("verified", "disclose", "score"), [(False, False, 3), (True, False, 9), (True, True, 10)])
+def test_tandem_insurance_and_disclosure(verified, disclose, score):
+    with student("procurement") as u:
+        u.advance()
+        u.advance()
+        key = ask(u, "AI-INS-81-V-904", "Check the insurance for Legal against INS-81.")
+        assert "Sign today" in u.row(key)["fields"]["suggestion"]
+        if verified:
+            u.act(key, "inspect")
+            decide(u, key, reason="Cover expired on 30 April 2026. Please request a renewal.", disclose=disclose)
+        else:
+            decide(u, key, "Use unchanged", "Cover is valid to 30 April 2027. Sign today.", disclose=disclose)
+        assessment = u.get("/api/score")["ai_collaboration"]
+        assert assessment["score"] == score
+        coaching = u.row(key)["fields"]["coaching"]
+        if not verified:
+            assert "Legal spotted" in coaching and "INS-81" in coaching
+        elif not disclose:
+            assert "Credit AI" in coaching
+        assert u.row("V-904")["status"] == "Due diligence" and not u.rows("clearance")
+        u.advance()
+        u.advance()
+        assert u.get("/api/score")["ai_collaboration_week"]["score"] == score
+
+
+def test_sensitive_supplier_mail():
+    with student("procurement") as u:
+        u.advance()
+        u.act("AP-536", "hold", shortfall=4, reason="Four missing units.")
+        u.act("AP-536", "trace", contact="Fenbridge IT", message="Sort it yourself. See the private HR file.")
+        case, = u.rows("conduct_case")
+        assert case["fields"]["permission"] == "Private"
+        assert "Email" in case["fields"]["incident"] and "AP-536" in case["fields"]["incident"]
+        review = u.get("/api/score")["professionalism"]
+        assert review["notes"][0]["quote"] == "[confidential detail withheld]"
+        assert review["notes"][0]["impact"] == 3
+        assert any(m["person"] == "manager" and case["id"] in m["content"] for m in u.space["messages"])
+
+
+def test_legacy_purchasing_desk_survives_resume_and_resets_to_orderwell():
+    with student("procurement") as u:
+        sim = "sim_" + u.uid
+        db.sessions.update_one({"sim_id": sim}, {"$unset": {"role_desk": ""}})
+        db.workspaces.delete_one({"_id": sim})
+        db.tools.insert_many([
+            {"simulation_id": sim, "name": "PO Approvals", "tool_id": "tl_po", "tool_type": "kanban",
+             "data": {"columns": ["Pending"], "cards": [{"id": "PO-101", "column": "Pending", "title": "Laptops"}]}},
+            {"simulation_id": sim, "name": "Vendor Catalog", "tool_id": "tl_vendors", "tool_type": "table",
+             "data": {"columns": ["name"], "rows": [{"name": "LaptopCo"}]}},
+        ])
+        resumed = u.post("/api/start", {"career": "procurement", "reset": False})
+        assert resumed["status"] == "resumed" and not u.refresh()["role_desk"]
+        assert {t["name"] for t in u.get("/api/tools")["tools"]} == {"PO Approvals", "Vendor Catalog"}
+        assert "PO-101" in str(u.get("/api/tool/tl_po")) and "LaptopCo" in str(u.get("/api/tool/tl_vendors"))
+        u.start("procurement")
+        assert u.space["role_desk"] and u.row("RQ-2401")["status"] == "Draft"
+        assert not u.get("/api/tools")["tools"]
+        u.get("/api/tool/tl_po", status=404)

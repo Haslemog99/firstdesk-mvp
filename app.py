@@ -3176,6 +3176,13 @@ def accounting_sheet():
 @tool
 def get_tool_data(tool_name: str) -> str:
     """Get data from a career-specific tool: sage_bank, sage_ledger, sage_invoices, siem_alerts, jira_tickets, campaigns, po_approvals, vendor_catalog, training_programs, learner_pipeline, roadmap, feature_requests, risk_register, control_library, hr_onboarding, training, it_setup, files, attachments, meetings."""
+    if tool_name in ("po_approvals", "vendor_catalog") and get_career() == "procurement":
+        desk = workspaces_col.find_one({"_id": sim_id(), "career": "procurement", "role_desk": True})
+        if desk:
+            kinds = {"order", "requisition"} if tool_name == "po_approvals" else {"vendor"}
+            return "\n".join(f"{r['id']} | {r['title']} | {r['status']}"
+                             for r in desk["records"].values() if r["kind"] in kinds) or "No matching records."
+        # In-flight weeks keep their original generic tools until the student starts over.
     if tool_name == "sage_bank":
         s = accounting_sheet()
         if not s.get("bank_statement"):
