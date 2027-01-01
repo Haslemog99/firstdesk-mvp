@@ -36,15 +36,15 @@ COMPENSATION = re.compile(
 STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
 BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
-PAYROLL_EXTRACT = re.compile(
-    r"\bpayroll(?:\s+(?:summary|report|statement|export|record|file)\b"
-    r"(?!\s+(?:services?|software|subscription|licen[cs]e|fees?|invoice|provider)\b)"
-    r"|(?=\s*(?:[:=#–-]|$|gross\b|net\b|tax\b|paye\b|deductions?\b)))")
+PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data)"
+PAYROLL_PRODUCT = re.compile(
+    rf"\bpayroll(?:\s+{PAYROLL_SOURCE})?\s+"
+    r"(?:processing|services?|software|subscriptions?|licen[cs]es?|fees?|invoices?|providers?|expenses?)\b")
+PAYROLL_EXTRACT = re.compile(rf"\bpayroll(?:\s+{PAYROLL_SOURCE}\b|(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b))")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(
     r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
-    r"(?! (?:summary|report|statement|export|record|file)\b)")
-COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
+    rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 PERSONAL_TAX = re.compile(
@@ -60,6 +60,23 @@ VALUE = re.compile(
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
+
+
+def pay_context(row, label):
+    """An explicit source on the amount's own row wins over any inherited header."""
+    source = PAYROLL_PRODUCT.sub("expense", row)
+    if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
+        return True
+    if label == "tax":
+        if PERSONAL_TAX.search(source):
+            return True
+        if TAX_RULE.search(source):
+            return False
+    if ACCOUNTING.search(source):
+        return False
+    if re.search(r"\bpayroll\b", source):
+        return True
+    return None
 
 
 def private_line(label, before, after, amount, preceding):
@@ -78,16 +95,9 @@ def private_line(label, before, after, amount, preceding):
     if re.search(r"\bmy\s+$", before):
         return True
     for row in (context, *reversed(headings)):
-        if STATEMENT.search(row) or PAYROLL_EXTRACT.search(row):
-            return True
-        if COMMERCIAL_DOCUMENT.search(row):
-            return False
-        if re.search(r"\bpayroll\b", row):
-            return True
-    if ACCOUNTING.search(context):
-        return False
-    if label == "tax" and TAX_RULE.search(context) and not PERSONAL_TAX.search(context):
-        return False
+        private = pay_context(row, label)
+        if private is not None:
+            return private
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
     if preceding or amount["unit"]:
