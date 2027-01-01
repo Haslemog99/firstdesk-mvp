@@ -326,12 +326,14 @@ def close(w, row, rate, prevention, summary):
 
 MOBILE_DEVICE = r"\b(?:mobile|phones?|small screens?|small viewports?)\b"
 MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
+CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed)"
 EXCLUDED_TEST = re.compile(
     rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
-    rf"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE}|keyboard\b)|"
+    rf"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE}|"
+    rf"keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b(?! (?:and|then) open)))|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
 OPEN_KEYBOARD = re.compile(
-    r"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:(?:closed|hidden|dismissed) (?:and|then) )?"
+    rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{CLOSED_KEYBOARD} (?:and|then) )?"
     r"(?:open|shown|visible|displayed|raised|up)\b|"
     r"\b(?:open|show|raise|opening|showing|raising) (?:the )?(?:on-screen )?keyboard\b")
 
