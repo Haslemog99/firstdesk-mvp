@@ -114,7 +114,7 @@ VALUE = re.compile(
     rf"{FIELD_SEPARATOR}[(\[]?\s*(?P<unit>{CURRENCY})?\s*[-−+]?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
 INSTALMENTS = re.compile(
-    rf"\binstal{{1,2}}ments?\b\s*(?:of|:|=|at)?\s*{CURRENCY}?\s*{NUMBER}|"
+    rf"\binstal{{1,2}}ments?\b[\s,:=(–—-]*(?:of|at)?\s*{CURRENCY}?\s*{NUMBER}|"
     rf"{CURRENCY}?\s*{NUMBER}\s+(?:each|per instal{{1,2}}ment)\b")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
