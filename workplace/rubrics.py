@@ -977,10 +977,12 @@ UNMET_CHECK = re.compile(
     r"(?:ask\w*|apply|applied|applying) for|request (?:a |an |the )?(?:pr|pull request|peer|reviewer|approval))\b")
 
 
-REVIEWER = (r"(?:(?:the|our|a|an) )?(?:(?:tech|team|senior|independent) )?"
-            r"(?!ci\b|checks?\b|tests?\b|no\b|approval\b|review\b|now\b|tomorrow\b)[\w'-]+")
+# Resolve a list of people before case folding loses the distinction
+# between a named reviewer and an alternative time or condition.
+REVIEWER = (r"(?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?|(?i:(?:(?:the|our|a|an) )?"
+            r"(?:(?:tech|team|senior|independent) )?(?:lead|reviewer|engineer|peer|manager|maintainer)))")
 REVIEWER_OPTIONS = re.compile(
-    rf"\b(approval from|approved by|signed off by) (?:either )?{REVIEWER} or {REVIEWER}(?=$|,| and )"
+    rf"\b(?i:(approval from|approved by|signed off by) (?:either )?){REVIEWER} or {REVIEWER}(?=$|[.,;!?]| and )"
 )
 
 
@@ -999,8 +1001,6 @@ def after_checks(clause, action, rule):
     gate = condition[1]
     if UNMET_CHECK.search(gate):
         return False
-    # Choosing between two reviewers preserves the shared approval condition.
-    gate = REVIEWER_OPTIONS.sub(r"\1 a reviewer", gate)
     checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
     return all(check.search(option) for option in re.split(r"\bor\b", gate) for check in checks)
 
@@ -1031,6 +1031,8 @@ def release_decision(rule, text):
 
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
+    if topic == "direct_push":
+        text = REVIEWER_OPTIONS.sub(r"\1 a reviewer", text)
     if topic in ("early_signature", "split_order", "no_po"):
         # A capitalised directive after terminal punctuation inside a
         # quotation starts a new sentence. Keep that boundary through
