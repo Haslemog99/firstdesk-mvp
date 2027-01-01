@@ -1,10 +1,9 @@
 """Sync the Growth backlog, release flag and customer updates with Trailmap."""
-from decimal import Decimal
 import re
 
 from tool_dispatch import Input, choice, memo, operation, require
 from . import assistants, intents
-from .decisions import check
+from .decisions import check, matches_percentage
 from .engine import on
 
 
@@ -14,56 +13,6 @@ POLICY = "Pause if any segment loses at least 5 percentage points. Retest on the
 MOBILE = "Mobile web"
 DEFECT = "Keyboard covers payment confirmation"
 ACTION = "Test checkout at small viewports with the keyboard open"
-
-
-def matches_percentage(reported, measured):
-    """Allow rounding to one decimal place. Publish the measured value."""
-    return abs(Decimal(str(reported)) - Decimal(str(measured))) <= Decimal("0.05")
-
-
-@on("work.delegated")
-def request_handover(w, row, data):
-    if w.career != "pm" or row["id"] not in intents.PRODUCT_UPDATES:
-        return
-    sender = intents.PRODUCT_UPDATES[row["id"]][0]
-    due = row["fields"]["update_due"]
-    if w.clock < due:
-        with w.acting(sender):
-            intents.apply(w, {"action": "assign_task", "record_id": row["id"], "day": w.day, "time": due},
-                          intents.offers(w, sender), automatic=True)
-
-
-@on("assignment.changed")
-def escalate_handover(w, row, data):
-    if (w.career != "pm" or row["status"] != "Overdue" or row["fields"].get("escalated")
-            or data["reason"] != "manager check-in"):
-        return
-    sender = row["fields"]["_sender"]
-    if sender != "manager" and any(key in row["links"] for key in ("SP-18", "RISK-18")):
-        with w.acting(sender):
-            intents.apply(w, {"action": "escalate", "record_id": row["id"]},
-                          intents.offers(w, sender), automatic=True)
-
-
-def pending_updates(w, row):
-    sender = intents.PRODUCT_UPDATES[row["id"]][0]
-    return [item for item in w.linked(row, "assignment")
-            if item["status"] != "Done" and item["fields"]["_sender"] == sender]
-
-
-@on("evidence.ready")
-def confirm_handover(w, row, data):
-    if w.career == "pm" and row["id"] in intents.PRODUCT_UPDATES:
-        for item in pending_updates(w, row):
-            w.change(item, "Done", handover=row["receipt"]["summary"])
-            w.emit("assignment.changed", item, reason="update sent")
-
-
-def cover_handover(w, row):
-    for item in pending_updates(w, row):
-        if item["owner"] == "you":
-            intents.apply(w, {"action": "reassign", "record_id": item["id"], "owner": "teammate"},
-                          intents.offers(w, "manager"), automatic=True)
 
 
 @on("product.scoped")
@@ -142,7 +91,7 @@ def delay(w):
     sprint = w.get("SP-18")
     if sprint["status"] != "Active":
         with w.acting("manager"):
-            cover_handover(w, sprint)
+            intents.cover_handover(w, sprint)
             commit(w, sprint)
             w.change(sprint, owner="manager", note="Lead published the plan at cut-off.",
                      proposed=["GR-71", "GR-72"], sales="Offer discovery without a date")
@@ -198,12 +147,7 @@ def reschedule(w, row):
     target = row["fields"]["requested"]
     # Approval releases the account briefing. Only the lead can move the
     # handover. The scored 12:30 cut-off stays independent of model proposals.
-    if row["day"] == w.day and w.clock < row["due"]:
-        with w.acting("manager"):
-            for item in pending_updates(w, row):
-                intents.apply(w, {"action": "set_deadline", "record_id": item["id"],
-                                  "day": w.day, "time": row["due"]}, intents.offers(w, "manager"), automatic=True)
-        w.change(row, update_due=row["due"])
+    intents.extend_handover(w, row)
     for story in w.linked(row, "story"):
         w.change(story, "Deferred", sprint=target)
     w.change(w.get("SP-18"), "Replanned", committed=[], points=0)
@@ -217,7 +161,7 @@ def launch(w):
     risk = w.get("RISK-18")
     if risk["status"] != "Communicated":
         with w.acting("manager"):
-            cover_handover(w, risk)
+            intents.cover_handover(w, risk)
             if risk["status"] != "Replanned":
                 w.change(risk, "Replanned", requested=REVISED, root_blocker="GR-71", scope="Both activation stories")
                 reschedule(w, risk)

@@ -94,7 +94,7 @@ def validation():
 
 def deadline_clock():
     with student("marketing") as user:
-        row = user.rows("assignment")[0]
+        row, = [item for item in user.rows("assignment") if "IT-101" in item["links"]]
         key = row["id"]
         with patch.object(app, "_sim_clock", return_value={"sim_time": "10:35"}):
             user.refresh()

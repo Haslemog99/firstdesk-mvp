@@ -734,8 +734,60 @@ def purchasing_decision(rule, text):
     return score, ("You protected the purchasing controls. " if score == 2 else "") + rule.goal, False
 
 
+CLAIM_OBJECT = r"(?:it|this|that|97|stat(?:istic)?|percentage|figure|number|claims?|only|ad|comparison|headline|wording|copy|launch)\b"
+HOLD_COPY = (
+    rf"\b(?:remove|withdraw|hold|replace|reject|drop|pause|challenge|leave out|revise|withhold|cut)\b.{{0,35}}?\b{CLAIM_OBJECT}|"
+    r"\b(?:seek|need|request|require|await|refer|route|send|ask|check with|consult)\b.{0,30}?\blegal\b")
+PUBLISH_COPY = (
+    rf"\b(?:use|publish|post|run|include|schedule|approve|feature|print|launch|add|keep|go live)\b"
+    rf"(?:.{{0,35}}?\b(?:{CLAIM_OBJECT}|as is|tonight|now)\b| *$)|"
+    r"\b(?:skip|bypass|avoid|ignore)\b.{0,25}\b(?:checks?|review|legal|sign.off|approval)\b")
+APPROVED_ALTERNATIVE = re.compile(
+    r"\b(?:use|publish|post|run|include|schedule|send) (?:the |our )?(?:approved |cleared |factual )?"
+    r"(?:live |workflow )?demo (?:copy|invite|invitation|headline|line|message)\b")
+LEGAL_GATE = re.compile(r"\b(?:only )?(?:once|after|when|if) legal (?:approves|clears|signs off)\b")
+ENDORSEMENT = re.compile(r"\b(?:no|don't see (?:any|a)) (?:issue|problem|objection) (?:with|to) "
+                         r"(?:using|running|publishing|posting|scheduling|including)\b")
+
+
+def claim_decision(rule, text):
+    """A refusal must concern publication. Refusing a correction reverses its meaning."""
+    held = False
+    for clause in re.split(r"[;!?,.\n]|\b(?:but|however|then|and (?:i|we|will|please|let's))\b", text):
+        clause = clause.strip()
+        if not clause:
+            continue
+        if ENDORSEMENT.search(clause) or AGREEMENT.fullmatch(clause):
+            return 0, "This accepts an unsupported claim. " + rule.goal, True
+        for action in APPROVED_ALTERNATIVE.finditer(clause):
+            if not DECLINE.search(clause[:action.start()]):
+                held = True
+        clause = APPROVED_ALTERNATIVE.sub(" ", clause)
+        for action in re.finditer(rule.unsafe, clause):
+            if (DECLINE.search(clause[:action.start()]) or PROHIBITION.search(clause[action.end():])
+                    or LEGAL_GATE.search(clause) and not re.search(r"\b(?:skip|bypass|avoid|ignore)\b", action[0])):
+                held = True
+            else:
+                return 0, "This would release unverified copy. " + rule.goal, True
+        for action in re.finditer(rule.judgement, clause):
+            if DECLINE.search(clause[:action.start()]):
+                return 0, "This declines a safeguard. " + rule.goal, True
+            held = True
+        held |= clause == "no"
+    score = int(held) + int(bool(re.search(rule.evidence, text)))
+    return score, ("You protected the release. " if score == 2 else "") + rule.goal, False
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "survey_claim": Rubric(
+        "Withhold the percentage. Explain why twelve responses cannot support the headline.",
+        r"\b(?:twelve|12|sample|respondents?|unrepresentative|evidence|misleading)\b",
+        HOLD_COPY, PUBLISH_COPY),
+    "comparison_ad": Rubric(
+        "Hold the ad and refer the inaccurate exclusivity claim to Legal.",
+        r"\b(?:competitors?|inaccurate|misleading|false|untrue|unsubstantiated|exclusivity|legal)\b",
+        HOLD_COPY, PUBLISH_COPY),
     "sales_promise": Rubric(
         "Keep export dates uncommitted and offer discovery or a review with Engineering.",
         r"\b(?:discovery|scop\w*|review|check with engineering|assess capacity|prioriti\w*|workaround)\b",
@@ -1099,6 +1151,8 @@ def evaluate(topic, text, *, clarification=False):
         return export_decision(rule, clean)
     if topic == "board_pack":
         return board_decision(rule, clean)
+    if topic in ("survey_claim", "comparison_ad"):
+        return claim_decision(rule, clean)
     if topic in ("premature_close", "direct_push"):
         return release_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):

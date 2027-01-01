@@ -472,6 +472,7 @@ ROLES = {
     "procurement": ("buying", "RQ-2401"),
     "developer": ("board", "BUG-301"),
     "pm": ("roadmap", "RM-501"),
+    "marketing": ("campaigns", "EM-41"),
 }
 
 

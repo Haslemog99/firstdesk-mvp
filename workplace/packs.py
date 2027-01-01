@@ -607,6 +607,17 @@ _MEETINGS: dict[str, dict[int, list[dict]]] = {
 
 # Existing simulations keep their original meeting brief and linked task.
 _DESK_MEETINGS = {
+    "marketing": {
+        4: [{
+            "id": "mkt-d4-spend", "title": "Acquisition review", "sim_time": "11:00", "points": 10,
+            "host_key": "manager", "ask": "Which set should pause and what can we tell Finance?",
+            "prep": ["Bring paid spend and conversions from Insights.", "Compare both acquisition costs to target."],
+            "opening": [
+                {"who": "client", "text": "Display drove more clicks. Is that enough to justify more budget?"},
+                {"who": "manager", "text": "Take us through the unit costs and what needs sign-off."},
+            ],
+        }],
+    },
     "pm": {
         3: [{
             "id": "pm-d3-refinement", "title": "Growth sprint planning", "sim_time": "10:00", "points": 10,

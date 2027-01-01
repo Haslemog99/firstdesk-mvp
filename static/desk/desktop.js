@@ -13,6 +13,7 @@ const careerDesks = {
   procurement: async () => (await import('./procurement.js')).procurement,
   developer: async () => (await import('./engineering.js')).engineering,
   pm: async () => (await import('./product.js')).product,
+  marketing: async () => (await import('./marketing.js')).marketing,
 };
 
 const applications = {

@@ -1,6 +1,6 @@
 """The shared office, career workspaces and their integration with existing tools."""
 from . import assistants, audit, conduct, employee_relations, engineering, finance, intents, office, people, procurement, soc
-from . import product
+from . import marketing, product
 from .store import Store, simulation_lock
 
 __all__ = ["Store", "simulation_lock", "office", "people", "start_day", "legacy_event"]
@@ -18,6 +18,7 @@ def start_day(w, db, meetings):
 
 CAREER_DESKS = {
     "accountant": finance.seed, "procurement": procurement.seed, "developer": engineering.seed, "pm": product.seed,
+    "marketing": marketing.seed,
 }
 
 

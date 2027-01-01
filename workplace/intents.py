@@ -35,7 +35,12 @@ TITLES = {
     "manager": "Summarise the outstanding work", "director": "Prepare a decision brief",
     "client": "Confirm delivery expectations",
 }
-PRODUCT_UPDATES = {
+HANDOVERS = {
+    "EM-41": ("teammate", "Demo creative", "Please send the tested preview and confirm who will receive it."),
+    "FORM-42": ("client", "Form recovery", "When will demo requests reach Sales again? Send the retest result."),
+    "FLOW-43": ("manager", "Sales pipeline", "Tell Imani which leads qualified and confirm their pipeline value."),
+    "MEDIA-44": ("director", "Media reserve", "Send the pause decision and what is left for Finance to hold."),
+    "PUB-45": ("teammate", "Launch channels", "Confirm the corrected posts, customer follow-up and traffic."),
     "FLAG-52": ("manager", "Checkout decision", "Brief Marketing and Support on conversion and the workaround."),
     "SP-18": ("client", "Sprint proposal for Sales", "Can we fit Meridian in? I need the decision for the account call."),
     "RISK-18": ("teammate", "Schema dependency", "Confirm when both stories can ship and brief the account teams."),
@@ -57,8 +62,8 @@ def eligible(role, row):
         return False
     if role == "manager":
         return row["kind"] == "document" or bool(row.get("daily"))
-    if row.get("daily") and row["id"] in PRODUCT_UPDATES:
-        return role == PRODUCT_UPDATES[row["id"]][0]
+    if row.get("daily") and row["id"] in HANDOVERS:
+        return role == HANDOVERS[row["id"]][0]
     return row["kind"] in SOURCES.get(role, set())
 
 
@@ -126,8 +131,8 @@ def apply(w, raw, offered, *, automatic=False):
         if actor == "director" and row["kind"] == "payable":
             title = f"Receiving exception · {row['id']}"
             brief = "Report the warehouse count, any payment hold and the expected second delivery."
-        if w.career == "pm" and row["id"] in PRODUCT_UPDATES:
-            sender, subject, request = PRODUCT_UPDATES[row["id"]]
+        if row["id"] in HANDOVERS:
+            sender, subject, request = HANDOVERS[row["id"]]
             if actor == sender:
                 title = f"{subject} · {row['id']}"
                 brief = request
@@ -154,6 +159,60 @@ def apply(w, raw, offered, *, automatic=False):
     w.chat(actor, f"{row['id']} · {row['title']}. {note}", record_id=row["id"])
     w.emit("assignment.changed", row, reason=action)
     return row
+
+
+@on("work.delegated")
+def request_handover(w, row, data):
+    if row["id"] not in HANDOVERS:
+        return
+    sender = HANDOVERS[row["id"]][0]
+    due = row["fields"]["update_due"]
+    if w.clock < due:
+        with w.acting(sender):
+            apply(w, {"action": "assign_task", "record_id": row["id"], "day": w.day, "time": due},
+                  offers(w, sender), automatic=True)
+
+
+@on("assignment.changed")
+def escalate_handover(w, row, data):
+    if (row["status"] != "Overdue" or row["fields"].get("escalated")
+            or data["reason"] != "manager check-in"):
+        return
+    sender = row["fields"]["_sender"]
+    if sender != "manager" and any(key in HANDOVERS for key in row["links"]):
+        with w.acting(sender):
+            apply(w, {"action": "escalate", "record_id": row["id"]},
+                  offers(w, sender), automatic=True)
+
+
+def pending_updates(w, row):
+    sender = HANDOVERS[row["id"]][0]
+    return [item for item in w.linked(row, "assignment")
+            if item["status"] != "Done" and item["fields"]["_sender"] == sender]
+
+
+@on("evidence.ready")
+def confirm_handover(w, row, data):
+    if row["id"] in HANDOVERS:
+        for item in pending_updates(w, row):
+            w.change(item, "Done", handover=row["receipt"]["summary"])
+            w.emit("assignment.changed", item, reason="update sent")
+
+
+def cover_handover(w, row):
+    for item in pending_updates(w, row):
+        if item["owner"] == "you":
+            apply(w, {"action": "reassign", "record_id": item["id"], "owner": "teammate"},
+                  offers(w, "manager"), automatic=True)
+
+
+def extend_handover(w, row):
+    if row["day"] == w.day and w.clock < row["due"]:
+        with w.acting("manager"):
+            for item in pending_updates(w, row):
+                apply(w, {"action": "set_deadline", "record_id": item["id"],
+                           "day": w.day, "time": row["due"]}, offers(w, "manager"), automatic=True)
+        w.change(row, update_due=row["due"])
 
 
 @on("assignment.proposed")
