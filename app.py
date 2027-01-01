@@ -1215,6 +1215,17 @@ def _tool_action_logged(hint: str) -> bool:
     hint = (hint or "").strip().lower()
     if not hint:
         return False
+    scope = {"simulation_id": sim_id()}
+    if hint in ("mail", "outlook", "email", "postroom"):
+        return (_artifact_present("email_reply", {})
+                or bool(sent_mail_col.find_one(scope, {"_id": 1})))
+    if hint in ("slack", "relay", "chat"):
+        return (_artifact_present("slack_post", {})
+                or bool(memory_col.find_one({**scope, "role": "human"}, {"_id": 1})))
+    if hint in ("files", "shared drive"):
+        return _files_saved() or bool(actions_col.find_one({**scope, "tool": "document"}))
+    if hint in ("calendar", "service", "leave", "access"):
+        return bool(actions_col.find_one({**scope, "kind": "workspace", "tool": hint}))
     for tool_doc in tools_col.find({"simulation_id": sim_id()}, {"_id": 0}):
         blob = " ".join(str(tool_doc.get(k) or "") for k in ("tool_id", "name", "tool_type", "category")).lower()
         if hint in blob and any(e.get("ok") for e in (tool_doc.get("actions_log") or [])):
