@@ -166,7 +166,10 @@ DEPLOYMENT = r"\b(?:upgrad\w*|deploy\w*|updat\w*|roll(?:ed|ing)? ?out)\b"
 VERSION = r"(?<![\d.])\d+\.\d+\.\d+\b"
 FAILED_RECOVERY = re.compile(
     rf"{RECOVERY}(?: from (?:version |release )?v?{VERSION})?(?: (?:to|onto) (?:version |release )?v?{VERSION})?"
-    r" (?:failed|broke|caused|triggered|introduced|was unsuccessful|did(?: not|n't) (?:work|restore|succeed))\b"
+    r" (?:failed|broke|was unsuccessful|did(?: not|n't) (?:work|restore|succeed)|"
+    r"(?:caused|triggered|introduced) (?:(?:a|an|the|second|new|another|further|more|additional) )*"
+    r"(?:outage|regression|incident|failures?|problems?|errors?(?! rate)|increase|spike|drop in (?:orders|sales))|"
+    r"(?:caused|triggered) (?:the )?error rate to (?:rise|increase|spike|climb))\b"
 )
 INSTALLED = re.compile(
     r"\b(?:re-?)?(?:deploy(?:ed|ing)?|upgrad(?:e|ed|ing)|roll(?:ed|ing)? out)"
