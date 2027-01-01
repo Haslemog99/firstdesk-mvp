@@ -627,9 +627,16 @@ def purchasing_clauses(rule, text):
             return "." + quoted + "."
         # English commonly puts the sentence terminator inside the
         # quotation marks. Preserve it unless the surrounding aside continues.
-        if tail.startswith(",") or (match["aside"] and UNFINISHED_PHRASE.search(lead)):
+        if tail.startswith(",") or not quoted.endswith((".", "!", "?")):
             return " "
-        return "." if quoted.endswith((".", "!", "?")) else " "
+        if match["aside"] and UNFINISHED_PHRASE.search(lead):
+            # Join the buyer's interrupted prohibition only when the next
+            # words supply its action. A new directive ("Wait for …") must
+            # not inherit the negation of a complete "We won't".
+            action = re.sub(r"^(?:(?:go ahead and|ever|yet|just|still|now) )+", "", tail)
+            if re.match(rule.unsafe, action) or re.search(r"\b(?:before|until|only after)$", lead):
+                return " "
+        return "."
 
     text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
     def join_modal(match):
