@@ -329,16 +329,24 @@ MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|s
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
-EXCLUSION = (r"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
+EXCLUSION = (r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
-# Keep decimal zoom levels and version numbers in their original instruction.
-STEP_BOUNDARY = r"[!?;\n]|(?<!\d)\.|\.(?!\d)|\b(?:but|however|instead)\b"
-NEXT_TEST = rf"(?:,\s*(?:(?:and|then) )?| (?:and|then) ){MOBILE_TEST}"
-EXCLUDED_STEP = re.compile(
-    rf"{EXCLUSION}(?:keyboard[ -](?:is )?{KEYBOARD_TRANSITION}|{MOBILE_TEST}|"
-    rf"(?:testing|checking|verifying|validating|replaying|exercising|simulating)\b|{MOBILE_DEVICE})"
-    rf".*?(?={STEP_BOUNDARY}|{NEXT_TEST}|$)")
+DEVICE_RESTRICTION = rf"(?:do )?{EXCLUSION}(?:{MOBILE_TEST} (?:on )?)?{MOBILE_DEVICE}"
+# A list of skipped checks stays together. A new instruction may start
+# with a device ("then on a phone ..."). Keep keyboard transitions,
+# decimal zoom levels and restrictions on the preceding test intact.
+STEP_BOUNDARY = re.compile(
+    r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
+    rf"\b(?:but|however|instead)\b(?![, ]*{DEVICE_RESTRICTION})|"
+    rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
+EXCLUDED_TRANSITION = re.compile(
+    rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
+    rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
+SKIPPED_ASIDE = re.compile(
+    r", *(?:skip|omit|avoid)\b[^,]*,(?= *(?:with|while|when|using)\b)")
 EXCLUDED_TEST = re.compile(
+    rf"{EXCLUSION}(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)\b|"
+    r"\b(?:skip|omit|avoid|exclude)(?::| (?:the following|these|all|both|desktop)\b)|"
     rf"{EXCLUSION}keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b)|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
 OPEN_KEYBOARD = re.compile(
@@ -351,10 +359,13 @@ def mobile_check(summary):
     lesson = summary.casefold().replace("’", "'")
     # Keep a heading with its answer, preserving boundaries between independent steps.
     lesson = re.sub(r":\s+", ": ", lesson)
-    # A skipped check owns its device, even after a zoom level or a comma.
-    # Stop at the next test so it must supply its own evidence.
-    lesson = EXCLUDED_STEP.sub(";", lesson)
-    for step in re.split(STEP_BOUNDARY, lesson):
+    for instruction in STEP_BOUNDARY.split(lesson):
+        # An excluded transition cannot supply the device or open state.
+        # A skipped subtask can interrupt an otherwise affirmative test.
+        step = EXCLUDED_TRANSITION.sub("", instruction)
+        if re.search(DEVICE_RESTRICTION, step):
+            continue
+        step = SKIPPED_ASIDE.sub(" ", step)
         if EXCLUDED_TEST.search(step):
             continue
         if (re.search(MOBILE_DEVICE, step) and OPEN_KEYBOARD.search(step)
