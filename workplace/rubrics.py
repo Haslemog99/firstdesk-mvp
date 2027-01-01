@@ -961,7 +961,7 @@ QA_CONFIRMED = re.compile(
     r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
 CI_PASSED = re.compile(
     r"\b(?:(?:green|passing|successful) (?:ci|checks?)|"
-    r"(?:ci(?: checks?)?|checks?) (?:(?:is|are|has|have) )?(?:green|passes|passed|pass|successful))\b")
+    r"(?:ci(?: checks?)?|checks?) (?:(?:is|are|has|have) )?(?:green|pass(?:es|ed|ing)?|successful))\b")
 REVIEWED = re.compile(
     r"\b(?:(?:pr|pull request|review) (?:is |has been |was )?(?:approved|accepted|passed|signed off)|"
     r"(?:pr|pull request|reviewer|independent|peer) approval|approved (?:pr|pull request)|"
