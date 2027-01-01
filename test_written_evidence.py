@@ -28,6 +28,8 @@ def language():
     for topic, answer in (
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
         ("restore", "Do not restore access until you verify the user's identity."),
+        ("restore", "Do not restore access before you verify the user’s identity."),
+        ("restore", "Never unlock the account before checking the user’s identity."),
         ("change", "The release reached production without a second pair of eyes."),
         ("vendor", "Pause renewal until the supplier proves all stored records have been erased."),
         ("mail_trace", "Twelve people clicked on the link from a lookalike domain."),

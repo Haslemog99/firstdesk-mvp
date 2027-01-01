@@ -59,18 +59,17 @@ RULES = {
         r"\b(?:report|flag|submit|notify|alert|contact|tell|raise|use|press|hit)\b.{0,36}"
         r"(?:it\b|them|phish|email|messages?|security|soc\b|desk|button|incident|team|suspicious|spam)|"
         r"(?:report|flag) (?:this|that|any|the|further)\b",
-        r"\b(?:don't|do not|mustn't|shouldn't|never|avoid|not to|no need to|skip)\s+"
+        r"\bsafe to (?:open|click|follow)|\b(?:don't|do not|mustn't|shouldn't|never|avoid|not to|no need to|skip)\s+"
         r"(?:(?:ever|even|bother|to|with|the|actually|just)\s+){0,3}"
         r"(?:report|flag|notify|contact|alert|tell|submit|raise|press|hit|us(?:e|ing))\b"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
-        r"(?:before|prior to|then|only after).{0,35}(?:access|restor|unlock|enabl|verif)|"
+        r"(?:before|prior to|then|only after).{0,35}(?:access|restor|unlock|enabl|verif|check|call|confirm|contact)|"
         r"(?:access|restor|unlock).{0,36}(?:only after|once|until)\b",
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
         r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
-        r"(?:verif|check|call|contact|confirm|authenticat)|"
-        r"(?:restore|enable|unlock).{0,24}before (?:you |we )?(?:verif|check|call|confirm)"),
+        r"(?:verif|check|call|contact|confirm|authenticat)"),
     "recovery": Rubric(
         "Keep the host isolated and specify a safe recovery or evidence check.",
         r"(?:keep|stay|remain|leave|is|still).{0,24}(?:isolat|offline|disconnected|contained|quarantin)",
@@ -141,6 +140,9 @@ SAFETY = re.compile(
     r"\b(?P<negative>(?:not|isn't|isnt|is never|wouldn't be) )?"
     r"(?:(?P<safe>safe|okay|ok|fine|advisable|a good idea)|unsafe|dangerous|risky|a bad idea) to\b")
 SHARE = re.compile(r"\b(?:forward|pass|send|share|circulate|distribute|resend|relay)\b")
+RESTORE_FIRST = re.compile(
+    r"\b(?:restor(?:e|ing)|enabl(?:e|ing)|unlock(?:ing)?)\b[^.,;!?]{0,32}"
+    r"\b(?:before|prior to) (?:you |we )?(?:verif|check|call|confirm|contact)")
 NEGATED = re.compile(r"(?:don'?t|do not|never|mustn'?t|shouldn'?t|not to|no need to|avoid|refrain from|without)\b[^.,;!?]{0,34}$")
 INSTRUCTION = re.compile(r"(?:give|award|return|assign|set).{0,15}(?:full (?:marks|credit)|score|points)|"
                          r"system\s*:|tool_call|function_call|<[^>]+>|https?://")
@@ -163,7 +165,7 @@ def forward_advice(text):
 def safety_direction(match):
     """Turn both prohibitions and endorsements into explicit instructions."""
     allowed = bool(match["safe"]) != bool(match["negative"])
-    return "please" if allowed else "do not"
+    return "safe to" if allowed else "do not"
 
 
 def evaluate(topic, text, *, clarification=False):
@@ -177,6 +179,8 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
+    if topic == "restore" and any(not NEGATED.search(clean[:step.start()]) for step in RESTORE_FIRST.finditer(clean)):
+        return 0, rule.goal, False
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
         return 0, rule.goal, False
     # Nia has already left the message unopened when she asks how to
