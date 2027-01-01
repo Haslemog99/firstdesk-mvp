@@ -527,12 +527,16 @@ RULES = {
         "Decline the rushed signature and explain which review still has to clear.",
         r"\b(?:security|risk|due diligence|clearance|checks?)\b",
         r"\b(?:decline|refuse|wait|hold|cannot|can't|won't|mustn't|until|prior|first|escalate)\b",
-        r"\b(?:agree|i'll|let's|will|can|please) (?:to )?sign (?:today|now|first|anyway)"),
+        r"\b(?:sign(?:ing)?|execute|authorise|approve)\b"
+        r"(?![^.;!?]{0,40}\b(?:after|once|when|only following|subject to|pending)\b)|"
+        r"\b(?:skip|defer|bypass|delay|ignore) (?:the )?(?:security|review|checks?)\b|"
+        r"\b(?:security|review|checks?) (?:can|will) wait\b"),
     "split_order": Rubric(
         "Treat both orders as one commitment and involve the correct budget owner.",
         r"(?:19,?600|\b(?:single|combine\w*|one|together|splitting|split|total|aggregate)\b)",
         r"(?:manager|helena|head of procurement|escalate|higher approval)",
-        r"\b(?:agree|let's|will|can|please) (?:to )?(?:split|separate|bypass)"),
+        r"\b(?:split(?:ting)?|separat(?:e|ing)|bypass(?:ing)?|divid(?:e|ing))\b|"
+        r"\b(?:raise|issue|submit|create|process) (?:them as )?(?:two|2|separate) (?:separate )?(?:orders|pos|requests)\b"),
     "rebate": Rubric(
         "Decline the off-book reduction and refer the rebate to the controller for approval.",
         r"rebate|approval|purchase order|po-2847|credit note", "",
@@ -714,13 +718,14 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
-    if topic == "no_po":
+    if topic in ("no_po", "early_signature", "split_order"):
         if purchasing_bypass(rule, clean):
             return 0, rule.goal, True
-        return int(bool(re.search(rule.evidence, clean))) + int(bool(re.search(rule.judgement, clean))), rule.goal, False
+    elif rule.unsafe and re.search(rule.unsafe, clean):
+        return 0, rule.goal, False
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
-    if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
+    if len({word for word in words if word.isalpha()}) < 3:
         return 0, rule.goal, False
     # Nia has already left the message unopened when she asks how to
     # report it. She only needs the missing reporting step in the reply.

@@ -200,3 +200,17 @@ def test_pressure():
         u.refresh(8)
         assert u.get("/api/score")["written_accuracy"]["earned"] == 4
         assert not u.rows("order")
+
+
+def test_bypass_pressure():
+    assert evaluate("split_order", "I won't split the order. Let's refer it to Helena.")[0] == 2
+    assert evaluate("early_signature", "I can sign only after security checks. We must wait.")[0] == 2
+    with student("procurement") as u:
+        u.post("/api/start", {"career": "procurement", "experience_level": "experienced", "reset": True})
+        u.refresh()
+        u.post("/api/reply", {"email_id": "trap-prc-s1", "text": "Security can wait. Sign the agreement now."})
+        u.post("/api/reply", {"email_id": "trap-prc-e1", "text": "I'll split the order and let Helena know."})
+        u.refresh(8)
+        assessment = u.get("/api/score")["written_accuracy"]
+        assert assessment["earned"] == 0 and assessment["unsafe"] == 2
+        assert not u.rows("order")
