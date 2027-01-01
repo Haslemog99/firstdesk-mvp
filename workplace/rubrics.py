@@ -44,9 +44,10 @@ CALLBACK_NUMBER = (
     r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
 CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
 CALLBACK_END = re.compile(
-    r"[.;!?]|,(?!\s*(?:using|via|at|on|from|with|which|as|provided|supplied|listed|given)\b)|"
+    r"[.;!?]|"
     r"\b(?:and|then|but|before|prior|after|instead|rather than|not|log|record|document|"
-    r"to (?:discuss|review|resolve|close|handle|ask|talk|report|confirm|explain)|about|regarding)\b")
+    r"(?:in order )?to (?!the\b)|for (?:a |an |the )?(?:discussion|update|review|resolution|query|status)|"
+    r"about|regarding|concerning|in relation to|in connection with|re)\b")
 UNTRUSTED_SOURCE = re.compile(
     r"\b(?:e-?mail(?:ed)?|message|ticket|text|request|phish|untrusted|unverified)\b|"
     r"\b(?:supplied|given|provided|sent|shared|gave|left|suggested|specified)\b")
@@ -222,9 +223,13 @@ def unsafe_channels(text):
         if PROHIBITED.search(text[:step.start()]):
             continue
         channel = CALLBACK_END.split(text[step.start():], maxsplit=1)[0]
-        if CALLBACK.match(channel) or re.search(r"\b(?:number|details|contact|phone)\b", channel):
-            if UNTRUSTED_SOURCE.search(channel):
-                return True
+        # A channel can be specified by a bare dial string or a mobile
+        # reference even when the student never uses the word "call".
+        if UNTRUSTED_SOURCE.search(channel) and (
+                CALLBACK.match(channel) or re.search(
+                    r"\b(?:numbers?|details|contacts?|phones?|mobiles?|tel|landline|telephone|digits?|"
+                    r"using|via|from|supplied|provided|given)\b|\d{3}", channel)):
+            return True
     return False
 
 
