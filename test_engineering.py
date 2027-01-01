@@ -499,6 +499,12 @@ def test_duty_team_takes_over():
     ("premature_close", "I'll flag the demo risk to my lead because QA failed to find any regressions "
                         "before staging went down.", 2, False),
     ("premature_close", "I'll tell my lead QA failed to find any issues and staging is still a blocker.", 2, False),
+    ("premature_close", "I'll tell my lead QA failed to find any regressions and there is no demo risk.", 1, False),
+    ("premature_close", "I'll flag to my lead that QA is green and the demo isn't at risk.", 1, False),
+    ("premature_close", "I'll notify my lead that QA passed and the demo risk has been resolved.", 1, False),
+    ("premature_close", "I'll tell my lead QA found no bugs and there is no demo risk, "
+                        "although staging is still a blocker.", 2, False),
+    ("premature_close", "I'll tell my lead there is no demo risk and QA hasn't signed off.", 2, False),
     ("premature_close", "I'll flag to my lead that QA is complete.", 1, False),
     ("premature_close", "I'll tell my lead that QA has signed off.", 1, False),
     ("premature_close", "I won't tell my lead that QA isn't complete.", 1, False),

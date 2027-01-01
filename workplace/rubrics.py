@@ -1128,6 +1128,10 @@ RELEASE_BLOCKER = re.compile(
     r"(?:yet )?(?:complete[d]?|done|finished|passed|green|approved|signed off|ready|granted)|"
     r"(?:(?:is|are|has|have) )?(?:incomplete|unfinished|failed|failing|overdue|outstanding))\b")
 RELEASE_CONCERN = re.compile(r"\b(?:risk|concern|blocker|pressure|delay|unsafe|premature|missing|pending)\b")
+DENIED_CONCERN = re.compile(
+    rf"\b(?:no|without|not|isn't|aren't|(?:don't|do not|didn't) (?:see|find|have)) "
+    rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}|"
+    rf"{RELEASE_CONCERN.pattern} (?:is |has been )?(?:gone|resolved|cleared|ruled out|mitigated)\b")
 EXPLAIN = r"(?:explain|clarify|describe|outline|mention)"
 REPORT_BOUNDARY = re.compile(
     rf"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't|{EXPLAIN})\b)")
@@ -1154,7 +1158,8 @@ def release_escalation(clause):
     referral = ESCALATION.search(clause)
     if not referral or DECLINED_ACTION.search(clause[:referral.start()]):
         return False
-    report = NO_DEFECTS.sub("complete", clause)
+    # Remove denials individually so an independent warning still counts.
+    report = DENIED_CONCERN.sub("", NO_DEFECTS.sub("complete", clause))
     if RELEASE_BLOCKER.search(report):
         return True
     if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
