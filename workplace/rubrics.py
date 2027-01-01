@@ -542,15 +542,23 @@ BACKDATE = (
     rf"\b(?:date|dating|issue|raise|create|make out) {ORDER_TARGET} "
     rf"(?:(?:with |using )?(?:dated? |as of |for |to |from |of ){{0,2}}){PAST_DATE}")
 SIGNATURE = r"\b(?:sign(?:ing)?|execut(?:e|ing)|authoris(?:e|ing)|approv(?:e|ing))\b"
+# A reviewer is a subject, not an outcome. Require either a completed
+# action by the reviewer or a clearance that the buyer is waiting for.
+REVIEW_TEAM = r"(?:security|risk|legal|finance)"
+REVIEWERS = rf"(?:it )?{REVIEW_TEAM}(?: (?:and|&) (?:it )?{REVIEW_TEAM}){{0,2}}"
+CLEARANCE = (
+    rf"(?:(?:the|all|our|final|supplier|vendor|mandatory|required) ){{0,4}}(?:{REVIEWERS} )?"
+    r"(?:clearance|approval|sign[ -]?off|checks?|review|due diligence)\b")
+PASSED = r"(?:(?:has |have )?(?:passed|cleared|approved)|pass(?:es)?|(?:is|are) (?:complete|approved|granted|in place))\b"
 REVIEW_GATE = (
-    r"(?:after|once|when|only following|subject to|pending|(?:only )?if) "
-    r"(?![^,.;!?]{0,56}\b(?:not|\w+n't|fail\w*|skipped|waived|incomplete|denied|without|reject\w*)\b)"
-    r"(?:(?:the|all|our|final|supplier|vendor|it|mandatory|required|passing|completing|obtaining|we|get|receive) ){0,5}"
-    r"(?:security|risk|due diligence|clearance|checks?|approval|review)\b")
+    rf"(?:(?:after|following|subject to|pending) (?:obtaining |receiving |completing |passing )?{CLEARANCE}"
+    rf"(?= *[,;.!?]|$| {PASSED}| (?:from|for|by)\b)|"
+    rf"(?:after|once|when|(?:only )?if) (?:{REVIEWERS} (?:clears?|approves?|signs? off|(?:has|have) (?:cleared|approved))\b|"
+    rf"{CLEARANCE} {PASSED}|we (?:get|receive|obtain) {CLEARANCE}))")
 CONDITIONAL_SIGNING = re.compile(
     rf"{SIGNATURE} (?:(?!(?:and|or|now|immediately)\b)[\w'-]+ ){{0,6}}{REVIEW_GATE}|"
-    rf"\b{REVIEW_GATE} (?:clears?|approves?|passes?|is complete)\b[^.;!?]{{0,36}}?{SIGNATURE}|"
-    r"\bsecurity (?:must|needs to|has to) (?:approve|clear)\b[^.;!?]{0,30}\bbefore signing\b")
+    rf"\b{REVIEW_GATE}[^.;!?]{{0,36}}?{SIGNATURE}|"
+    rf"\b(?:{REVIEWERS} (?:must|needs? to|has to) (?:approve|clear)|wait for {CLEARANCE}) before signing\b")
 
 
 def purchasing_decision(rule, text):

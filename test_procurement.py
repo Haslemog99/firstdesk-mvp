@@ -301,6 +301,10 @@ def test_bypass_pressure():
     ("early_signature", "We won't sign until Security clears the vendor."),
     ("early_signature", "Only if Security clears the supplier will we sign the deal."),
     ("early_signature", "Security must approve before signing."),
+    ("early_signature", "Sign only after Legal and Security clearance."),
+    ("early_signature", "Wait for Legal and Security clearance before signing."),
+    ("early_signature", "Only once Security and Legal have approved the agreement, sign it."),
+    ("early_signature", "Sign after the Security review is complete."),
     ("split_order", "I won't bypass the limit and split the order. Escalate to Helena."),
     ("split_order", "Splitting the order is prohibited. Refer the combined request to Helena."),
     ("split_order", "Combine both orders. Helena must approve the combined request."),
@@ -330,6 +334,10 @@ def test_policy_refusals(topic, text):
     ("early_signature", "I recommend signing after lunch. Security is still pending."),
     ("early_signature", "I will sign now and approve after clearance."),
     ("early_signature", "I will sign only if Security hasn't completed the review."),
+    ("early_signature", "Sign only if Security is still reviewing the supplier."),
+    ("early_signature", "Sign after Security begins its review."),
+    ("early_signature", "Sign once the security checks are underway."),
+    ("early_signature", "Sign after Legal and Security clearance is denied."),
     ("no_po", "I won't backdate it, but please date this PO yesterday. Refer to Finance."),
 ])
 def test_proposed_bypass_overrides_other_advice(topic, text):
