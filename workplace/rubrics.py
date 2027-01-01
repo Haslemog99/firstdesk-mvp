@@ -538,7 +538,7 @@ DECLINE = re.compile(
     REFUSAL.pattern + r"|\b(?:never|not|avoid|without|prohibit\w*|shouldn't|wouldn't|rather than|instead of)\b")
 PROPOSAL = re.compile(
     r"(?:,|\b(?:and|or|please|just|go ahead|agree|happy|let's|shall|will|can|should|must|could|"
-    r"i'll|we'll|you'll|i'm|we're|i am|we are|i|we|let us|you may|suggest|propose|recommend|"
+    r"i'll|we'll|you'll|i'm|we're|i am|we are|i|we|let us|may|suggest|propose|recommend|"
     r"promise|commit|plan|intend|prefer|decided|going|how about|what about|"
     r"(?:ask|tell|have|let|get) (?:the )?(?:supplier|vendor|them|him|her|you)))"
     r"(?: (?:to|just|ahead|now|also|please|still|simply|actually|go ahead and))*$")
