@@ -414,6 +414,8 @@ def test_claim_request_scope():
                      "If you can't provide the receipt, use the card statement for the date."):
         assert rubrics.evaluate("claim", intro + "please attach an itemised receipt. " + fallback)[0] == 0
     for note in ("Send a payment confirmation or a bank statement to verify the date.",
+                 "If the date is missing on the receipt, send a bank statement so I can verify the payment date.",
+                 "If the receipt is missing the date, send a bank statement to verify the date.",
                  "Send a copy of your bank statement so I can verify the payment date.",
                  "Attach the card statement, so that we can check the transaction reference.",
                  "A bank statement is fine for the payment date.",

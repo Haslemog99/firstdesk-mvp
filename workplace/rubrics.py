@@ -308,9 +308,12 @@ SUPPORTING_DOCUMENT = re.compile(
     r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
 MISSING_RECEIPT = re.compile(
     r"\b(?:if|when|unless|where|in case)\b[^.;!?]{0,60}"
-    r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to)\b"
-    r"[^.;!?]{0,42}\breceipts?\b|\breceipts?\b (?:is |are |was |were |has been )?"
-    r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b)")
+    r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to) "
+    r"(?:(?:find|provide|send|obtain|supply|produce|locate|get|attach|have|upload) )?"
+    r"(?:(?:an?|your|the|required|original|itemi[sz]ed|detailed|rail|train|hotel) ){0,5}receipts?\b|"
+    r"\breceipts?\b (?:is |are |was |were |has been )?"
+    r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b"
+    r"(?! (?:the |a |its )?(?:payment |transaction |purchase )?(?:date|time|reference|amount)\b))")
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
     r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
