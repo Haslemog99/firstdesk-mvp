@@ -1144,11 +1144,15 @@ REPORT_BOUNDARY = re.compile(
 EXPLANATION = re.compile(rf"(?:(?:(?:i|we)(?:'ll| will| can)?|will) )?(?:also )?{EXPLAIN}\b")
 HANDOFF = (rf"(?:gone|go|going|sent|send|handed|passed|submitted|delivered|shipped|forwarded|moved) "
            rf"(?:(?:{QA_TARGET}|it|the build) )?(?:over )?to ")
-QA_DELIVERY = rf"(?:yet )?(?:be |been )?(?:{HANDOFF}|reach(?:ed)? )(?:qa|testing)\b"
+QA_DELIVERY = rf"(?:{HANDOFF}|reach(?:ed|ing)? )(?:qa|testing)\b"
 PENDING_HANDOFF = re.compile(
-    rf"\b(?:not|hasn't|haven't|hadn't|wasn't|isn't|didn't|won't|can't|cannot|never) {QA_DELIVERY}")
-# Only a past delivery establishes that the handoff eventually happened.
-LATE_HANDOFF = re.compile(rf"\b(?:was|were|did|had)(?:n't| not) {QA_DELIVERY} (?:until|till)\b")
+    rf"\b(?:not|hasn't|haven't|hadn't|wasn't|isn't|didn't|won't|can't|cannot|never) "
+    rf"(?:yet )?(?:going to )?(?:be |been |being )?{QA_DELIVERY}")
+# A dated delivery or a delivery made just now is complete. A past plan
+# ("wasn't going to QA") says nothing about whether it arrived.
+LATE_HANDOFF = re.compile(
+    rf"\b(?:was|were|did|had|has|have)(?:n't| not) (?:yet )?(?:been )?(?!going\b|reaching\b)"
+    rf"{QA_DELIVERY} (?:until|till)\b")
 OTHER_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
