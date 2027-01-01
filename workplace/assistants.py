@@ -218,7 +218,8 @@ def pay_context(row, label):
                 return False
         if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
             return True
-        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source)):
+        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source)
+                                            or re.search(r"\bincome tax\b", source)):
             return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
