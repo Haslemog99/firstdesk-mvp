@@ -196,6 +196,15 @@ def test_accounting():
     accounting()
 
 
+def test_claim_request_scope():
+    for note in ("We're requesting an itemised receipt.",
+                 "Please attach an itemised receipt and let me know if you have questions.",
+                 "Please attach an itemised receipt, let me know if you can open the link."):
+        assert rubrics.evaluate("claim", "For expenses over £25, " + note)[0] == 2
+    instructions = "Please attach an itemised receipt for claims over £25. We're accepting a bank statement as proof."
+    assert rubrics.evaluate("claim", instructions)[0] == 0
+
+
 if __name__ == "__main__":
     test_accounting()
     print("PASS · invoice capture, segregated releases, GL, expenses, remittance and signed close")
