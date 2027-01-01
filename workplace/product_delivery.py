@@ -331,7 +331,9 @@ VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION = (r"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
-EXCLUDED_SEQUENCE = re.compile(rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}")
+EXCLUDED_SEQUENCE = re.compile(
+    rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
+    rf".*?(?=,| (?:and|then) {MOBILE_TEST}|$)")
 EXCLUDED_TEST = re.compile(
     rf"{EXCLUSION}(?:{MOBILE_TEST}|{MOBILE_DEVICE}|keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b))|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
@@ -345,10 +347,10 @@ def mobile_check(summary):
     lesson = summary.casefold().replace("’", "'")
     # Keep a heading with its answer, preserving boundaries between independent steps.
     lesson = re.sub(r":\s+", ": ", lesson)
+    # Exclude just the transition clause, including its device. An independent
+    # test on either side of it must still provide all three pieces of evidence.
+    lesson = EXCLUDED_SEQUENCE.sub(";", lesson)
     for step in re.split(r"[.!?;\n]|\b(?:but|however|instead)\b", lesson):
-        # An excluded transition and its qualifiers (including the device)
-        # cannot supply evidence for the preceding instruction.
-        step = EXCLUDED_SEQUENCE.split(step, maxsplit=1)[0]
         if EXCLUDED_TEST.search(step):
             continue
         if (re.search(MOBILE_DEVICE, step) and OPEN_KEYBOARD.search(step)
