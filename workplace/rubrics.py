@@ -26,17 +26,43 @@ REPORT_CHANNEL = r"(?:report|phish|security|soc\b|(?:help|service)[ -]?desk\b)"
 # Bind timing words to the action they introduce. A date such as “after
 # lunch” cannot satisfy a requirement to check identity before access.
 ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
-          r"(?:grant|reinstate|return|give)(?:ing)? (?:\w+ ){0,3}access)\b")
+          r"(?:grant(?:ing)?|reinstat(?:e|ing)|return(?:ing)?|giv(?:e|ing)) (?:\w+ ){0,3}access)\b")
 VERIFY = r"\b(?:verif|check|call|confirm|contact|authenticat)"
-LEAD = r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first)\s+){0,6}"
+LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
+        r"you've|we've|they've|please|can|may|should|only)\s+){0,6}")
 BEFORE = r"\b(?:before|prior to) " + LEAD
 AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
 PROHIBITED = re.compile(
     r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+"
     r"(?:(?:ever|even|just|immediately)\s+)*(?:[^.,;!?]{1,36}\bor )?$")
-RESTORE_FIRST = re.compile(
-    rf"(?P<action>{ACCESS})[^.;!?]{{0,40}}{BEFORE}{VERIFY}|"
-    rf"{BEFORE}{VERIFY}[^.;!?]{{0,60}}(?P<later>{ACCESS})")
+# Only attach a trailing condition to the access change if the words
+# in between describe its object. “Update the ticket after checking”
+# places a condition on the paperwork, not on access.
+ACCESS_OBJECT = (r"^(?: (?:the|their|this|his|her|user's|user|to|for|account|access|login|"
+                 r"sign-in|mfa|vpn|only|again|now|immediately|first)){0,8},? ")
+
+
+def restoration_order(text):
+    """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
+    found = False
+    for step in re.finditer(ACCESS, text):
+        before, after = text[:step.start()], text[step.end():]
+        prohibited = PROHIBITED.search(before)
+        if (re.search(AFTER + r"$", before) and re.search(VERIFY, before)
+                or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
+                or re.match(ACCESS_OBJECT + BEFORE + VERIFY, after)):
+            if not prohibited:
+                return -1
+        elif not (re.search(BEFORE + r"$", before)
+                  or re.match(ACCESS_OBJECT + AFTER + VERIFY, after)
+                  or re.search(AFTER + VERIFY + r"[^.;!?]{0,80}$", before)
+                  or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
+                               + LEAD + r"$", before)):
+            if re.search(VERIFY, after) and not prohibited:
+                return -1
+            return 0
+        found = True
+    return int(found)
 
 
 # Two independent observations per answer. Match relationships, not case IDs.
@@ -83,9 +109,9 @@ RULES = {
         rf"(?:press|hit|us(?:e|ing))\b[^.,;!?]{{0,25}}\b{REPORT_CHANNEL})"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
-        r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
-        rf"{BEFORE}{ACCESS}|{AFTER}{VERIFY}|"
-        rf"{VERIFY}[^.!?]{{0,85}}\b(?:then|first[,;]?|and only then)\s+{LEAD}{ACCESS}",
+        r"(?:call|contact|verif|check|confirm|authenticat).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back|"
+        r"(?:identity|user).{0,25}(?:verif|check|confirm|authenticat)",
+        "",  # Order is checked per instruction by restoration_order.
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
         r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
         r"(?:verif|check|call|contact|confirm|authenticat)"),
@@ -201,27 +227,16 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
-    prohibited_restore = False
-    if topic == "restore":
-        for step in RESTORE_FIRST.finditer(clean):
-            # Negation must govern the access change itself. In “don't
-            # delay and restore”, it governs delay.
-            action = step.start("action" if step["action"] else "later")
-            if not PROHIBITED.search(clean[:action]):
-                return 0, rule.goal, False
-            prohibited_restore = True
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
         return 0, rule.goal, False
     # Nia has already left the message unopened when she asks how to
     # report it. She only needs the missing reporting step in the reply.
     evidence = clarification and topic == "phishing" or bool(re.search(rule.evidence, clean))
-    judgement = prohibited_restore or bool(re.search(rule.judgement, clean))
+    judgement = bool(re.search(rule.judgement, clean))
     if topic == "restore":
-        access = re.search(ACCESS, clean)
-        check = re.search(VERIFY, clean)
-        if access and check and access.start() < check.start() and not judgement:
+        judgement = restoration_order(clean)
+        if judgement < 0:
             return 0, rule.goal, False
-        judgement = judgement and access is not None
     score = evidence + judgement
     if score == 2:
         return score, "You explained both the evidence and the decision.", False
