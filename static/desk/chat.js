@@ -17,8 +17,7 @@ export function chatWindow(desk, key) {
   const name = desk.space.people[thread]?.name || (thread === 'team' ? 'Ask the team' : thread);
   return {key, name, icon: 'slack', width: 540, mount: frame => {
     const app = Object.create(desk);
-    if (frame.chatDraft) desk.writing.set(thread, frame.chatDraft);
-    else if (desk.writing.has(thread)) {
+    if (!frame.chatDraft && desk.writing.has(thread)) {
       frame.chatDraft = desk.writing.get(thread);
       desk.windows.save();
     }
@@ -29,6 +28,9 @@ export function chatWindow(desk, key) {
 
 export function chat(desk, pinnedThread) {
   const thread = pinnedThread || desk.selection || 'team';
+  // A restored conversation can still be minimised when the main composer opens.
+  const savedDraft = desk.windows.frames.get(chatKey(thread))?.chatDraft;
+  if (savedDraft) desk.writing.set(thread, savedDraft);
   const channel = thread.startsWith('#');
   const person = desk.space.people[thread];
   const label = person?.name || (channel ? thread : 'Ask the team');

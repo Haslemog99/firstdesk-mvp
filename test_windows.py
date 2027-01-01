@@ -69,6 +69,24 @@ def touch_and_corners(page):
     expect(mail).to_have_attribute("data-mode", "top-left")
 
 
+def minimized_conversation(page):
+    open_app(page, "chat")
+    chat = page.locator("[data-app=chat]")
+    chat.get_by_role("button", name="Open in new window").click()
+    team = page.locator("[data-app=direct-team]")
+    team.locator("textarea").fill("One question for the team")
+    team.get_by_label("Minimise").click()
+    page.wait_for_function("() => !desk.windows.saveTimer && !desk.windows.saving")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-click=continueDesk]").click()
+    expect(chat.locator("textarea")).to_have_value("One question for the team")
+    expect(team).to_be_hidden()
+    chat.locator("textarea").fill("Updated question for the team")
+    chat.get_by_role("button", name="Open in new window").click()
+    expect(team.locator("textarea")).to_have_value("Updated question for the team")
+    team.get_by_label("Close", exact=True).click()
+
+
 def independent_windows(page):
     mail = page.locator("[data-app=inbox]")
     front = page.locator(".os-window.is-front")
@@ -460,6 +478,7 @@ if __name__ == "__main__":
             reload_during_save(page)
             controls(page)
         with desktop(browser, "grc") as page:
+            minimized_conversation(page)
             independent_windows(page)
         with desktop(browser, "grc") as page:
             evidence_across_windows(page)
