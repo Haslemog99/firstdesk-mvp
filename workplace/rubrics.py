@@ -507,10 +507,11 @@ def control_decision(rule, text):
 
 # Prohibitions can govern a list, but a new decision starts its own clause.
 INCOMPLETE_CONDITION = re.compile(
-    r"\b(?:if|when|in case) (?:i|we|you|they) (?:cannot|can't|won't|don't|do not), (?=however|therefore)")
+    r"\b(?:if|when|in case) (?:i|we|you|they) (?:cannot|can't|won't|don't|do not), "
+    r"(?=(?:however|therefore),? [^,.;!?]+(?:[.;!?]|$))")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't),? (?:therefore|however),? "
-    r"(?!please\b|let's\b|go ahead\b|(?:i|we|you|they)\b)")
+    r"(?!(?:please|let's|i|we|you|they)\b)")
 PURCHASE_SENTENCE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
 PURCHASE_CLAUSE = re.compile(
@@ -609,7 +610,9 @@ def purchasing_clauses(rule, text):
         return "." if quoted.endswith((".", "!", "?")) and not tail.startswith(",") else " "
 
     text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
-    # An adverb inside a verb phrase does not start another instruction.
+    # A trailing imperative can be the fallback in "if you cannot,
+    # however, sign now". With a separate result clause ("..., ask
+    # for more time"), the verb still belongs to the condition.
     text = INCOMPLETE_CONDITION.sub("otherwise, ", text)
     text = MODAL_ADVERB.sub(r"\1 ", text)
     for sentence in PURCHASE_SENTENCE.split(text):
