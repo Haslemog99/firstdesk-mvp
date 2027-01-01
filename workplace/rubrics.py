@@ -590,9 +590,13 @@ PASSED = (
 APPROVES = (
     rf"{REVIEWERS} (?:(?:has|have) (?:cleared|approved|signed off)|clears?|approves?|signs? off)\b"
     rf"(?: (?:on )?{CONTRACT})?")
+COMPLETED_REVIEW = rf"(?:{APPROVES}|{CLEARANCE} {PASSED}|we (?:get|receive|obtain) {CLEARANCE})"
 REVIEW_GATE = (
     rf"(?:only )?(?:(?:after|following|subject to|pending) (?:obtaining |receiving |completing |passing )?{CLEARANCE}|"
-    rf"(?:after|once|when|if) (?:{APPROVES}|{CLEARANCE} {PASSED}|we (?:get|receive|obtain) {CLEARANCE}))")
+    rf"(?:after|once|when|if) {COMPLETED_REVIEW})")
+AGREEMENT_GATE = re.compile(
+    rf",? (?:but|yet) (?:not (?:until|before) (?:{COMPLETED_REVIEW}|{CLEARANCE})|{REVIEW_GATE})"
+    r"(?=\s*(?:$|[.;!?]|,? (?:and|then|because)\b))")
 SIGN_ACTION = rf"{SIGNATURE}(?: {CONTRACT})?"
 # Match the condition and its action as a single instruction. Do not
 # transfer a deadline from an unrelated action or stop at the first
@@ -613,7 +617,12 @@ def purchasing_clauses(rule, text):
         lead = text[:match.start()]
         tail = text[match.end():].lstrip()
         quoted = match["quote"][1:-1].strip()
-        if AGREE_BEFORE.search(lead) or AGREE_AFTER.match(tail):
+        agreement = AGREE_AFTER.match(tail)
+        if (rule is RULES["early_signature"] and agreement and AGREEMENT_GATE.match(tail, agreement.end())
+                and re.match(rf"^(?:please )?{SIGN_ACTION}(?: (?:now|today|immediately))?[.!?]?$", quoted)):
+            # The buyer accepts signing but explicitly changes its timing.
+            return ".wait for clearance."
+        if AGREE_BEFORE.search(lead) or agreement:
             # Explicit endorsement makes the quoted instruction the buyer's own.
             return "." + quoted + "."
         # English commonly puts the sentence terminator inside the
