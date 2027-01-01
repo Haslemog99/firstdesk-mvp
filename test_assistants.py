@@ -232,6 +232,8 @@ def assessment():
                     "Explain an example of a £500 income tax credit that the employer recorded.",
                     "Explain an example of a £500 income tax credit on my wages.",
                     "The employer recorded an example of a £500 income tax credit on wages.",
+                    "Explain an example of a £500 income tax credit on wages shown by the employer.",
+                    "Explain a fictional £500 tax credit on wages shown by Payroll.",
                     "Compare actual gross £2400 with and without a hypothetical tax credit.",
                     "Compare net £1800 with a hypothetical tax allowance.",
                     "Compare actual £500 income tax credit with a hypothetical credit.",

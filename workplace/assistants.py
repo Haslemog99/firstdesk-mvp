@@ -83,7 +83,7 @@ REPORTED_TAX = re.compile(
     r"\b(?:payroll|employer|pension provider) did (?:report|show|record|confirm|deduct|withhold|take)\b|"
     r"\b(?:payroll|employer|pension provider) (?:has |had )?"
     r"(?:shows|showed|reports|reported|recorded|confirmed|took|deducted|withheld)\b|"
-    r"\b(?:taken|deducted|withheld|reported|recorded|confirmed) by "
+    r"\b(?:shown|taken|deducted|withheld|reported|recorded|confirmed) by "
     r"(?:(?:the|an|my|our|your|their|his|her) )?(?:employer|payroll|pension provider)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
 DEDUCTED_VALUE = re.compile(
