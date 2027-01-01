@@ -413,20 +413,29 @@ VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
                    r"(?:being|getting) (?:hidden|covered|obscured|cut off))\b")
 TRANSACTION = (r"(?:(?:an?|any|the|my|your) )?(?:(?:real|actual|live) )?"
                r"(?:payments?|charges?|orders?|purchases?)\b")
-# Only 'confirm' can also introduce a test ("confirm payment works").
-# A method or time qualifier can follow the transaction. Look past adverbs
-# before deciding: "directly through the app" ends the object, "actually works" does not.
-TRANSACTION_QUALIFIER = (
-    r"(?:and|or|then|but|before|after|while|when|until|as|if|unless|"
-    r"at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
-    r"across|against|between|beyond|off|out of|instead of|regardless of)\b")
-TRANSACTION_END = (
-    r"(?=(?:\s+(?:ever|again|today|now|[a-z]+ly)\b)*"
-    rf"(?:\s*(?:$|[^\w\s]|\n)|\s+{TRANSACTION_QUALIFIER}))")
+# "Confirm" can mean authorise a transaction or verify a claim about it.
+# Read the whole clause: a method can occur *before* the predicate, as in
+# "confirm payment through the wallet works".
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
-    rf"(?:confirm(?:ing)? {TRANSACTION}{TRANSACTION_END}|"
-    rf"(?:mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) {TRANSACTION})")
+    r"(?:(?P<confirm>confirm(?:ing)?)|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
+    rf"{TRANSACTION}(?P<tail>[^,;:.!?\n]*?)"
+    rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|"
+    rf"\b(?:and|or) (?={TEST_ACTION}|{EXCLUSION_VERB}|{OPEN_KEYBOARD_ACTION}|{DISMISS_INSTRUCTION}|{SUBJECT.pattern}))")
+PAYMENT_PREDICATE = re.compile(
+    rf"^\s*(?:{CHECK_TARGET}|(?:buttons?|controls?|links?|screens?|forms?|pages?|fields?|options?)\b)|"
+    r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
+    r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|opens?|loads?|appears?|"
+    r"remains?|stays?|shows?|responds?|fits?|renders?|passes?|disappears?)\b")
+
+
+def remove_charge_safeguard(match):
+    if match["confirm"] and PAYMENT_PREDICATE.search(match["tail"]):
+        return match[0]
+    # A wallet name containing "Pay" is part of the safeguard, not a second check.
+    return " "
+
+
 SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
     r"(?:(?:actual|real) )?"
@@ -436,7 +445,8 @@ SKIPPED_PURCHASE = re.compile(
 # excludes coverage. Avoiding an actual charge while testing does not.
 PAYMENT_EXCLUSION = (
     rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
-    rf"(?:{TEST_ACTION} (?:(?:the|an?|my|your) )?(?:(?:actual|real) )?)?"
+    rf"(?:(?:{TEST_ACTION}|confirming) (?:(?:that|whether|if) )?"
+    rf"(?:(?:the|an?|any|my|your) )?(?:(?:actual|real|live) )?)?"
     rf"(?:(?:the|mobile) )*"
     rf"(?:{PAYMENT_STEP}|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
 # Both "skip desktop payment" and "skip payment on desktop" govern
@@ -539,5 +549,5 @@ def mobile_check(summary):
     lesson = re.sub(r":\s+", ": ", lesson)
     # A narrower exception neither supplies phone coverage nor excludes all phones.
     lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
-    lesson = CHARGE_SAFEGUARD.sub(" ", lesson)
+    lesson = CHARGE_SAFEGUARD.sub(remove_charge_safeguard, lesson)
     return any(checks_mobile_payment(plan) for plan in PLAN_BOUNDARY.split(lesson))
