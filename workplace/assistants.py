@@ -66,7 +66,8 @@ TRAINING_SOURCE = re.compile(
     r"\b(?:(?:training|educational|instructional|example|practice) "
     r"(?:guide|manual|materials?|course|handbook|module|exercise|example|scenario|slides?|document|worksheet)"
     r"|(?:blank|empty|unfilled) worksheet)\b")
-PAY_OWNER = r"(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?"
+SECOND_PERSON = r"your (?:own )?"
+PAY_OWNER = rf"(?:{SECOND_PERSON}|(?:[\w-]+'s|my|our|his|her|their|employee|staff) (?:own )?)"
 TAX_OWNER = re.compile(rf"\b{PAY_OWNER}(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
                  r"workplace|state|private|company|occupational|retirement) )?"
@@ -248,7 +249,7 @@ def pay_context(row, label, *, income_tax=False, example=False):
         # In threshold guidance "your earnings" describes the tax base.
         # Keep direct owners of the tax and any actually reported payments.
         if TAX_RULE.search(source) and not (ACTUAL_TAX.search(source) or DEDUCTION.search(source)):
-            ownership = re.sub(rf"\byour (?={PAY_COMPONENT}\b)", "", ownership)
+            ownership = re.sub(rf"\b{SECOND_PERSON}(?={PAY_COMPONENT}\b)", "", ownership)
         subject = FICTIONAL_WORKER.sub("example", ownership)
         if subject != ownership and not COMPARE.search(source):
             subject = re.sub(r"\btheir (?=(?:paye|(?:income )?tax)\b)", "", subject)

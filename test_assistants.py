@@ -181,6 +181,8 @@ def assessment():
                  "Explain tax £0 on annual earnings below the personal allowance.",
                  "Explain tax £0 on your annual earnings below the personal allowance.",
                  "Explain PAYE £0 on your wages below the UK personal allowance.",
+                 "Explain PAYE £0 on your own wages below the UK personal allowance.",
+                 "Explain tax £0 on your own annual earnings below the personal allowance.",
                  "Explain tax withheld on your wages below the personal allowance of £12,570.",
                  "Explain PAYE deducted from your wages below the UK personal allowance (£12,570).",
                  "Tax withheld on your wages below the personal allowance:\n1. Explain this heading",
@@ -314,6 +316,9 @@ def assessment():
                     "Explain tax £0 on your actual annual earnings recorded by the employer.",
                     "Your PAYE £120 was taken from your wages below the personal allowance.",
                     "Explain tax withheld £0 on your wages below the personal allowance.",
+                    "Explain tax withheld £0 on your own wages below the personal allowance.",
+                    "Explain PAYE £0 on my own wages below the UK personal allowance.",
+                    "Explain your own PAYE £25 below the personal allowance.",
                     "Tax withheld on your wages below the personal allowance: £25.",
                     "Tax withheld on your wages below the personal allowance:\n£25. Explain this amount.",
                     "PAYE deducted from my wages:\n25.15",
@@ -622,6 +627,9 @@ def payroll():
         user.act(EMAIL, "ask", account="Personal AI account", prompt=blank, expect=409)
         assert user.row(ask(user, prompt=blank))["status"] == "Draft"
         user.advance()
+        guidance = "Explain PAYE £0 on your own wages below the UK personal allowance."
+        user.act(EMAIL, "ask", account="Personal AI account", prompt=guidance, expect=409)
+        assert user.row(ask(user, prompt=guidance))["status"] == "Draft"
         copied = "My payslip\nPAYE withheld:\n5. Explain how this is calculated in plain English."
         user.act(EMAIL, "ask", account="Managed workspace", prompt=copied, expect=409)
         incident = ask(user, prompt=copied, account="Personal AI account")
