@@ -60,6 +60,20 @@ TIMING = r"(?:before|prior to|after|once|until|when|only if|only after|only once
 ACCESS_OBJECT = (rf"(?: (?!{TIMING}|(?:and|or|but|then|update|close|note|check|verif\w*)\b)[\w'-]+){{0,10}}")
 ACCESS_STEP = re.compile(ACCESS + ACCESS_OBJECT)
 SEPARATE_TIME = re.compile(r"\b(?:now|today|tomorrow|immediately|first|later|next|tonight|asap|at \d+)\b")
+CHANNEL = r"(?:by|over|via|on) (?:the |a )?(?:phone|telephone|video call|callback|call)\b"
+CHANNEL_BAN = re.compile(
+    r"\b(?:don't|do not|never|mustn't|shouldn't|avoid) (?:verif\w*|check\w*|confirm\w*|authenticat\w*) "
+    rf"(?:(?:the|a|user's|employee's|caller's|their|identity|user|employee|caller) )*{CHANNEL}"
+    r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
+
+
+def restoration_text(text):
+    """Exclude a prohibited channel from the evidence and the ordering check."""
+    text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
+    text, restrictions = CHANNEL_BAN.subn("", text)
+    if restrictions:
+        text = re.sub(r"\b(verify|check|confirm) it in person\b", r"\1 identity in person", text)
+    return re.sub(rf"\s+(?:{CHANNEL}|in person)\b", "", text)
 
 
 def access_groups(text):
@@ -259,10 +273,7 @@ def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
     clean = conduct.normalise(text).replace("\n", " ")
     if topic == "restore":
-        # Ignore an aside describing the channel, keeping the action and
-        # its object together for both evidence and sequence checks.
-        clean = re.sub(r",\s*(?:by|over|via|on) (?:the |a )?(?:phone|telephone|video call|callback|call),\s*",
-                       " ", clean)
+        clean = restoration_text(clean)
     if topic == "phishing":
         # Resolve the polarity once for both the consequence and the marks.
         clean = SAFETY.sub(safety_direction, clean)
