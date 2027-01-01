@@ -601,9 +601,12 @@ COMPLETED_REVIEW = rf"(?:{APPROVES}|{CLEARANCE} {PASSED}|we (?:get|receive|obtai
 REVIEW_GATE = (
     rf"(?:only )?(?:(?:after|following|subject to|pending) (?:obtaining |receiving |completing |passing )?{CLEARANCE}|"
     rf"(?:after|once|when|if) {COMPLETED_REVIEW})")
+# Continue a completed condition only with a distinct next clause. In
+# "Security and/or Legal", the alternative is still part of the condition.
+GATE_END = r"(?=\s*,?\s*$|[.;!?]|,? (?:and|then|because) (?!or\b|/))"
 AGREEMENT_GATE = re.compile(
     rf",? (?:but|yet) (?:not (?:until|before) (?:{COMPLETED_REVIEW}|{CLEARANCE})|{REVIEW_GATE})"
-    r"(?=\s*(?:$|[.;!?]|,? (?:and|then|because)\b))")
+    + GATE_END)
 SIGN_ACTION = rf"{SIGNATURE}(?: {CONTRACT})?"
 # Match the condition and its action as a single instruction. Do not
 # transfer a deadline from an unrelated action or stop at the first
@@ -614,7 +617,7 @@ CONDITIONAL_SIGNING = re.compile(
     rf"\b(?:{REVIEWERS} (?:must|needs? to|has to) (?:approve|clear)(?: {CONTRACT})?|"
     rf"wait for {CLEARANCE}) before (?:we |i |you )?{SIGN_ACTION})"
     r"(?:,? (?:and )?(?:not|never) (?:before|earlier|sooner|until then))?"
-    r"(?=\s*,?\s*$|,? (?:and|then|because)\b)")
+    + GATE_END)
 
 
 def purchasing_clauses(rule, text):
