@@ -87,7 +87,11 @@ DATED_VALUE = re.compile(
     rf"(?P<money>{MONEY.pattern})|"
     r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
-    rf"(?:[ ,/.-]+'?(?:\d{{4}}|\d{{2}})\b(?![.,]\d|[ \t]*{CURRENCY_NAME}))?|(?:19|20)\d{{2}}-\d{{2}}-\d{{2}}\b)"
+    # A spaced dash separates columns. A recurrence unit belongs to
+    # a monetary amount, even if that amount also looks like a year.
+    r"(?:(?:,? +|[./-])'?(?:\d{4}|\d{2})\b"
+    rf"(?![.,]\d|[ \t]*(?:{CURRENCY_NAME}|/|per\b|each\b|a (?:month|week|year)|monthly|weekly|annually)))?"
+    r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
 
 
