@@ -412,6 +412,7 @@ export class Windows {
     }
     const frame = this.front;
     if (!frame || !frame.element.contains(event.target)) return;
+    if (event.target.isContentEditable || event.target.matches('input,textarea,select')) return;
     const directions = {ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'max', ArrowDown: 'float'};
     if (!Object.hasOwn(directions, key)) return;
     event.preventDefault();

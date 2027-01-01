@@ -34,6 +34,10 @@ def evidence_across_windows(page):
     page.locator(".conversation[data-thread=manager]").click()
     draft = page.locator("[data-app=chat] textarea")
     draft.fill("I'm reviewing the BAA gap before I escalate it.")
+    for shortcut in ("Meta+ArrowLeft", "Alt+ArrowRight", "Alt+Shift+ArrowUp", "Meta+ArrowDown"):
+        draft.press(shortcut)
+        expect(page.locator("[data-app=chat]")).to_have_attribute("data-mode", "float")
+        expect(draft).to_be_focused()
     channel = page.locator('.conversation[data-thread="#security-incidents"]')
     expect(channel).to_have_count(0)
     page.evaluate("""() => api.post('/api/slack/post', {
