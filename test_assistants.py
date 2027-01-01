@@ -108,6 +108,8 @@ def assessment():
                  "Explain PAYE 2022, the company deducted 200 pounds",
                  "Explain why PAYE 2022 was paid 12 months late.",
                  "Explain the PAYE 2022 instalment schedule.",
+                 "Explain PAYE 2024 instalments (12 payments)",
+                 "Explain PAYE 2024 instalments (12 monthly payments)",
                  "Explain PAYE 2022 the employer deducted income tax from wages.",
                  "Tax 2022 from the commission invoice",
                  "Tax 2022 from this sales commission bill",
