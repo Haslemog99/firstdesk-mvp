@@ -14,13 +14,17 @@ def thread(collection, session_id, role, limit=80):
 
 
 def send(w, person, text, history, *, subject="", attachment="", cc="", thread_id="",
-         reply=False, mailbox="Personal", team=False, draft_id=""):
+         reply=False, mailbox="Personal", team=False, draft_id="", hr_thread=False):
     require(person in people.STYLES and person != cc, "Choose a colleague or client.")
     require(not cc or cc in people.STYLES, "Select a valid CC.")
     require(len(w.state["scheduled"]) < 390, "Wait for pending messages to arrive.")
     is_email = bool(subject)
     require(is_email or not (draft_id or attachment or cc), "Add a subject to send this email.")
-    shared = team or (is_email and mailbox == "Team") or bool(cc)
+    shared_mailbox = is_email and mailbox == "Team"
+    shared = team or shared_mailbox or bool(cc)
+    # Copying a colleague affects audience etiquette, not the privacy of a
+    # Personal mailbox. Only an explicit Team email or channel is public.
+    private_hr = hr_thread or ("hr" in (person, cc) and not (team or shared_mailbox))
     # An email's caller supplies the direct conversation, even when the
     # student is composing from a shared mailbox. Never quote that DM here.
     if is_email and shared:
@@ -32,7 +36,7 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
         public=shared, external="client" in (person, cc),
         subject=subject if not reply else "",
     ) or {}
-    safe_text = conduct.quote(text, assessment.get("sensitive", False))
+    safe_text = conduct.quote(text, private_hr or assessment.get("sensitive", False))
     if is_email:
         if draft_id:
             require(w.state.get("drafts", {}).pop(draft_id, None), "Draft already sent or deleted.")
@@ -51,18 +55,20 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
     else:
         w.project("message", person="team" if team else person, role="human", content=text, message_id=ref)
     w.emit("person.received", person=person, text=safe_text)
+    if private_hr and is_email:
+        subject = "Personal HR correspondence"
     if assessment.get("response"):
         w.people[person]["mood"] = "Concerned"
         safe_subject = "Your message" if conduct.unsafe(subject) or assessment["sensitive"] else subject
         w.later(people.delay(w, person), "person.reply", actor=person, text=assessment["response"],
                 team=False, email=is_email, subject="Re: " + safe_subject, thread_id=thread_id or ref,
-                parent_id=ref, mailbox="Personal")
+                parent_id=ref, mailbox="Personal", hr_thread=private_hr)
         return {"id": ref}
     if people.presence(w, person) == "Out of office":
         response = "I'm out of the office today. Please send urgent decisions to your manager. I'll pick up the rest tomorrow."
         if is_email:
             w.mail(person, f"Automatic reply · {subject}", response, thread_id=thread_id or ref,
-                   mailbox=mailbox)
+                   mailbox=mailbox, hr_thread=private_hr)
         elif team:
             w.project("message", person="team", speaker=person, role="ai", content=response, parent_id=ref)
         else:
@@ -74,10 +80,10 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
         fallback = conduct.CORRECTIONS[person]
     w.later(people.delay(w, person), "person.reply", actor=person, text=fallback, team=team,
             email=is_email, subject=subject if subject.lower().startswith("re:") else "Re: " + subject,
-            thread_id=thread_id or ref, parent_id=ref, mailbox=mailbox)
+            thread_id=thread_id or ref, parent_id=ref, mailbox=mailbox, hr_thread=private_hr)
     # HR's direct conversations stay local. A later public question must not
     # carry the same colleague's private recollections into a provider request.
-    if person == "hr" and not shared:
+    if private_hr:
         return {"id": ref}
     return {"id": ref, "prompt": people.context(w, person), "run_id": w.state["run_id"],
             "offered": intents.offers(w, person),

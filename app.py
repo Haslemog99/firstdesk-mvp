@@ -5649,7 +5649,8 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     if person:
         _, job = _workspace(lambda w: comms.send(w, person, req.text, _conversation(person),
                                                 subject=e["subject"], thread_id=e.get("thread_id", e["id"]),
-                                                reply=True, mailbox=e.get("mailbox", "Personal")),
+                                                reply=True, mailbox=e.get("mailbox", "Personal"),
+                                                hr_thread=e.get("hr_thread", False)),
                             run_id=scope.generation)
         scope.enqueue(background, sessions_col, _personalise_reply, job, remote=True)
     else:
