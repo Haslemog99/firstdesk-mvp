@@ -362,11 +362,26 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         re.match(rf"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—]|\s*{CURRENCY_NAME})", after[amount.end():]))
 
 
+def consecutive_question(suffix, number, indent):
+    """Allow wrapped questions and spacing, stopping at a new section or list."""
+    lines = suffix.splitlines()
+    next_item = re.compile(rf"{indent}{number + 1}\.[ \t]+\S")
+    for index, line in enumerate(lines[1:], start=1):
+        if not line.strip():
+            continue
+        if next_item.match(line):
+            return True
+        previous = lines[index - 1].rstrip()
+        if not previous or previous.endswith((".", "?", "!", ":")) or re.match(r"\s*\d+[.)] ", line):
+            return False
+    return False
+
+
 def instruction_marker(after, amount, continuation):
     """Keep whole values followed by sentence punctuation in copied payslips."""
     number = amount["number"]
     marker = re.search(r"\n([ \t]*)$", after[:amount.start("number")])
-    if not marker or number not in "123456789" or len(number) != 1:
+    if not marker or not re.fullmatch(r"[1-9][0-9]?", number):
         return False
     # A question may span more than the bounded pay column. Only list
     # structure needs the rest of the prompt, never the amount matcher.
@@ -375,10 +390,7 @@ def instruction_marker(after, amount, continuation):
         return True
     if not re.match(r"\.[ \t]+\S", suffix):
         return False
-    # A later section can contain an unrelated ordinal. Look only at
-    # the adjacent item at the same indentation, even for long questions.
-    next_line = suffix.partition("\n")[2]
-    if re.match(rf"{marker[1]}{int(number) + 1}\.[ \t]+\S", next_line):
+    if consecutive_question(suffix, int(number), marker[1]):
         return True
     # An isolated ordinal is ambiguous. Exempt only a short instruction
     # about a field or calculation, keeping possible pay figures private.

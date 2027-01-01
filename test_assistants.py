@@ -186,6 +186,10 @@ def assessment():
                  "Tax withheld on your wages below the personal allowance:\n1. Explain this heading",
                  "PAYE deducted from my wages\n1) Explain this heading",
                  "PAYE withheld:\n  2. Describe how this is calculated\n  3. Give a worked example.",
+                 "PAYE withheld:\n1. How does the tax code\naffect deductions?\n2. Which team can explain them?",
+                 "PAYE withheld:\n1. How do tax codes work?\n\n2. What is a tax year?",
+                 "PAYE withheld:\n10. What is this field?\n11. How does payroll use it?",
+                 "PAYE withheld:\n12) Explain this heading",
                  "PAYE deducted from my wages:\n1. How should a student understand deductions on a monthly payslip "
                  "when a new tax year starts partway through the period?\n2. Which team can explain them?",
                  "PAYE withheld:\n  2. Describe how this is calculated",
@@ -289,6 +293,7 @@ def assessment():
                     "PAYE withheld:\n270. Explain this deduction.\nOther notes\n271. Explain this heading.",
                     "PAYE withheld:\n1. This was taken in April.\n\nMore questions\n2. Explain the deadline.",
                     "PAYE deducted:\n270. Amount charged\n271. No tax credit",
+                    "PAYE deducted:\n25. Why was this taken?\nNext section\n26. How do tax codes work?",
                     "Tax withheld on your wages below the personal allowance:\n25. Explain this amount.",
                     "PAYE deducted from my wages:\n1. Why is it so low?",
                     "Tax withheld on your wages below the personal allowance of £12,570: £25.",
