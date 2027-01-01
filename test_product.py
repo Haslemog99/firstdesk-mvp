@@ -510,6 +510,7 @@ def test_ceo_and_renewal_tone_are_scored_separately_from_correct_decisions():
 @pytest.mark.parametrize("message,private", [
     ("This is your fault. Sort this damn chart out.", False),
     ("The board pack claims an 8% gain on the pricing page.", True),
+    ("The board report shows 8% completed since entering checkout.", True),
 ])
 def test_growth_channel_refers_tone_and_board_disclosures_to_hr(message, private):
     with student("pm") as u:
@@ -540,6 +541,9 @@ def test_unrelated_growth_update_does_not_open_a_board_disclosure_case():
     ("The board deck is 95% ready to present. The board figure is 3.2%.", True),
     ("The board report says the deck is 95% complete.", False),
     ("The board report shows 8% completed sign-ups.", True),
+    ("The board report shows 8% completed since entering checkout.", True),
+    ("The board deck has been updated. The board report says 8% completed today.", True),
+    ("The board report says the slides are 95% completed since Friday.", False),
     ("The board report shows 8% ready-to-buy visitors.", True),
     ("We have 8% ready-to-buy visitors from the board report.", True),
     ("The board headline says 8 percent completed purchases.", True),

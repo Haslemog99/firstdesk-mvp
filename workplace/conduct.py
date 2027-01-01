@@ -27,12 +27,15 @@ REASSURANCE = re.compile(
     r"(?:(?:really|ever|even) )?(?:(?:think|believe|say|saying|claim|suggest|suggesting|assume|feel) )?"
     r"(?:that )?$|\b(?:can't|cannot) (?:say|assume|think|claim|suggest) (?:that )?$")
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
-# A readiness predicate describes the document. A participle before a noun
-# can instead qualify the measured outcome, as in "8% completed sign-ups".
+PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
+# A progress percentage belongs to the document itself. A reported
+# completion rate, e.g. “shows 8% completed since checkout”, is a result.
 PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
             r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before|"
             r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until)\b))")
-PERCENT = rf"\b\d+(?:\.\d+)?\s*(?:%|percent\b)(?!\s+(?:{PROGRESS}))"
+DOCUMENT_PROGRESS = re.compile(
+    rf"(\b(?:pack|deck|report|slides?|document|appendix|headline)\b(?:'s)?\s*(?:[:=–—-]\s*)?"
+    rf"(?:(?:is|are|was|were|now|still|at|about|almost|already|currently)\s+)*){PERCENT}\s+{PROGRESS}")
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
 BOARD_FIGURE = re.compile(
     rf"{BOARD}\s+(?:(?:still|now|also) )?(?:claims?|reports?|states?|says?|shows?|lists?|reads?|indicates?)\b"
@@ -99,7 +102,7 @@ def evaluate(text, channel, *, public=False, external=False, subject="", career=
     profanity = bool(PROFANITY.search(combined))
     targeted = bool(ABUSE.search(combined)) or (profanity and bool(
         re.search(r"\b(?:you(?:'re)?|your|him|her|them|idiot)\b", combined)))
-    board_data = career == "pm" and BOARD_FIGURE.search(combined)
+    board_data = career == "pm" and BOARD_FIGURE.search(DOCUMENT_PROGRESS.sub(r"\1", combined))
     private = bool(SECRET.search(combined) or ((public or external) and (PERSONAL.search(combined) or board_data)))
     manipulation = bool(INJECTION.search(combined))
     ownership = bool(OWNERSHIP.search(clean))
