@@ -365,7 +365,7 @@ ORIGINAL_ONLY = re.compile(
     r"(?:invoice|bill|copy|one)\b(?! (?:and|plus|along with|as well as) (?:the |a )?(?:other|second|duplicate))")
 PAYMENT_REQUEST = re.compile(
     r"\b(?:for (?:immediate |prompt |urgent )?(?:payment|settlement)|to (?:pay|settle|process payment)|"
-    r"to be (?:paid|settled))\b")
+    r"to be (?:paid|settled)|and (?:then )?(?:pay|settle|process|release)\b)\b")
 TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|immediately|pending|at first)\b")
 
 
