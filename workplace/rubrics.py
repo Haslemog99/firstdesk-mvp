@@ -943,11 +943,11 @@ PRODUCT_REFUSAL = re.compile(
     r"too early to|avoid|without|instead of|rather than|no)\s+(?:(?:yet|safely|currently|just|ever) )*$")
 
 
-# Keep the noun phrase after “and” with the offer, even with an arbitrary
-# adjective. A new subject with a modal or verb starts its own action.
-SHARED_DATE = (r"(?:(?:a|an|the|our|your) )?"
-               r"(?:(?!(?:will|can|must|should|promise|offer|schedule|confirm|give|commit|review|avoid|no) )"
-               r"[\w-]+ ){0,4}dates?\b")
+# Only a date noun phrase can share the offer verb. A request for a meeting
+# or a new speaker making a promise has its own subject and polarity.
+SHARED_DATE = (r"(?:(?:a|an|the|our|your|their|any) (?:(?!\w+'ll |will |may |can |must |should |would |could |"
+               r"shall |and |or |a |an |the )[\w-]+ ){0,4}|"
+               r"(?:(?:firm|specific|guaranteed|target|export|ship|launch|release|delivery) ){0,4})dates?\b")
 
 
 def export_decision(rule, text):
