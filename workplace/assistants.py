@@ -225,7 +225,7 @@ def pay_context(row, label, *, income_tax=False, example=False):
         ownership = re.sub(TRANSACTION.pattern + r"'s\b", "transaction", source)
         # In threshold guidance "your earnings" describes the tax base.
         # Keep direct owners of the tax and any actually reported payments.
-        if TAX_RULE.search(source) and not ACTUAL_TAX.search(source):
+        if TAX_RULE.search(source) and not (ACTUAL_TAX.search(source) or DEDUCTION.search(source)):
             ownership = re.sub(rf"\byour (?={PAY_COMPONENT}\b)", "", ownership)
         subject = FICTIONAL_WORKER.sub("example", ownership)
         if subject != ownership and not COMPARE.search(source):
