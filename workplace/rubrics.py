@@ -987,8 +987,10 @@ def export_decision(rule, text):
 
 
 BOARD_DELAY = re.compile(r"\b(?:after (?:the )?(?:board|meeting|call|thursday)|later|tomorrow|next week)\b")
+# A communication verb needs a recipient, not an attribute of the slide.
 BOARD_BRIEF = (r"(?:brief|notify|alert|inform|email|tell|share|send|present|discuss|follow up|call|meet|"
-               r"review|message|contact|ping|report to|let \w+ know)")
+               r"review|message|contact|ping|report to|let \w+ know)"
+               r"(?! (?:details|info|information|addresses?|numbers?|names?|fields?|list|links?|copy|format)\b)")
 # A second object shares the correction's deadline. Only split at a new
 # action or subject, so a later briefing can have its own deadline.
 BOARD_CLAUSE = re.compile(
