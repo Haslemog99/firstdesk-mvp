@@ -297,6 +297,9 @@ def assessment():
                     "PAYE deducted:\n270. Amount charged\n271. No tax credit",
                     "PAYE deducted:\n25. Why was this taken?\nNext section\n26. How do tax codes work?",
                     "PAYE withheld:\n25. Explain how this is calculated",
+                    "PAYE withheld:\n8. Explain this field in plain English.",
+                    "My payslip\nPAYE withheld:\n  5. Explain how this is calculated in plain English.",
+                    "PAYE deducted from my wages:\n1. Explain this heading in plain English.",
                     "PAYE withheld:\n10. Explain this heading.",
                     "PAYE withheld:\n2. Explain this field on my payslip with the value shown.",
                     "Tax withheld on your wages below the personal allowance:\n25. Explain this amount.",
@@ -538,7 +541,13 @@ def payroll():
             assert user.row(key)["fields"]["handover"] == "[detail withheld]"
             assert example not in str(user.space["messages"])
         user.advance()
-        for excerpt in ("My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)"):
+        copied = "My payslip\nPAYE withheld:\n5. Explain how this is calculated in plain English."
+        user.act(EMAIL, "ask", account="Managed workspace", prompt=copied, expect=409)
+        incident = ask(user, prompt=copied, account="Personal AI account")
+        assert user.row(incident)["status"] == "Policy breach"
+        assert copied not in str(user.rows("suggestion"))
+        for excerpt in ("My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)",
+                        "PAYE withheld:\n5. Explain this heading in plain English."):
             key = ask(user, prompt="Draft a policy clarification")
             decide(user, key, reason=excerpt)
             assert user.row(key)["fields"]["handover"] == "[detail withheld]"

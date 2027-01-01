@@ -384,10 +384,10 @@ FIELD_INSTRUCTION = re.compile(
     r"translate|clarify|identify|show|give)[ \t]+(?:me |us )?(?:(?:this|the|that|a|these|those) )?"
     r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)"
     r"(?: in (?:plain english|simple english|plain language|simple terms|layman's terms|one sentence|brief))?"
-    r"(?: for (?:a |an )?(?:students?|beginners?|new starters?|trainees?))?[.?!]?")
+    r"(?P<audience> for (?:a |an )?(?:students?|beginners?|new starters?|trainees?))?[.?!]?")
 
 
-def instruction_marker(after, amount, continuation):
+def instruction_marker(after, amount, continuation, heading):
     """Keep whole values followed by sentence punctuation in copied payslips."""
     number = amount["number"]
     marker = re.search(r"\n([ \t]*)$", after[:amount.start("number")])
@@ -402,10 +402,17 @@ def instruction_marker(after, amount, continuation):
         return False
     if consecutive_question(suffix, int(number), marker[1]):
         return True
-    # A period after a two-digit whole deduction is also sentence
-    # punctuation. Require list structure for these values. Only a
-    # short, standalone field instruction can be a lone single digit.
-    return len(number) == 1 and bool(FIELD_INSTRUCTION.fullmatch(suffix.rstrip()))
+    # A request to explain a value is common after a copied deduction,
+    # including a single pound. Require independent evidence of an exercise.
+    question = FIELD_INSTRUCTION.fullmatch(suffix.rstrip())
+    if not question or len(number) > 1:
+        return False
+    document = BLANK_STATEMENT.sub("", heading)
+    if STATEMENT.search(document) or PAYROLL_EXTRACT.search(document):
+        return False
+    if BLANK_STATEMENT.search(heading) or TAX_EXAMPLE.search(heading) or COUNT_UNITS.search(heading):
+        return True
+    return not PERSONAL_TAX.search(heading) and bool(marker[1] or question["audience"])
 
 
 def pay_disclosure(text):
@@ -434,7 +441,8 @@ def pay_disclosure(text):
             while amount and not amount["unit"]:
                 # A list marker on a new line is an instruction, including
                 # immediately below a heading with no intervening count.
-                if instruction_marker(after, amount, text[label.end() + width:]):
+                heading = before + label.group() + source_field.partition("\n")[0]
+                if instruction_marker(after, amount, text[label.end() + width:], heading):
                     amount = None
                     break
                 count = COUNT_UNITS.match(after, amount.end())
