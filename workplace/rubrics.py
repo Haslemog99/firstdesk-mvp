@@ -119,8 +119,9 @@ DAY_PARTS = {"morning": (0, 719), "noon": (720, 720), "midday": (720, 720),
              "afternoon": (721, 1079), "evening": (1080, 1439), "tonight": (1080, 1439)}
 RELATIVE_DAYS = {"today": 0, "tonight": 0, "this morning": 0, "this afternoon": 0, "this evening": 0,
                  "tomorrow": 1, "next day": 1, "next week": 7, "next month": 31}
-DAY_REFERENCE = re.compile(r"\b(" + "|".join(RELATIVE_DAYS) + r")\b(?!'s\b)")
-WEEKDAY = re.compile(rf"\b(next )?({WEEKDAY_NAME})\b(?!'s\b)")
+TIME_END = r"\b(?!'s\b|[ -](?:shift|team|crew|staff)\b)"
+DAY_REFERENCE = re.compile(r"\b(" + "|".join(RELATIVE_DAYS) + ")" + TIME_END)
+WEEKDAY = re.compile(rf"\b(next )?({WEEKDAY_NAME})" + TIME_END)
 
 
 def scheduled_day(step):
@@ -143,7 +144,7 @@ def scheduled_time(step):
             hour = hour % 12 + (12 if period == "pm" else 0)
         minute = hour * 60 + int(clock[2] or 0)
         return minute, minute
-    part = re.search(r"\b(?:(early|late) (?:this |in the )?)?(" + "|".join(DAY_PARTS) + r")\b", step)
+    part = re.search(r"\b(?:(early|late) (?:this |in the )?)?(" + "|".join(DAY_PARTS) + ")" + TIME_END, step)
     if not part:
         return None
     start, end = DAY_PARTS[part[2]]
