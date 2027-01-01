@@ -1,5 +1,5 @@
 """The shared office, career workspaces and their integration with existing tools."""
-from . import conduct, employee_relations, intents, office, people
+from . import assistants, conduct, employee_relations, intents, office, people
 from .store import Store, simulation_lock
 
 __all__ = ["Store", "simulation_lock", "office", "people", "start_day", "legacy_event"]
@@ -8,6 +8,7 @@ __all__ = ["Store", "simulation_lock", "office", "people", "start_day", "legacy_
 def start_day(w, db, meetings):
     office.seed(w, meetings)
     employee_relations.onboard(w)
+    assistants.onboard(w)
     people.start_day(w)
     intents.start_day(w)
     w.log("day.started", f"Day {w.day} · {w.state['title']}")

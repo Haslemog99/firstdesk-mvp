@@ -46,14 +46,26 @@ export function recordAction(desk, row, op) {
     const result = await api.post('/api/workspace/action', {...request, params}, {silent: true});
     if (!desk.accept(result)) return;
     toast(result.message, 'success');
-    const created = result.records.find(r => !previous.has(r.id) && r.kind === row.kind);
-    if (created && ['new', 'create'].includes(op.key)) desk.openRecord(created.id);
+    const kind = op.key === 'ask' ? 'suggestion' : row.kind;
+    const created = result.records.find(r => !previous.has(r.id) && r.kind === kind);
+    if (created && ['new', 'create', 'ask'].includes(op.key)) desk.openRecord(created.id);
     else desk.render();
     await desk.refresh();
     uc();
   }
   if (!op.fields.length) return save({});
-  dialog({heading: op.label, subtitle: row.id + ' · ' + row.title, fields: op.fields, submit: op.label, save});
+  const subtitle = op.key === 'ask' ? row.title + ' · ' + row.fields.source +
+    ' · Use sanitised details only. Check the output before you share it.' : row.id + ' · ' + row.title;
+  dialog({heading: op.label, subtitle, fields: op.fields, submit: op.label, save});
+}
+
+export function askAssistant(desk, surface) {
+  const assistant = desk.space.records.find(item => item.kind === 'assistant' && item.fields.surface === surface);
+  if (!assistant) return null;
+  const ask = assistant.actions.find(op => op.key === 'ask');
+  const trigger = button('Ask ' + assistant.fields.assistant, () => recordAction(desk, assistant, ask));
+  trigger.title = assistant.title;
+  return trigger;
 }
 
 function recordDetails(desk, row, back) {
@@ -66,6 +78,8 @@ function recordDetails(desk, row, back) {
   const context = el('div', 'desk-line', el('span', 'desk-ref', row.id), pill(row.status));
   const actions = row.actions.map((op, i) => button(op.label, () => recordAction(desk, row, op),
     i === 0 ? 'primary' : ''));
+  const assistant = askAssistant(desk, row.id);
+  if (assistant) actions.push(assistant);
   if (row.kind === 'directory' && desk.recipients().some(([key]) => row.owner === key)) {
     actions.push(button('Message', () => desk.open('chat', row.owner), 'primary'));
   }
@@ -78,6 +92,20 @@ function recordDetails(desk, row, back) {
     actions.push(button('Download sheet', () => downloadCSV(row.title, headers, rows)));
   }
   const linked = row.links.map(id => desk.recordButton(id));
+  if (['assistant', 'suggestion'].includes(row.kind) && fields.source) {
+    linked.push(desk.recordButton(fields.source));
+  }
+  const draft = row.kind === 'suggestion' && fields.suggestion;
+  const response = draft && el('div', 'desk-comparison',
+    el('section', 'desk-response', el('h3', '', fields.assistant + ' · Suggested draft'), el('div', '', draft)),
+    fields.original && el('section', 'desk-source', el('h3', '', 'Original · ' + fields.source),
+      properties(fields.original)));
+  const coaching = draft && fields.coaching && el('p', 'desk-callout', fields.coaching);
+  if (draft) {
+    delete fields.suggestion;
+    delete fields.original;
+    delete fields.coaching;
+  }
   const timeline = [...row.history].reverse().map(item =>
     el('li', '', el('span', 'desk-small', 'Day ' + item.day + ' · ' + item.time + ' · ' + desk.name(item.actor)),
       el('div', '', item.summary)));
@@ -87,7 +115,7 @@ function recordDetails(desk, row, back) {
     el('div', 'desk-subtle', 'Owner · ' + desk.name(row.owner) + '   /   Day ' + row.day + '   /   v' + row.version),
     row.review && el('p', 'desk-callout', 'Waiting for ' + desk.name(row.review.reviewer) + ' to review.'),
     row.receipt && el('p', 'desk-callout', row.receipt.summary),
-    actions.length ? el('div', 'desk-actions', actions) : null,
+    response, coaching, actions.length ? el('div', 'desk-actions', actions) : null,
     linked.length ? section('Linked records', el('div', 'desk-links', linked)) : null,
     content, properties(fields), changes);
 }
@@ -141,6 +169,7 @@ export function records(desk, config) {
   filter.onchange = apply;
   apply();
   return el('div', 'desk-page', toolbar(config.name, search, kinds.length > 1 && filter,
+    askAssistant(desk, config.key),
     button('Export CSV', () => exportRows(config.name, visible))), layout);
 }
 

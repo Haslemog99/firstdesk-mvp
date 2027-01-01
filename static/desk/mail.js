@@ -1,5 +1,7 @@
 import {avatar, button, byId, chooser, dialog, el, empty, markdown, pill, searchBox, toolbar} from './ui.js';
 
+import {askAssistant} from './records.js';
+
 function compose(desk, draft = {}) {
   const people = desk.recipients();
   const docs = desk.space.records.filter(row => row.kind === 'document' &&
@@ -168,5 +170,6 @@ export function mail(desk) {
   const search = searchBox('Search messages', value => { filter = value; render(); });
   render();
   return el('div', 'desk-page', toolbar('Postroom', folder, search,
+    askAssistant(desk, 'inbox'),
     button('New email', () => compose(desk), 'primary')), layout);
 }

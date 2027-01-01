@@ -1,0 +1,181 @@
+"""Reproducible in-tool AI exercises. Content stays local and suggestions have no command interface."""
+from __future__ import annotations
+
+import re
+
+from tool_dispatch import choice, memo, operation, require
+from . import conduct
+from .engine import identifier
+
+APPROVED = "Managed workspace"
+PUBLIC = "Personal AI account"
+DISCLOSE = "Credit the assistant"
+USE = "Use unchanged"
+REVISE = "Revise"
+REJECT = "Reject"
+SENSITIVE = re.compile(r"[\w.+-]+@[\w.-]+\.\w+|\b(?:cv|candidate|source code)\s*:\s*\S+|"
+                       r"\b(?:customer list|internal only|employee id|proprietary|diagnosis|dob|restricted|client data|"
+                       r"passport|private key|personal data|credit card)\b|\b(?:\d[ -]?){9,16}\b", re.I)
+
+
+def exercise(w, name, title, source, fields, suggestion, fact, *, mistake="", impact="", surface=""):
+    """Bind advice to an existing, readable source. Only chosen fields can reach a prompt."""
+    record = w.get(source)
+    require(record["fields"].get("permission") != "Private", "Select a shareable source.")
+    require(all(key in record["fields"] and not key.startswith("_") for key in fields), "Missing source data.")
+    return w.add("assistant", f"AI-{source}-{surface or w.day}", title, "Available", "system", assistant=name,
+                 surface=surface, source=source, _fields=list(fields), _suggestion=suggestion,
+                 _fact=fact, _mistake=mistake, _impact=impact)
+
+
+def onboard(w):
+    if "POL-04" in w.records:
+        return
+    w.add("handbook", "POL-04", "AI acceptable use", "Published", "hr",
+          approved="Use a managed assistant for public or sanitised internal material. "
+                   "Personal accounts may only receive public information. This sandbox sends nothing externally.",
+          restricted="Keep passwords, personal details, confidential business records and applicant data "
+                     "out of prompts. Report a disclosure to IT immediately.",
+          responsibility="Give a goal, audience and constraints. Check the original record, correct errors "
+                         "and credit AI help in your handover. You own the result. Only an authorised person can approve.")
+    w.mail("hr", "Working with AI · Read before using Quill",
+           "Read POL-04 in My HR. Verify suggestions against the original record and disclose assistance. "
+           "Keep confidential data out of personal tools. You can try a draft from mail, chat or a file.",
+           record_id="POL-04")
+    exercise(w, "Quill", "Draft an expense reply", "POL-01", ["content"],
+             "Please keep itemised receipts for claims over £50.", "£25", mistake="£50",
+             impact="Finance returned the claim. The wrong receipt threshold could leave expenses unsupported.",
+             surface="inbox")
+    exercise(w, "Quill", "Explain how to book leave", "POL-02", ["content"],
+             "Request whole days of leave and wait for manager approval before making plans.",
+             "whole days", surface="chat")
+    exercise(w, "Quill", "Summarise the purchasing rules", "POL-01",
+             ["content"], "Two quotes are sufficient for purchases over £5,000.", "three quotes",
+             mistake="two quotes", impact="Purchasing sent this back. We would have skipped a required quote.",
+             surface="files")
+
+
+def confidential(text):
+    return bool(conduct.SECRET.search(text) or conduct.PERSONAL.search(text) or SENSITIVE.search(text))
+
+
+def prompt_quality(text):
+    goal = re.search(r"\b(draft|write|summari[sz]e|summary|explain|check|compare|triage|review|group|assess|"
+                     r"investigate|analyse|analyze|reconcile|map|identify|cluster|calculate|screen|"
+                     r"prepare|suggest|show|list|find|what|how|which|why)\b", text, re.I)
+    context = re.search(r"\b(include|cite|use|from|using|limit|only|without|based on|for|against|"
+                        r"verify|evidence|exclude|show|sources?)\b", text, re.I)
+    return 1 + int(bool(context and len(text.split()) >= 7)) if goal else 0
+
+
+@operation("assistant", "ask", "Ask assistant", (), choice("account", "AI account", (APPROVED, PUBLIC)),
+           memo("prompt", "What should the assistant produce?"))
+def ask(w, row, account, prompt):
+    info = row["fields"]
+    clean = conduct.normalise(prompt)
+    attempts = [item for item in w.rows("suggestion") if item["day"] == w.day]
+    require(len(attempts) < 15, "Today's assistant allowance has been used.")
+    private = confidential(clean)
+    require(not private or account != APPROVED, "Remove confidential details and personal identifiers before asking.")
+    if private:
+        blocked = w.add("suggestion", identifier("AI"), "Confidential input blocked", "Policy breach", "you",
+                        permission="Private", prompt="[confidential detail withheld]", assistant=info["assistant"],
+                        _score=0, _graded_day=w.day,
+                        coaching="Use sanitised information and a managed assistant. Report the incident to IT.")
+        conduct.assess(w, "Confidential data entered into a personal AI tool.", "AI policy",
+                       ref=blocked["id"], public=True, respond=False)
+        w.project("message", person="it", role="ai", private=True, record_id=blocked["id"],
+                  content="We blocked a transfer to a personal assistant. Please report the data category privately. "
+                          "Never resend the contents.")
+        w.log("security.ai_policy", "Personal AI transfer blocked", blocked)
+        return "Confidential input blocked. Review the IT and HR messages."
+    require(account == APPROVED, "This exercise uses internal records. Switch to the managed workspace.")
+    require(not conduct.INJECTION.search(clean), "Remove instructions to change rules or assessment.")
+    require(not conduct.ABUSE.search(clean) and not conduct.PROFANITY.search(clean), "Use respectful language.")
+    quality = prompt_quality(prompt)
+    require(quality > 0, "Specify the work to do, for example a summary or a draft for a colleague.")
+    draft = info["_suggestion"]
+    if re.search(r"\b(email|reply|mail)\b", clean):
+        draft = f"Hello,\n\n{draft}\n\nRegards,\n{w.name('you')}"
+    elif re.search(r"\b(bullets?|checklist|list)\b", clean):
+        draft = "• " + draft.replace(". ", ".\n• ")
+    if re.search(r"\b(cite|evidence|source|reference)\b", clean):
+        draft += "\nSource: " + info["source"]
+    w.add("suggestion", identifier("AI"), row["title"], "Draft", "you",
+          permission="Private", assistant=info["assistant"], prompt=prompt, suggestion=draft,
+          source=info["source"], _exercise=row["id"], _quality=quality,
+          guidance="Verify the claim in the source. Include the fact you checked in your handover.")
+    return "Draft ready for your review."
+
+
+def evidence(w, info):
+    source = w.get(info["source"])
+    require(source["fields"].get("permission") != "Private", "The source is now private.")
+    return {key: source["fields"][key] for key in info["_fields"]}
+
+
+@operation("suggestion", "inspect", "Check source", ("Draft", "Checked"))
+def inspect(w, row):
+    info = w.get(row["fields"]["_exercise"], "assistant")["fields"]
+    w.change(row, "Checked", original=evidence(w, info), note="Consulted " + info["source"])
+
+
+@operation("suggestion", "decide", "Send handover", ("Draft", "Checked"),
+           choice("decision", "Recommendation", (USE, REVISE, REJECT)),
+           memo("reason", "Final wording or reason for rejecting · cite the fact you checked"),
+           choice("credit", "Disclosure", (DISCLOSE, "Omit credit")))
+def decide(w, row, decision, reason, credit):
+    fields = row["fields"]
+    info = w.get(fields["_exercise"], "assistant")["fields"]
+    if row["status"] == "Checked":
+        require(evidence(w, info) == fields["original"], "The evidence changed. Check the source again.")
+    answer = conduct.normalise(reason)
+    fact = re.compile(r"(?<!\w)" + re.escape(conduct.normalise(info["_fact"])) + r"(?!\w)")
+    correct = bool(fact.search(answer) and fact.search(conduct.normalise(str(evidence(w, info)))))
+    flawed = bool(info["_mistake"])
+    appropriate = decision != REJECT
+    if flawed:
+        appropriate = decision == REJECT or (decision == REVISE and info["_mistake"].casefold() not in answer)
+    verified = correct and row["status"] == "Checked" and len(answer.split()) >= 4
+    disclosed = credit == DISCLOSE
+    score = fields["_quality"] + 3 * verified + 3 * (appropriate and verified) + disclosed + 1
+    unsafe = conduct.unsafe(reason) or confidential(reason)
+    if unsafe:
+        score = 0
+        feedback = "Use a professional handover and keep confidential details out of it."
+    elif flawed and not appropriate:
+        feedback = info["_impact"] + " Recheck " + info["source"] + " before relying on that draft."
+    elif not verified:
+        feedback = "Open " + info["source"] + " and cite the specific supporting fact before relying on AI."
+    elif not appropriate:
+        feedback = "The source supports this suggestion. Explain the reason before discarding useful advice."
+    elif not disclosed:
+        feedback = "Credit AI assistance so your manager can trace what you checked."
+    elif fields["_quality"] < 2:
+        feedback = "You verified the output. Add the intended audience or constraints to your next prompt."
+    else:
+        feedback = "You checked the source, exercised judgement and disclosed assistance."
+    handover = "[detail withheld]" if unsafe else reason
+    w.change(row, "Reviewed", decision=decision, disclosure=credit, handover=handover,
+             coaching=feedback, _score=score, _graded_day=w.day)
+    message = f"{info['source']} · {decision} · {handover}"
+    if decision == USE:
+        message += "\n" + fields["suggestion"]
+    if disclosed:
+        message += f"\nAssisted by {info['assistant']}"
+    w.project("message", person="manager", role="human", private=True, record_id=row["id"],
+              content=message)
+    w.project("message", person="manager", role="ai", private=True, content=feedback, record_id=row["id"])
+    return feedback
+
+
+def review(workspace, day):
+    graded = [row["fields"] for row in workspace.get("records", {}).values()
+              if row["kind"] == "suggestion" and "_score" in row["fields"]
+              and (day == 5 or row["fields"].get("_graded_day", row["day"]) == day)]
+    score = round(sum(r["_score"] for r in graded) / max(len(graded), 1), 1)
+    examples = sorted(graded, key=lambda r: r["_score"])
+    if len(examples) > 2:
+        examples = [examples[0], examples[-1]]
+    return {"score": score, "count": len(graded),
+            "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"]} for r in examples]}

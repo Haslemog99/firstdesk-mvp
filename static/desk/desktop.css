@@ -23,6 +23,25 @@
 }
 #workspace :where(h1,h2,h3,p,dd,dl) { margin: 0; color: inherit; font-family: inherit; }
 #workspace h1 { font-size: 20px; letter-spacing: -.6px; margin-right: auto; font-weight: 650; }
+.desk-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 16px;
+}
+.desk-response, .desk-source {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  background: #f1f7fb;
+  border-left: 3px solid #315e84;
+  border-radius: 5px;
+  padding: 16px 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.desk-source { background: #eef6f1; border-color: var(--accent); }
+.desk-source .desk-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #workspace h2 { font-size: 22px; font-weight: 650; letter-spacing: -.6px; line-height: 1.3; }
 #workspace :is(h3,dt), #deskNav h2 {
   font-size: 10.5px;

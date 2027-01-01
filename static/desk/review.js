@@ -1,12 +1,13 @@
 // Review content is rendered with text nodes, including all student quotations.
 const reviewDimensions = [
   ['professionalism', 'Professionalism', 10],
+  ['ai_collaboration', 'AI collaboration', 10],
   ['task_execution', 'Task execution', 25],
   ['communication', 'Correspondence', 10],
-  ['prioritisation', 'Prioritisation', 20],
+  ['prioritisation', 'Prioritisation', 15],
   ['independence', 'Independence', 15],
   ['pushback_judgment', 'Pushback & judgement', 10],
-  ['speed_efficiency', 'Speed & efficiency', 10],
+  ['speed_efficiency', 'Speed & efficiency', 5],
 ];
 
 function reviewItem(tag, className, value) {
@@ -16,9 +17,15 @@ function reviewItem(tag, className, value) {
   return item;
 }
 
-function showCoaching(feedback) {
+function showCoaching(feedback, ai) {
   const box = document.getElementById('eodCoaching');
   box.replaceChildren();
+  if (ai.count) {
+    box.append(reviewItem('h3', '', 'AI collaboration · ' + ai.score + '/10'));
+    for (const item of ai.examples) {
+      box.append(reviewItem('blockquote', '', '“' + item.quote + '”'), reviewItem('p', '', item.advice));
+    }
+  }
   box.append(reviewItem('h3', '', 'Professionalism · ' + feedback.score + '/10'));
   for (const item of feedback.examples) {
     box.append(reviewItem('div', 'eod-source', 'Day ' + item.day + ' · ' + item.time + ' · ' + item.channel),
@@ -52,7 +59,7 @@ function renderReview(result) {
   document.getElementById('eodMeta').textContent = [result.experience_level + ' mode',
     result.time_taken_minutes + ' min real', 'Sim ' + result.sim_time_at_review,
     result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
-  showCoaching(result.professionalism);
+  showCoaching(result.professionalism, result.ai_collaboration);
   const dimensions = document.getElementById('eodDims');
   for (const [key, label, max] of reviewDimensions) {
     const value = result.dimensions[key];

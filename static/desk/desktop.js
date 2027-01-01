@@ -10,6 +10,7 @@ const office = [
   {key: 'people', name: 'Directory', icon: 'people', kinds: ['directory']},
   {key: 'self', name: 'My HR', icon: 'hr', kinds: ['profile', 'leave', 'handbook', 'conduct_case']},
   {key: 'it', name: 'Service desk', icon: 'service', kinds: ['service', 'access']},
+  {key: 'ai', name: 'AI notebook', icon: 'records', kinds: ['assistant', 'suggestion']},
 ];
 
 const suites = {
@@ -196,6 +197,9 @@ const desk = {
     add('forms', 'New starter', 'hr', openHrPortal);
     if (this.space.records.some(row => row.id === 'POL-03')) {
       add('conduct', 'Code of conduct', 'learn', () => this.openRecord('POL-03'));
+    }
+    if (this.space.records.some(row => row.id === 'POL-04')) {
+      add('aiPolicy', 'AI acceptable use', 'learn', () => this.openRecord('POL-04'));
     }
     add('training', 'Training', 'learn', () => openChecklist('training'));
     add('setup', 'IT setup', 'service', () => openChecklist('it_setup'));
