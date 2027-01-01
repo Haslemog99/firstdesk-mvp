@@ -118,16 +118,35 @@ def incident(u):
     u.act(case, "rollback", rate=7, target=releases.LIVE)
     u.refresh(8)
     assert u.row(case)["status"] == "Rejected" and not u.rows("change")
-    u.act(case, "rollback", rate=7, target=releases.STABLE)
+    u.act(case, "rollback", rate="7.00", target=releases.STABLE)
     assert not u.rows("change")
     u.refresh(8)
     u.act("CHG-304", "apply")
     u.act(case, "verify", rate=0.25, expect=409)
     u.refresh(7)
-    u.act(case, "verify", rate=0.25)
+    u.act(case, "verify", rate="0.25")
     assert u.row("REL-304")["fields"]["active"] == releases.STABLE
     assert u.get("/api/score")["written_accuracy"]["earned"] == 2
     u.submit(case)
+
+
+def test_rates_follow_the_observed_sample_including_rounding():
+    with student("developer") as u, patch.object(releases, "REQUESTS", 1_800):
+        for _ in range(3):
+            u.advance()
+        u.act("INC-304", "join")
+        u.act("INC-304", "rollback", rate=7, target=releases.STABLE)
+        u.refresh(8)
+        assert not u.rows("change")
+        u.act("INC-304", "rollback", rate="4.67", target=releases.STABLE)
+        u.refresh(8)
+        u.act("CHG-304", "apply")
+        u.refresh(7)
+        assert "1,800" in u.row("MON-304")["fields"]["recovery"]
+        u.act("INC-304", "verify", rate=0.25, expect=409)
+        u.act("INC-304", "verify", rate="0.17")
+        assert u.row("INC-304")["status"] == "Resolved"
+        assert u.get("/api/score")["written_accuracy"]["earned"] == 0
 
 
 def publish(u):

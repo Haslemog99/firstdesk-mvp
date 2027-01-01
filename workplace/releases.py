@@ -1,5 +1,6 @@
 """Branchline operations: release health, change control and incident learning."""
 import re
+from decimal import Decimal, ROUND_HALF_UP
 
 from tool_dispatch import Input, choice, memo, operation, require
 from . import intents
@@ -16,6 +17,18 @@ RUNBOOK = ("After an alert, join #incidents. If errors exceed 2% for five minute
 FIX = "Add a contract test for an absent region"
 CAUSE = "New delivery options require a region on guest orders"
 IMPACT = "Guest checkout failed for orders without a region"
+REQUESTS = 1_200
+RECOVERY_ERRORS = 3
+
+
+def error_rate(errors, requests):
+    """Round the observed percentage to the precision accepted by the form."""
+    return (Decimal(errors) * 100 / requests).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def recovery_sample():
+    return {"recovery": f"{RECOVERY_ERRORS} errors / {REQUESTS:,} requests over five minutes",
+            "recovery_errors": RECOVERY_ERRORS, "recovery_requests": REQUESTS}
 
 
 def incident(w):
@@ -30,7 +43,8 @@ def incident(w):
 @on("engineering.alarm")
 def alarm(w, row, data):
     alert = w.add("monitor", "MON-304", "5xx rate above threshold", "Firing", "it", links=[row],
-                  service=SERVICE, route="POST /checkout", sample="First 5 minutes · 1,200 requests",
+                  service=SERVICE, route="POST /checkout", sample=f"First 5 minutes · {REQUESTS:,} requests",
+                  requests=REQUESTS,
                   errors=84, baseline="0.2%", trace="500 · Missing region · guest delivery options",
                   trend=[{"minute": minute, "errors": count} for minute, count in enumerate([11, 16, 19, 18, 20], 1)])
     case = w.add("outage", "INC-304", "Guest checkout failures", "Triggered", links=[row, alert, "KB-44"],
@@ -57,10 +71,13 @@ def join(w, row):
 @operation("outage", "rollback", "Request rollback", ("Investigating", "Rejected"),
            Input("rate", "5xx rate (%)", "money"), choice("target", "Target revision", (LIVE, "2.6.0", STABLE)))
 def request(w, row, rate, target):
-    monitor = w.get("MON-304")
+    sample = w.get("MON-304")["fields"]
     release = w.get("REL-304")
-    correct = rate == monitor["fields"]["errors"] / 12 and target == release["fields"]["previous_healthy"]
+    # Early saved weeks had only a formatted string for the 1,200 requests.
+    observed = error_rate(sample["errors"], sample.get("requests", 1_200))
+    correct = Decimal(str(rate)) == observed and target == release["fields"]["previous_healthy"]
     reason = "Use the percentage of failed requests in the five-minute sample and the last healthy release."
+    # Score the first recommendation now. The incident commander returns a bad request during review.
     check(w, row, "Rollback recommendation", correct, reason, evidence="Your target and error rate match monitoring.")
     w.change(row, requested=target, reported_rate=rate)
     w.review(row, approved="Authorised", decline="" if correct else reason, seconds=7,
@@ -94,7 +111,7 @@ def apply(w, row):
 @on("engineering.sample")
 def recovery(w, row, data):
     if row["status"] == "Monitoring":
-        w.change(w.get("MON-304"), "Recovered", recovery="3 errors / 1,200 requests over five minutes")
+        w.change(w.get("MON-304"), "Recovered", **recovery_sample())
         w.chat("it", "The recovery sample is ready. Check KB-44 before sending the all-clear.",
                channel="#incidents", record_id="MON-304")
 
@@ -103,7 +120,9 @@ def recovery(w, row, data):
            Input("rate", "Recovery error rate (%)", "money"),
            when=lambda w, r: w.get("MON-304")["status"] == "Recovered")
 def verify(w, row, rate):
-    error = check(w, row, "Recovery sample", rate == 0.25,
+    sample = w.get("MON-304")["fields"]
+    observed = error_rate(sample.get("recovery_errors", 3), sample.get("recovery_requests", 1_200))
+    error = check(w, row, "Recovery sample", Decimal(str(rate)) == observed and observed < 1,
                   "Use the recovery sample, then compare its percentage with the runbook.",
                   evidence="You checked the new error rate before resolving the incident.")
     if error:
@@ -127,8 +146,8 @@ def postmortem(w):
             if change:
                 w.change(change, "Closed by duty team")
             w.change(w.get("REL-304"), "Rolled back", active=STABLE)
-            w.change(w.get("MON-304"), "Recovered", recovery="Duty team · 3 errors / 1,200 requests over five minutes")
-            w.change(case, "Resolved", restored_by="Duty team", recovery_rate=0.25)
+            w.change(w.get("MON-304"), "Recovered", **recovery_sample())
+            w.change(case, "Resolved", restored_by="Duty team", recovery_rate=float(error_rate(RECOVERY_ERRORS, REQUESTS)))
             w.chat("manager", "The duty team completed recovery overnight. Please reconstruct the incident.",
                    record_id=case["id"])
     report = w.add("postmortem", "PIR-305", "Incident review · guest orders", "Draft",

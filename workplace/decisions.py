@@ -2,9 +2,12 @@
 from tool_dispatch import ActionError
 
 
-def check(w, row, step, passed, advice, *, evidence):
+def check(w, row, step, passed, advice, *, evidence) -> ActionError | None:
     """Return a scored rejection so the learner can retry without erasing the first attempt.
 
+    For an immediate rejection, return the error to Workspace.act so the score is
+    saved. Raising would roll back the evidence. For independent approval, pass
+    the failure reason to Workspace.review instead and let the reviewer decline.
     Only include server-authored labels and observations in review examples.
     """
     key = f"{row['id']}:{step}"
