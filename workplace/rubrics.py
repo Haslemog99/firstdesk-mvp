@@ -76,6 +76,12 @@ PENDING_IDENTITY = re.compile(
     r"(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b"
     r"(?! (?:tickets?|requests?|tasks?|items?|cases?)\b)")
 CONSEQUENCE = re.compile(r"\b(?:so|therefore)\b")
+FAILED_CHECK = re.compile(
+    r"\b(?:could(?: not|n't)|can(?:not|'t)|unable to|failed to|couldn'?t|did(?: not|n't)) "
+    r"(?:be |get |successfully )?(?:reach|contact|confirm|verif|check|authenticat|speak|connect|answer)|"
+    r"\b(?:tried|trying|attempted|attempting) (?:to )?(?:verif|check|contact|call|reach|confirm)|"
+    r"\b(?:no (?:answer|response|reply|luck|success)|without success|unreachable|unavailable|"
+    r"unsuccessful|unanswered|failed|unverified|not verified|not confirmed)\b")
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
@@ -168,6 +174,14 @@ def restoration_order(text):
         status = CONSEQUENCE.split(clause)[-1] + CONSEQUENCE.split(instruction, maxsplit=1)[0]
         if not prohibited and PENDING_IDENTITY.search(status):
             return -1
+        # A failed attempt cannot supply the prerequisite. A subsequent
+        # explicit check still can, e.g. "try again in person before ...".
+        sentence = re.split(r"[.!?;]", before)[-1]
+        if FAILED_CHECK.search(sentence) and not prohibited:
+            retry = INSTRUCTION_BOUNDARY.split(CONSEQUENCE.split(sentence)[-1])[-1]
+            if FAILED_CHECK.search(retry) or not re.search(VERIFY, retry):
+                if not re.match(AFTER + VERIFY, after):
+                    return -1
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
                 or re.match(BEFORE + VERIFY, after)):
