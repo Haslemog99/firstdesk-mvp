@@ -289,6 +289,10 @@ def respond_to_advice(w, row, data):
            choice("asset", "Endpoint", ("LAB-07", "SCAN-01", "FILE-SRV-02")), memo("message", "Request to Workplace IT"))
 def request_patch(w, row, asset, message):
     require(asset == row["fields"]["asset"], "Select the endpoint on the scanner report.")
+    # Only an explicit update instruction can open an auto-resolving ticket.
+    # The local check uses the same criteria as the background feedback.
+    require(rubrics.evaluate("patch", message)[0] == 2,
+            "IT needs a clear request to install the required viewer version. The endpoint is still exposed.")
     rubrics.submit(w, row["id"], "patch", message)
     ticket = office.create_ticket(w, row["title"], "Software", "Team", "High", message,
                                   group="Workplace IT", links=[row])

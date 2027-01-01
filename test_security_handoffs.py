@@ -77,6 +77,12 @@ def isolation():
         incident = next(t for t in a.get("/api/jira")["tickets"] if t.get("source_alert") == scanner)
         assert incident["status"] == "closed" and incident["handover"] == message
         a.act("VUL-017", "patch", asset="SCAN-01", message="Apply 14.2 to the scanner", expect=409)
+        for request in ("Do not install version 14.2.", "Please defer the update to 14.2 on LAB-07.",
+                        "Keep version 14.0 until further notice."):
+            a.act("VUL-017", "patch", asset="LAB-07", message=request, expect=409)
+        a.refresh(26)
+        assert a.row("VUL-017")["status"] == "Detected"
+        assert not any("VUL-017" in t["links"] for t in a.rows("service"))
         a.act("VUL-017", "patch", asset="LAB-07", message="Please install version 14.2 on LAB-07.")
         a.act("VUL-017", "rescan", expect=409)
         a.refresh(25)

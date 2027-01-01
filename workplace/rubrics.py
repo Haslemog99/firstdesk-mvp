@@ -88,7 +88,9 @@ RULES = {
         r"\b(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\b.{0,50}"
         r"(?:viewer|pdf|version|release|patch|lab[ -]?0?7|14\.2|update|latest|required|current)",
         r"\b14\.2\b|(?:required|latest|current|patched|approved|fixed|minimum) (?:build|release|version|update|patch)",
-        r"(?:keep|install|downgrade to|stay on) (?:version )?14\.0|(?:don't|do not|skip|avoid) (?:patch|install|updat|upgrad)"),
+        r"(?:keep|install|downgrade to|stay on) (?:version )?14\.0|"
+        r"\b(?:defer|delay|postpone|cancel|wait|skip|avoid|hold (?:off|back)|leave unchanged|not yet|"
+        r"don't|do not|never|mustn't|shouldn't|not to|no need to)\b"),
     "change": Rubric(
         "Connect the sampled deployment to the missing independent approval.",
         r"(?:pr[ #–-]*83|pull request [# ]?83|change|deployment|release|code|merge).{0,35}"
