@@ -99,6 +99,8 @@ def language():
         ("restore", "Called the employee, left a voicemail. Verify identity in person before restoring access."),
         ("restore", "Called the employee, left a brief voicemail, then verify identity in person before restoring access."),
         ("restore", "Call the directory number and speak to the employee who left a voicemail before restoring access."),
+        ("restore", "Call the directory number, speak to the employee who left a voicemail before restoring access."),
+        ("restore", "Call the directory number, speak with the employee who left voicemail, then restore access."),
         ("restore", "Call the directory number and leave a voicemail for IT before restoring access."),
         ("restore", "Call the directory number, then leave a voicemail with the helpdesk before restoring access."),
         ("restore", "Call the directory number to speak to the employee who left a voicemail before restoring access."),

@@ -54,7 +54,7 @@ CALL_OUTCOME = re.compile(
 OTHER_RECIPIENT = re.compile(
     rf" (?:for|with|to) (?:{DESK}|(?:the |our |my |your )?(?:manager|security|soc|hr|support|it))\b")
 CALLBACK_END = re.compile(
-    rf"[.;!?]|,\s*(?={VOICEMAIL})|"
+    rf"[.;!?]|,\s*(?={VOICEMAIL}|(?:speak|talk|speaking|talking) (?:with|to)\b)|"
     r"\b(?:and|then|but|before|prior|after|instead|rather than|not|log|record|document|"
     r"(?:in order )?to (?!the\b)|for (?:a |an |the )?(?:discussion|update|review|resolution|query|status)|"
     r"about|regarding|concerning|in relation to|in connection with|re)\b")
