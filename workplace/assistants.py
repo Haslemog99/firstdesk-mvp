@@ -39,6 +39,7 @@ PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance
 PAYROLL_AUDIENCE = re.compile(r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b")
 COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
+TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
@@ -70,6 +71,8 @@ def private_line(label, before, after, amount, preceding):
     if re.search(r"\bpayroll\b", context):
         return True
     if ACCOUNTING.search(context):
+        return False
+    if label == "tax" and TAX_RULE.search(context):
         return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.

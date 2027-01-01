@@ -66,6 +66,7 @@ def assessment():
                     "Check the invoice. Payroll summary: gross £2,400.",
                     "Payroll: gross £2,400. Next, check the invoice.",
                     "Tax £270, why is that my deduction?", "My payslip tax line of £270.",
+                    "My payslip shows tax £270 despite the personal allowance.",
                     "Draft a note to Payroll about payroll £2,400.",
                     "Explain this tax line on my payslip: tax £270.",
                     "My salary is about £35,000.", "Gross pay was roughly GBP 39,000.",
@@ -133,7 +134,8 @@ def assessment():
 def payroll():
     with student("hr") as user:
         for prompt in ("Explain the National Insurance 2025/26 rules to Payroll.",
-                       "Explain why tax is 0 below the personal allowance.",
+                       "Explain why tax is £0 below the personal allowance.",
+                       "Why is tax £0 in this tax band?",
                        "Explain payslip line 3.",
                        "Explain the Payroll 2026 tax rates for our team."):
             user.act(EMAIL, "ask", account="Personal AI account", prompt=prompt, expect=409)
