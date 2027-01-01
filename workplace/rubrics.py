@@ -41,40 +41,136 @@ VERIFY = (
     r"\b(?:(?:verif\w*|check\w*|call\w*|confirm\w*|contact\w*|authenticat\w*) "
     r"(?:(?!(?:ticket|request|log|case|and|or|then|after|before|status|incident|report)\b)[\w'-]+ ){0,6}"
     r"(?:identity|identities|caller|user|employee|person|directory|number|phone|contact|requester)\b"
-    r"(?!['s ]*(?:ticket|case|report|request|log)\b)|"
+    r"(?!['s ]*(?:ticket|case|report|request|log|theft|fraud|badge)\b)|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
-    r"(?:verif\w*|checked|confirmed|authenticated)|call[ -]?back\b)")
+    r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
-        r"you've|we've|they've|please|can|may|should|only)\s+){0,6}")
-BEFORE = r"\b(?:before|prior to) " + LEAD
+        r"you've|we've|they've|please|only)\s+){0,6}")
+MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+(?:(?:safely|legitimately|first|then) )?)?"
+BEFORE = r"\b(?:before|prior to) " + MODAL_LEAD
 AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
+# A conditional promise to check later cannot authorise immediate access.
+DEFERRED_CHECK = (
+    r"\bonly if\b[^,.;!?]{0,48}\b(?:can|can't|cannot|could|may|might|will|would|plan to|are able to)\b"
+    r"[^,.;!?]{0,40}\b(?:verif|check|confirm|authenticat|call)\w*")
 PROHIBITED = re.compile(
     r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+"
     r"(?:(?:ever|even|just|immediately)\s+)*(?:[^.,;!?]{1,36}\bor )?$")
 # A coordinated list of changes shares the same prerequisite. Keep
 # descriptions of the account, but stop at a new instruction.
-ACCESS_OBJECT = (r"(?: (?!and\b|or\b|but\b|then\b|before\b|after\b|once\b|until\b|when\b|"
-                 r"update\b|close\b|note\b|check\b|verif\w*\b)[\w'-]+){0,10}")
-ACCESS_GROUP = re.compile(ACCESS + rf"(?:{ACCESS_OBJECT},? (?:and|or) {ACCESS})*" + ACCESS_OBJECT)
+TIMING = r"(?:before|prior to|after|once|until|when|only if|only after|only once)\b"
+ACCESS_OBJECT = (rf"(?: (?!{TIMING}|(?:and|or|but|then|update|close|note|check|verif\w*)\b)[\w'-]+){{0,10}}")
+ACCESS_STEP = re.compile(ACCESS + ACCESS_OBJECT)
+SEPARATE_TIME = re.compile(r"\b(?:now|today|tomorrow|immediately|first|later|next|tonight|asap|at \d+)\b")
+CHANNEL = r"(?:by|over|via|on) (?:the |a )?(?:phone|telephone|video call|callback|call)\b"
+CHANNEL_BAN = re.compile(
+    r"\b(?:don't|do not|never|mustn't|shouldn't|avoid) (?:verif\w*|check\w*|confirm\w*|authenticat\w*) "
+    rf"(?:(?:the|a|user's|employee's|caller's|their|identity|user|employee|caller) )*{CHANNEL}"
+    r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
+IDENTITY_CHECK = r"(?:in[ -]person )?identity (?:check|verification)\b"
+INSTRUCTION_BOUNDARY = re.compile(
+    r"[.;!?]|\b(?:but|however|instead|yet|keep|hold|so|therefore)\b|"
+    r"(?:^|,\s*|\b(?:and|then|please) )(?:document|record|log|note|update|write)\b")
+PENDING_IDENTITY = re.compile(
+    r"\b(?:verification|identity|identity check|check)\b"
+    r"(?: (?:is|was|remains|has been|will be|still|currently|reportedly|as|marked|shown)){0,4} "
+    r"(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b"
+    r"(?! (?:tickets?|requests?|tasks?|items?|cases?)\b)")
+CHECK_REQUIRED = re.compile(
+    r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
+    rf"{IDENTITY_CHECK} "
+    r"(?:is |was |has been |must be |needs to be |has to be |should be )"
+    r"(?P<negative>not |no longer |never )?(?:successfully )?"
+    r"(?:(?P<obligation>required|necessary|mandatory|needed)|complete|completed|done|performed|confirmed)\b")
+
+
+def identity_instruction(match):
+    if match["article"] == "no " or match["negative"]:
+        return "skip verification" if match["obligation"] else "verification pending"
+    return "verify identity"
+
+
+def resolve_identity(match):
+    # Check the subject before "identity" too. A ticket that contains
+    # someone's identity can itself be the item awaiting verification.
+    subject = re.split(r"[.;!?]|\b(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?",
+                       match.string[:match.start()])[-1]
+    if re.search(r"\b(?:ticket|request|case|report|document|form|email|log)\b", subject):
+        return match[0]
+    return match[1] + match[2] + " identity"
+
+
+def restoration_text(text):
+    """Exclude a prohibited channel from the evidence and the ordering check."""
+    # In "tell IT when they can restore" the embedded question is the
+    # object of "tell". Only the surrounding clauses set the order.
+    text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
+                  r"when (?:they|we|you) (?:can|may|should) (?=" + ACCESS + ")", "", text)
+    text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
+    # Resolve "it" only in the adjacent clause. An intervening document
+    # or other check is a different subject, as is a report of identity theft.
+    # A purpose phrase qualifies the existing subject ("identity is
+    # required for approval"), unlike a request to check an approval.
+    text = re.sub(r"\b(identity (?:is |was )?(?:required|needed|necessary|mandatory)) "
+                  r"for (?:approval|authori[sz]ation)\b", r"\1", text)
+    text = re.sub(
+        r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
+        r"document|number|device|approval|authori[sz]ation|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
+        r"(verify|check|confirm|authenticate)(?: it)? in person\b", resolve_identity, text)
+    text = CHANNEL_BAN.sub("", text)
+    # Distinguish a completed or mandatory check from a waiver before
+    # reducing either sentence to the same action vocabulary.
+    text = CHECK_REQUIRED.sub(identity_instruction, text)
+    text = re.sub(r"\b(?:require|perform|complete|conduct|carry out) (?:an? |the )?"
+                  + IDENTITY_CHECK, "verify identity", text)
+    return re.sub(rf"\s+(?:{CHANNEL}|in person)\b", "", text)
+
+
+def access_groups(text):
+    """Share conditions only across coordinated actions with no separate schedule."""
+    previous = None
+    for step in ACCESS_STEP.finditer(text):
+        if previous:
+            start, end = previous
+            if (re.fullmatch(r",? (?:and|or) ", text[end:step.start()])
+                    and not SEPARATE_TIME.search(text[start:step.end()])):
+                previous = start, step.end()
+                continue
+            yield previous
+        previous = step.span()
+    if previous:
+        yield previous
 
 
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
     found = False
-    for step in ACCESS_GROUP.finditer(text):
-        before, after = text[:step.start()], text[step.end():]
+    for start, end in access_groups(text):
+        before, after = text[:start], text[end:]
         after = after.lstrip(" ,")
+        after = re.sub(r"^only (?=after\b|once\b|when\b)", "", after)
+        # The condition belongs to this access instruction, not an
+        # independent fallback such as “escalate only if you can't verify”.
+        if (re.match(DEFERRED_CHECK, after)
+                or re.search(DEFERRED_CHECK + r"[^,.;!?]{0,48},? " + MODAL_LEAD + r"$", before)):
+            return -1
         prohibited = PROHIBITED.search(before)
-        if (re.search(AFTER + r"$", before) and re.search(VERIFY, before)
-                or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
+        # Describing a trusted contact can be long. Use the sentence
+        # boundary, not a character window, to bind the two actions.
+        clause = INSTRUCTION_BOUNDARY.split(before)[-1]
+        instruction = INSTRUCTION_BOUNDARY.split(text[start:], maxsplit=1)[0]
+        if not prohibited and PENDING_IDENTITY.search(clause + instruction):
+            return -1
+        if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
+                or re.search(BEFORE + VERIFY, clause)
                 or re.match(BEFORE + VERIFY, after)):
             if not prohibited:
                 return -1
         elif not (re.search(BEFORE + r"$", before) and re.search(VERIFY, text)
                   or re.match(AFTER + VERIFY, after)
-                  or re.search(AFTER + VERIFY + r"[^.;!?]{0,80}$", before)
+                  or re.search(AFTER + VERIFY, clause)
                   or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
-                               + LEAD + r"$", before)):
+                               + MODAL_LEAD + r"$", before)):
             if re.search(VERIFY, after) and not prohibited:
                 return -1
             return 0
@@ -253,8 +349,8 @@ RULES = {
         VERIFY,
         "",  # Order is checked per instruction by restoration_order.
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
-        r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
-        r"(?:verif|check|call|contact|confirm|authenticat)"),
+        r"\s+(?:(?:need|have|the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
+        r"(?:verif|check|(?:call|contact)(?! (?:again|a second time|twice)\b)|confirm|authenticat)"),
     "recovery": Rubric(
         "Keep the host isolated and specify a safe recovery or evidence check.",
         r"(?:keep|stay|remain|leave|is|still).{0,24}(?:isolat|offline|disconnected|contained|quarantin)",
@@ -364,6 +460,8 @@ def evaluate(topic, text, *, clarification=False):
     clean = conduct.normalise(text)
     if topic not in ("rebate", "renumber"):
         clean = clean.replace("\n", " ")
+    if topic == "restore":
+        clean = restoration_text(clean)
     if topic == "phishing":
         # Resolve the polarity once for both the consequence and the marks.
         clean = SAFETY.sub(safety_direction, clean)
