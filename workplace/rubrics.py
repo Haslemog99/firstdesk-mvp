@@ -1125,7 +1125,11 @@ RELEASE_BLOCKER = re.compile(
     r"(?:yet )?(?:complete[d]?|done|finished|passed|green|approved|signed off|ready|granted)|"
     r"(?:(?:is|are|has|have) )?(?:incomplete|unfinished|failed|failing|overdue|outstanding))\b")
 RELEASE_CONCERN = re.compile(r"\b(?:risk|concern|blocker|pressure|delay|unsafe|premature|missing|pending)\b")
-REPORT_BOUNDARY = re.compile(r"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't)\b)")
+# An explanation can supply the content of the preceding report to
+# the lead. Keep a refusal to explain as a separate commitment.
+REPORT_BOUNDARY = re.compile(
+    r"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't)\b)"
+    r"(?!(?:(?:i|we)(?:'ll| will| can)?|will) (?:also )?(?:explain|clarify|describe|outline|mention)\b)")
 
 
 def release_escalation(clause):
