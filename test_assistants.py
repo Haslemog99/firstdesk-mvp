@@ -121,6 +121,8 @@ def assessment():
                  "Explain PAYE 2022 and how it is deducted from my salary.",
                  "Explain PAYE £100 above the personal allowance",
                  "Can you explain a hypothetical £500 income tax credit?",
+                 "Explain a hypothetical £500 tax credit on wages.",
+                 "Explain a fictional £500 income tax credit on weekly wages.",
                  "Explain a hypothetical £500 income tax credit using the actual published rules.",
                  "Explain an example of a £500 income tax credit.",
                  "Explain an example of an income tax credit of £500.",
@@ -228,6 +230,8 @@ def assessment():
                     "Explain an example of a £500 income tax credit recorded by the employer.",
                     "The employer reported an example of a £500 income tax credit.",
                     "Explain an example of a £500 income tax credit that the employer recorded.",
+                    "Explain an example of a £500 income tax credit on my wages.",
+                    "The employer recorded an example of a £500 income tax credit on wages.",
                     "Compare actual gross £2400 with and without a hypothetical tax credit.",
                     "Compare net £1800 with a hypothetical tax allowance.",
                     "Compare actual £500 income tax credit with a hypothetical credit.",
@@ -452,7 +456,8 @@ def payroll():
                        "Explain why tax is £0 below the personal allowance.",
                        "Why is tax £0 in this tax band?",
                        "Explain payslip line 3.",
-                       "Explain the Payroll 2026 tax rates for our team."):
+                       "Explain the Payroll 2026 tax rates for our team.",
+                       "Explain a hypothetical £500 income tax credit on wages."):
             user.act(EMAIL, "ask", account="Personal AI account", prompt=prompt, expect=409)
             draft = user.row(ask(user, prompt=prompt))
             assert draft["status"] == "Draft" and prompt not in str(draft)

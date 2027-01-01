@@ -210,7 +210,7 @@ def remove_date(match):
     return " "
 
 
-def pay_context(row, label, *, income_tax=False):
+def pay_context(row, label, *, income_tax=False, example=False):
     """An explicit source on the amount's own row wins over any inherited header."""
     source = BLANK_STATEMENT.sub("blank form", PAYROLL_PRODUCT.sub("expense", row))
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
@@ -232,6 +232,8 @@ def pay_context(row, label, *, income_tax=False):
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
         for pay in PAY_SOURCE.finditer(source):
+            if example and pay["link"] != "from" and not ACTUAL_TAX.search(source):
+                continue
             if not TAX_RULE.search(source) or ACTUAL_TAX.search(source):
                 return True
             if DEDUCTION.search(source) and (pay["link"] == "from" or not TAX_EXAMPLE.search(source)):
@@ -318,16 +320,18 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
     if re.search(r"\bmy\s+$", before):
         return True
     income_tax = label == "tax" and bool(re.search(r"\bincome[ -]+$", before))
+    # An illustrative amount can be calculated on wages. A reported
+    # figure, personal owner or payroll document still identifies real pay.
+    example = bool(
+        (label in ("gross", "net") or label == "tax" and re.match(r" (?:credits?|allowances?|relief)\b", source_field))
+        and ILLUSTRATIVE_AMOUNT.search(before)
+        and not re.search(r"\b(?:my|our|your|me|their|his|her|[\w-]+'s|payroll)\b", row))
     for source in (context, row, *reversed(headings)):
-        private = pay_context(source, label, income_tax=income_tax)
+        private = pay_context(source, label, income_tax=income_tax, example=example)
         if private is not None:
             return private
-    # Bind the example to this value, not to another figure or a reference
-    # to the actual rules used to calculate a fictional tax credit.
-    if (label in ("gross", "net") or label == "tax" and re.match(r" (?:credits?|allowances?|relief)\b", source_field)):
-        if (ILLUSTRATIVE_AMOUNT.search(before) and not STATEMENT.search(row)
-                and not re.search(r"\b(?:my|our|me|their|his|her|[\w-]+'s|payroll)\b", row)):
-            return False
+    if example:
+        return False
     if label == "use tax" or (label in ("gross", "net") and USE_TAX.search(row)):
         return False
     # In the absence of payroll context recognise a standalone copied field,
