@@ -36,7 +36,7 @@ COMPENSATION = re.compile(
 STATEMENT = re.compile(r"\b(?:pay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)|p45|p60|w-?2)\b")
 BLANK_STATEMENT = re.compile(r"\b(?:blank|unfilled|empty|sample|specimen|dummy) (?:form )?" + STATEMENT.pattern)
 HEADING = re.compile(r"\b(?:heading|header|column title|field name|label)\b")
-BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
+BOUNDARY = re.compile(r"(?<!approx)\.(?=\s)|[!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
 PAYROLL_PRODUCT = re.compile(
@@ -59,7 +59,8 @@ TAX_EXAMPLE = re.compile(
     r"(?:(?:the|a|this|uk|british|standard|current|annual|statutory|basic|national) ){0,5}" + TAX_RULE.pattern)
 FICTIONAL_WORKER = re.compile(
     r"\b(?:hypothetical|fictional|imaginary|made-up|example|illustrative|fictitious|sample) "
-    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?)\b(?:'s)?")
+    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?|"
+    r"(?:worked )?(?:examples?|scenarios?|cases?))\b(?:'s)?|\bworked example\b")
 TAX_OWNER = re.compile(
     r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
@@ -77,6 +78,9 @@ ACTUAL_TAX = re.compile(
     r"\b(?:actual|confirmed|recorded|last (?:week|month|quarter|year)|"
     r"this (?:week|month|quarter)|yesterday)\b")
 REPORTED_TAX = re.compile(
+    r"\bdid (?:(?:my|the|our|your|their|his|her) )?(?:payroll|employer|pension provider) "
+    r"(?:report|show|record|confirm|deduct|withhold|take)\b|"
+    r"\b(?:payroll|employer|pension provider) did (?:report|show|record|confirm|deduct|withhold|take)\b|"
     r"\b(?:payroll|employer|pension provider) (?:has |had )?"
     r"(?:shows|showed|reports|reported|recorded|confirmed|took|deducted|withheld)\b|"
     r"\b(?:taken|deducted|withheld|reported|recorded|confirmed) by "
@@ -106,6 +110,9 @@ CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 CURRENCY_NAME = r"(?:pounds?|dollars?|euros?|gbp|usd|eur)\b"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
+ILLUSTRATIVE_AMOUNT = re.compile(
+    r"\b(?:hypothetical|fictional|illustrative|example(?: of(?: an?)?)?|imaginary) "
+    rf"(?:(?:{MONEY.pattern}) )?(?:income )?$")
 FIELD_SEPARATOR = r"(?:[:=#|–—−+-]\s*)?"
 VALUE = re.compile(
     rf"\s*{FIELD_SEPARATOR}"
@@ -114,7 +121,9 @@ VALUE = re.compile(
     rf"{FIELD_SEPARATOR}[(\[]?\s*(?P<unit>{CURRENCY})?\s*[-−+]?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
 INSTALMENTS = re.compile(
-    rf"\binstal{{1,2}}ments?\b\s*(?:of|:|=|at)?\s*{CURRENCY}?\s*{NUMBER}|"
+    rf"\binstal{{1,2}}ments?\b[\s,:=(–—-]*"
+    rf"(?:(?:of|at)\s*{CURRENCY}?\s*{NUMBER}|{MONEY.pattern}|"
+    rf"{NUMBER}(?=\s*(?:$|[),.;\]]|and\b|\+|each\b)))|"
     rf"{CURRENCY}?\s*{NUMBER}\s+(?:each|per instal{{1,2}}ment)\b")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
@@ -159,7 +168,10 @@ TAX_PERIOD = re.compile(
 def after_period(field, before):
     """Return the value column and whether the field already supplied its year."""
     current = field
-    comparing_years = bool(COMPARE.search(ROW.split(before)[-1]))
+    # Dotted initials may modify the document under comparison. Preserve
+    # that prefix locally without joining unrelated sentences for amounts.
+    prefix = re.sub(rf"({COMPARE.pattern}(?: the)? )\b(?:[a-z]\.){{2,}}(?=\s)", r"\1", before)
+    comparing_years = bool(COMPARE.search(ROW.split(BOUNDARY.split(prefix)[-1])[-1]))
     compared = False
     while period := TAX_PERIOD.match(current):
         if period["temporal"]:
@@ -198,7 +210,7 @@ def remove_date(match):
     return " "
 
 
-def pay_context(row, label):
+def pay_context(row, label, *, income_tax=False, example=False):
     """An explicit source on the amount's own row wins over any inherited header."""
     source = BLANK_STATEMENT.sub("blank form", PAYROLL_PRODUCT.sub("expense", row))
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
@@ -215,11 +227,13 @@ def pay_context(row, label):
                 return False
         if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
             return True
-        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source)):
+        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source) or income_tax):
             return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
         for pay in PAY_SOURCE.finditer(source):
+            if example and pay["link"] != "from" and not ACTUAL_TAX.search(source):
+                continue
             if not TAX_RULE.search(source) or ACTUAL_TAX.search(source):
                 return True
             if DEDUCTION.search(source) and (pay["link"] == "from" or not TAX_EXAMPLE.search(source)):
@@ -305,10 +319,19 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             return bool(pay and not HEADING.search(before) and (pay["link"] == "from" or personal))
     if re.search(r"\bmy\s+$", before):
         return True
+    income_tax = label == "tax" and bool(re.search(r"\bincome[ -]+$", before))
+    # An illustrative amount can be calculated on wages. A reported
+    # figure, personal owner or payroll document still identifies real pay.
+    example = bool(
+        (label in ("gross", "net") or label == "tax" and re.match(r" (?:credits?|allowances?|relief)\b", source_field))
+        and ILLUSTRATIVE_AMOUNT.search(before)
+        and not re.search(r"\b(?:my|our|your|me|their|his|her|[\w-]+'s|payroll)\b", row))
     for source in (context, row, *reversed(headings)):
-        private = pay_context(source, label)
+        private = pay_context(source, label, income_tax=income_tax, example=example)
         if private is not None:
             return private
+    if example:
+        return False
     if label == "use tax" or (label in ("gross", "net") and USE_TAX.search(row)):
         return False
     # In the absence of payroll context recognise a standalone copied field,
@@ -326,7 +349,9 @@ def pay_disclosure(text):
     text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
-            before = text[max(0, label.start() - 50):label.start()]
+            # Preserve introductory qualifiers through the employer and
+            # reporting verb. private_line scopes this to a sentence and row.
+            before = text[max(0, label.start() - (180 if pattern == LINE_ITEM else 50)):label.start()]
             after = text[label.end():label.end() + 80]
             source_field = after
             has_period = False
@@ -348,8 +373,10 @@ def pay_disclosure(text):
                 amount = VALUE.match(after)
             # "Tax £0 on wages" labels the amount as tax. Let the tax
             # rule decide whether that is a general example or personal.
+            # Keep the same label boundary on both sides of a value.
+            prefix = re.sub(r"\bincome[ -]+$", "", before) if label.group() == "tax" else before
             preceding = any(
-                re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
+                re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", prefix[m.end():])
                 and not (pattern == COMPENSATION and re.search(
                     r"\b(?:tax|paye)(?: (?:withheld|deducted))?\s*[:=]?\s*$", before[:m.start()]))
                 for m in MONEY.finditer(before))
