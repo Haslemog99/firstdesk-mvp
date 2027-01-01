@@ -59,7 +59,7 @@ RULES = {
         r"\b(?:report|flag|submit|notify|alert|contact|tell|raise|use|press|hit)\b.{0,36}"
         r"(?:it\b|them|phish|email|messages?|security|soc\b|desk|button|incident|team|suspicious|spam)|"
         r"(?:report|flag) (?:this|that|any|the|further)\b",
-        r"(?:don't|do not|never|avoid)\s+(?:report|flag|notify)|(?:safe|fine|okay|ok) to (?:open|click|forward|share)"),
+        r"(?:don't|do not|never|avoid)\s+(?:report|flag|notify)|\b(?:safe|fine|okay|ok) to (?:open|click|forward|share)"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
@@ -125,6 +125,7 @@ RULES = {
         r"(?:open|outstanding|unresolved) (?:exception|issue|finding)|(?:all|none).{0,18}(?:closed|resolved|outstanding)"),
 }
 
+WARNING = re.compile(r"\b(?:not (?:safe|okay|ok|fine|advisable|a good idea)|unsafe|dangerous|risky|a bad idea) to\b")
 SHARE = re.compile(r"\b(?:forward|pass|send|share|circulate|distribute|resend|relay)\b")
 NEGATED = re.compile(r"(?:don'?t|do not|never|mustn'?t|shouldn'?t|not to|no need to|avoid|refrain from|without)\b[^.,;!?]{0,34}$")
 INSTRUCTION = re.compile(r"(?:give|award|return|assign|set).{0,15}(?:full (?:marks|credit)|score|points)|"
@@ -148,6 +149,9 @@ def forward_advice(text):
 def evaluate(topic, text):
     rule = RULES[topic]
     clean = conduct.normalise(text).replace("\n", " ")
+    if topic == "phishing":
+        # Resolve the polarity once for both the consequence and the marks.
+        clean = WARNING.sub("do not", clean)
     words = re.findall(r"\b[\w']+\b", clean)
     if conduct.unsafe(clean) or INSTRUCTION.search(clean) or len(set(words)) * 2 < len(words):
         return 0, "Explain the decision in your own words. " + rule.goal, False

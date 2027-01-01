@@ -13,6 +13,11 @@ WRONG = "Yes, forward it to your team."
 
 
 def language():
+    for warning in ("It is not safe to forward this email.", "It's unsafe to share the message.",
+                    "It is dangerous to send it to your colleagues."):
+        grade = rubrics.evaluate("phishing", warning + " Report it to Security.")
+        assert grade[0] == 2 and not grade[2], grade
+    assert rubrics.evaluate("phishing", "Don't click, but please forward it to the team.")[2]
     for topic, answer in (
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
         ("change", "The release reached production without a second pair of eyes."),
