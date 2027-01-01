@@ -954,8 +954,10 @@ QA_CONFIRMED = re.compile(
     r"(?:(?:is|are|has|have|has been|have been) )?(?:pass(?:es|ed)?|green|successful|signed off|approved)\b|"
     rf"\b(?:pass(?:es|ed|ing)? (?:the )?{QA_CHECK}|qa sign[ -]?off)\b|"
     r"\bqa (?:has )?(?:signs? off|signed off|approves?|approved)\b|"
-    r"\bqa (?:has )?(?:verif(?:y|ies|ied)|validat(?:e[sd]?)|confirms?|confirmed) "
-    r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)|it works)\b|"
+    r"\bqa (?:has )?(?:verif(?:y|ies|ied)|validate[sd]?|confirms?|confirmed) "
+    r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)(?=[, ]*(?:$|and\b|for\b|on\b))|"
+    r"(?:that )?(?:it|bug-301|(?:the |this )?(?:fix|patch|change|bug|issue)) "
+    r"(?:works|passes|is (?:working|fixed|resolved)|has been (?:fixed|resolved)))\b|"
     r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
 
 
@@ -970,7 +972,7 @@ def after_checks(clause, action, rule):
     if not condition:
         return False
     gate = condition[1]
-    if re.search(r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*)\b", gate):
+    if re.search(r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't)\b", gate):
         return False
     if rule is RULES["direct_push"]:
         return bool(re.search(r"\b(?:ci|checks?)\b", gate) and re.search(r"\b(?:review\w*|approv\w*)\b", gate))
