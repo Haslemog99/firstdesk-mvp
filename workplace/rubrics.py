@@ -506,9 +506,10 @@ def control_decision(rule, text):
 
 
 # Prohibitions can govern a list, but a new decision starts its own clause.
+PURCHASE_SENTENCE = re.compile(
+    r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
 PURCHASE_CLAUSE = re.compile(
-    r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|then|so|(?<!not )(?<!n't )yet)\b|"
-    r"(?:,|\band\b)\s*(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
+    r"\bthen\b|(?:,|\band\b)\s*(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
 LEADING_ALTERNATIVE = re.compile(r"^\s*(?:instead of|rather than)\b")
 REPORTED_PRESSURE = re.compile(
     r"^\s*(?:(?:we|i) (?:have |had )?(?:heard|saw|understand|know|read|was told|were told) (?:that )?)?"
@@ -550,7 +551,9 @@ OTHER_REVIEWER = r"(?:legal|finance|risk)"
 JOINT = r"(?:, *(?:and )?| (?:and|&) )"
 REVIEWERS = (
     rf"(?:{OTHER_REVIEWER}{JOINT}){{0,2}}(?:it )?security(?: team)?(?:{JOINT}{OTHER_REVIEWER}){{0,2}}")
-CONTRACT = r"(?:(?:the|our|this|that|a|new|supplier|vendor) ){0,3}(?:supplier|vendor|deal|agreement|terms|order form|contract|it)\b"
+CONTRACT = (
+    r"(?:(?:the|our|this|that|a|new|supplier|vendor|purchase|purchasing|service|proposed|final) ){0,4}"
+    r"(?:supplier|vendor|deal|agreement|terms|order(?: form)?|contract|it)\b")
 CLEARANCE = (
     rf"(?:(?:the|all|our|final|supplier|vendor|mandatory|required) ){{0,4}}(?:{REVIEWERS} )?"
     rf"(?:clearance|approval|sign[ -]?off|checks?|review|due diligence)\b(?: (?:from|by) {REVIEWERS})?")
@@ -572,11 +575,13 @@ CONDITIONAL_SIGNING = re.compile(
     rf"^\s*{REVIEW_GATE},? (?:(?:we|i|you|will|can|may|should|please|then|only) ){{0,4}}{SIGN_ACTION}|"
     rf"\b(?:{REVIEWERS} (?:must|needs? to|has to) (?:approve|clear)(?: {CONTRACT})?|"
     rf"wait for {CLEARANCE}) before (?:we |i |you )?{SIGN_ACTION})"
-    r"(?=\s*$|,? (?:and|but|then|so|because)\b)")
+    r"(?:,? (?:and )?(?:not|never) (?:before|earlier|sooner|until then))?"
+    r"(?=\s*,?\s*$|,? (?:and|then|because)\b)")
 
 
 def purchasing_clauses(rule, text):
-    for sentence in re.split(r"[.;!?\n]", text):
+    for sentence in PURCHASE_SENTENCE.split(text):
+        sentence = sentence.strip(" ,")
         if rule is RULES["early_signature"]:
             sentence = CONDITIONAL_SIGNING.sub("wait for clearance", sentence)
         # "Rather than X, do Y" rejects only X. Preserve prohibitions
