@@ -151,6 +151,10 @@ def launch(u):
     ("Test desktop checkout only.\nExclude mobile with the keyboard open.", False),
     ("Test checkout with the keyboard open on desktop only, not mobile.", False),
     ("Test on desktop.\nMobile keyboard covers the pay button.", False),
+    ("Test mobile checkout with the keyboard open. Skip testing mobile with the keyboard closed.", True),
+    ("Skip testing mobile with the keyboard closed.\nVerify mobile checkout with the keyboard open.", True),
+    ("Test mobile checkout with the keyboard closed.", False),
+    ("Don't test mobile checkout with the keyboard open.", False),
     ("On mobile, verify the payment button remains visible with the keyboard open.", True),
 ])
 def test_mobile_lesson_needs_a_single_actionable_check(lesson, valid):

@@ -326,19 +326,22 @@ def close(w, row, rate, prevention, summary):
 
 MOBILE_DEVICE = r"\b(?:mobile|phones?|small screens?|small viewports?)\b"
 MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
+EXCLUDED_TEST = re.compile(
+    rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
+    rf"(?:(?:the|on|a|testing|checking) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE}|keyboard\b)|"
+    r"\b(?:desktop only|only (?:on )?desktop|keyboard[ -](?:is )?(?:closed|hidden|dismissed))\b")
 
 
 def mobile_check(summary):
     """The test, device and keyboard must belong to the same affirmative instruction."""
     lesson = summary.casefold().replace("’", "'")
-    if re.search(rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
-                 rf"(?:(?:the|on|a|testing|checking) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE})", lesson):
-        return False
     # Keep a heading with its answer, preserving boundaries between independent steps.
     lesson = re.sub(r":\s+", ": ", lesson)
     for step in re.split(r"[.!?;\n]|\b(?:but|however|instead)\b", lesson):
+        if EXCLUDED_TEST.search(step):
+            continue
         if (re.search(MOBILE_DEVICE, step) and re.search(r"\bkeyboard\b", step)
                 and re.search(MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b",
-                              step) and not re.search(r"\b(?:desktop only|only (?:on )?desktop)\b", step)):
+                              step)):
             return True
     return False
