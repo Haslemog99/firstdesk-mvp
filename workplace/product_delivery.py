@@ -329,7 +329,7 @@ MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|s
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed|gone|disappeared)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
-EXCLUSION_VERB = r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
+EXCLUSION_VERB = r"\b(?:exclude|excluding|skip|avoid|never|don't|not(?: to)?|won't|no|except|without|omit|rule out)\s+"
 EXCLUSION = (EXCLUSION_VERB +
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
 CHECK_TARGET = (r"(?:(?:this|that|the|these|those|same|all|both|entire|whole|following) )*"
@@ -426,7 +426,7 @@ CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     r"(?:(?P<confirm>confirm(?:ing)?)|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
     rf"{TRANSACTION}(?P<tail>[^,;:.!?\n]*?)"
-    rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|"
+    rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|{EXCLUSION_VERB}|"
     rf"\b(?:and|or) +{NEXT_INSTRUCTION})")
 # A directly attached verb ("payment reaches ...") describes a claim.
 # A method or coordinated phrase needs a shared predicate to do the same:
@@ -584,5 +584,7 @@ def mobile_check(summary):
     lesson = re.sub(r":\s+", ": ", lesson)
     # A narrower exception neither supplies phone coverage nor excludes all phones.
     lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
-    lesson = CHARGE_SAFEGUARD.sub(remove_charge_safeguard, lesson)
-    return any(checks_mobile_payment(plan) for plan in PLAN_BOUNDARY.split(lesson))
+    # Resolve "but don't confirm payment" against the original instruction.
+    # Removing the safeguard first can strand a later "skip Pay" in a new plan.
+    return any(checks_mobile_payment(CHARGE_SAFEGUARD.sub(remove_charge_safeguard, plan))
+               for plan in PLAN_BOUNDARY.split(lesson))
