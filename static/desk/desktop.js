@@ -121,7 +121,7 @@ const desk = {
   },
   async load(version, generation, background) {
     const previous = this.space;
-    const space = await api.get('/api/workspace', {silent: true});
+    const space = await api.post('/api/workspace/tick', {}, {silent: true});
     if (version !== this.refreshToken || generation !== this.generation) return;
     if (previous && previous.run_id !== space.run_id) {
       this.stop();

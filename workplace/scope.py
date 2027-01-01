@@ -1,4 +1,5 @@
 """Request identity and isolated background jobs for the active simulation."""
+
 import contextvars
 from dataclasses import dataclass
 from typing import Optional
@@ -10,15 +11,34 @@ from .store import simulation_lock
 # Every concurrent request gets its own sim_id() / session_id() / career via
 # contextvars. The auth middleware sets them at the start of each request.
 # Tools and endpoints read them through the helper functions below.
-_user_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("user_id", default=None)
-_sim_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("sim_id", default="sim_anon")
-_session_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("session_id", default="sess_anon")
-_career_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("career", default=None)
+_user_id_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "user_id", default=None
+)
+_sim_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "sim_id", default="sim_anon"
+)
+_session_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "session_id", default="sess_anon"
+)
+_career_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "career", default=None
+)
 
-def sim_id() -> str: return _sim_id_var.get()
-def session_id() -> str: return _session_id_var.get()
-def get_career() -> Optional[str]: return _career_var.get()
-def user_id() -> Optional[str]: return _user_id_var.get()
+
+def sim_id() -> str:
+    return _sim_id_var.get()
+
+
+def session_id() -> str:
+    return _session_id_var.get()
+
+
+def get_career() -> Optional[str]:
+    return _career_var.get()
+
+
+def user_id() -> Optional[str]:
+    return _user_id_var.get()
 
 
 def set_scope(user_id_val: str, career: Optional[str] = ...) -> None:
@@ -28,6 +48,7 @@ def set_scope(user_id_val: str, career: Optional[str] = ...) -> None:
     _session_id_var.set(f"sess_{user_id_val}")
     if career is not ...:
         _career_var.set(career)
+
 
 @dataclass(frozen=True)
 class JobScope:
@@ -52,10 +73,17 @@ class JobScope:
             _career_var.set(self.career)
             with simulation_lock(self.simulation):
                 live = sessions.find_one(
-                    {"session_id": self.session, "sim_id": self.simulation, "career": self.career},
+                    {
+                        "session_id": self.session,
+                        "sim_id": self.simulation,
+                        "career": self.career,
+                    },
                     {"run_id": 1, "started_at": 1},
                 )
-                if not live or (live.get("run_id") or live.get("started_at")) != self.generation:
+                if (
+                    not live
+                    or (live.get("run_id") or live.get("started_at")) != self.generation
+                ):
                     return
                 if not remote:
                     return function(*args)

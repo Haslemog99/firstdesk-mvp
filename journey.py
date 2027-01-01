@@ -43,7 +43,7 @@ class Student:
 
     def refresh(self, seconds=0):
         self.now += seconds
-        self.space = self.get("/api/workspace")
+        self.space = self.post("/api/workspace/tick")
         return self.space
 
     def row(self, record_id):

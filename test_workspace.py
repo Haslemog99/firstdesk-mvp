@@ -142,7 +142,10 @@ def linked_office():
         user.act("LV-100", "submit", start="2027-02-01", days=2, leave_type="Annual leave")
         assert user.row("LV-100")["status"] == "Submitted"
         user.act("LV-100", "approve", expect=409)
-        user.refresh(16)
+        user.now += 16
+        assert user.get("/api/workspace")["revision"] == user.space["revision"]
+        assert user.get("/api/workspace")["revision"] == user.space["revision"]
+        user.refresh()
         assert user.row("ME-01")["fields"]["holiday_days"] == 22
         assert any("LV-100" in r["links"] and r["status"] == "Booked" for r in user.rows("calendar"))
         user.act("IAM-01", "request", app="Finance reports", reason="Month end reconciliation")

@@ -30,14 +30,14 @@ from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from html import escape as _html_escape
-from typing import Annotated, Any, Optional
+from typing import Optional
 from urllib.parse import quote
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, BeforeValidator, Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 from pymongo import MongoClient, ReturnDocument
 from pymongo.errors import PyMongoError
 
@@ -66,7 +66,8 @@ from tool_dispatch import (
 )
 from workplace_physics import WorkplacePhysicsEngine
 import workplace
-from workplace import comms, conversation, people
+from workplace import comms, conversation, people, routes
+from workplace.validation import SafeStr, SafeOptStr
 from workplace.packs import _DAY_PACKS, _MEETINGS
 from workplace.guides import _LEVEL_HINTS, _STUDY_GUIDES, _TOOL_TOOLTIPS
 from tool_dispatch import ActionError, require
@@ -4741,23 +4742,6 @@ class TokenOut(BaseModel):
     user: dict
     progress: dict
 
-# ── INPUT SANITISATION ────────────────────────────────────────────
-# All user-supplied free-text fields strip HTML tags before validation.
-# BeforeValidator runs before Field constraints, so length checks see the
-# cleaned value (e.g. "<p></p>" → "" and fails min_length=1).
-_HTML_BLOCK_RE = re.compile(r"(?is)<(script|style|noscript|svg|iframe|object|embed)[^>]*>.*?</\1>")
-_HTML_TAG_RE = re.compile(r"(?s)<[^>]+>")
-
-def _strip_user_html(v: Any) -> Any:
-    if not isinstance(v, str):
-        return v
-    s = _HTML_BLOCK_RE.sub(" ", v)
-    s = _HTML_TAG_RE.sub("", s)
-    return s.strip()
-
-SafeStr = Annotated[str, BeforeValidator(_strip_user_html)]
-SafeOptStr = Annotated[Optional[str], BeforeValidator(_strip_user_html)]
-
 class ChatReq(BaseModel):
     message: SafeStr = Field(..., min_length=1, max_length=2000)
 
@@ -5495,102 +5479,6 @@ async def _on_rule_error(request: Request, exc: ActionError):
     return _err("workspace_rule", str(exc), status=409)
 
 
-class OfficeRequest(BaseModel, extra="forbid"):
-    run_id: str = Field(..., min_length=1, max_length=64)
-    request_id: str = Field(..., pattern=r"^[a-zA-Z0-9_-]{8,64}$")
-
-
-class RecordAction(OfficeRequest):
-    record_id: str = Field(..., pattern=r"^[a-zA-Z0-9_-]{1,110}$")
-    version: int = Field(..., ge=1, strict=True)
-    action: str = Field(..., pattern=r"^[a-z_]{1,40}$")
-    params: dict[str, str | int | float] = Field(default_factory=dict, max_length=15)
-
-
-def _office_view(w):
-    view = w.public()
-    messages = list(memory_col.find({"session_id": session_id()}, {"_id": 0}).sort("ts", -1).limit(120))
-    view["messages"] = list(reversed(messages))
-    view["ai_enabled"] = bool(FIREWORKS_KEY)
-    view["pending_replies"] = [
-        ("team" if item["data"].get("team") else item["actor"])
-        for item in w.state["scheduled"] if item["topic"] == "person.reply"
-    ]
-    return view
-
-
-@app.get("/api/workspace")
-def office_workspace():
-    def check_deadlines(w):
-        tasks = tasks_col.find({"simulation_id": sim_id(), "day": {"$lte": w.day},
-                                "status": "pending"}, {"_id": 0})
-        people.monitor_deadlines(w, tasks)
-
-    w, _ = _workspace(check_deadlines)
-    return _office_view(w)
-
-
-@app.post("/api/workspace/action")
-def office_action(req: RecordAction):
-    w, result = _workspace(lambda w: w.act(req.record_id, req.version, req.action, req.params),
-                           run_id=req.run_id, request_id=req.request_id)
-    _touch_activity()
-    return {**_office_view(w), "message": result or "Already saved."}
-
-
-class OfficeMessage(OfficeRequest):
-    person: str = Field(..., pattern="^(manager|teammate|it|hr|client|director)$")
-    text: SafeStr = Field(..., min_length=1, max_length=2000)
-    subject: SafeStr = Field("", max_length=180)
-    cc: str = Field("", pattern="^(manager|teammate|it|hr|client|director)?$")
-    attachment: str = Field("", pattern=r"^[A-Za-z0-9_-]{0,110}$")
-    mailbox: str = Field("Personal", pattern="^(Personal|Team)$")
-    draft_id: str = Field("", pattern=r"^[a-zA-Z0-9_-]{0,64}$")
-
-
-@app.post("/api/workspace/drafts")
-def save_mail_draft(req: OfficeMessage):
-    def save(w):
-        drafts = w.state.setdefault("drafts", {})
-        if req.draft_id:
-            require(req.draft_id in drafts, "This draft is no longer available.")
-        if req.attachment:
-            w.get(req.attachment, "document")
-        key = req.draft_id or req.request_id
-        require(key in drafts or len(drafts) < 30, "Send or delete an existing draft first.")
-        drafts[key] = {**req.model_dump(exclude={"request_id", "run_id"}), "id": key,
-                       "time": w.clock, "day": w.day}
-        w.changed = True
-
-    w, _ = _workspace(save, run_id=req.run_id, request_id=req.request_id)
-    return _office_view(w)
-
-
-@app.delete("/api/workspace/drafts/{draft_id}")
-def discard_mail_draft(draft_id: str, run_id: str):
-    def discard(w):
-        w.changed = bool(w.state.get("drafts", {}).pop(draft_id, None)) or w.changed
-
-    w, _ = _workspace(discard, run_id=run_id)
-    return _office_view(w)
-
-
-class FolderMove(BaseModel):
-    folder: str = Field(pattern=r"^(inbox|archive|trash)$")
-
-
-@app.post("/api/email/{email_id}/folder")
-def move_message(email_id: str, req: FolderMove):
-    result = emails_col.update_one(
-        {"simulation_id": sim_id(), "id": email_id,
-         "$or": [{"day": {"$exists": False}}, {"day": {"$lte": _current_day()}}]},
-        {"$set": {"folder": req.folder}},
-    )
-    if not result.matched_count:
-        raise HTTPException(404, "Message not found.")
-    return {"folder": req.folder}
-
-
 def _observe_message(text):
     observe_tone(text)
     check_escalations()
@@ -5619,27 +5507,19 @@ def _conversation(person):
     return [(m["role"], m["content"]) for m in comms.thread(memory_col, session_id(), person)]
 
 
-@app.post("/api/workspace/message")
-def office_message(req: OfficeMessage, request: Request, background: BackgroundTasks):
-    if not _allow_message(request):
-        raise HTTPException(429, "Please wait a moment before sending another message.")
-    history = _conversation(req.person)
-    w, job = _workspace(lambda w: comms.send(w, req.person, req.text, history,
-                                            subject=req.subject, cc=req.cc,
-                                            attachment=req.attachment, mailbox=req.mailbox,
-                                            draft_id=req.draft_id),
-                        run_id=req.run_id, request_id=req.request_id)
-    _touch_activity()
-    _queue_message(background, w, job, req.text)
-    return _office_view(w)
+def _snapshot():
+    with workplace.simulation_lock(sim_id()):
+        session = sessions_col.find_one({"session_id": session_id(), "sim_id": sim_id()}) or {}
+        state = workspaces_col.find_one({"_id": sim_id(), "run_id": session.get("run_id") or session.get("started_at")})
+        require(state and state["career"] == get_career(), "Refresh to open your current desk.")
+        return workplace.engine.Workspace(state, clock=_sim_clock(session)["sim_time"])
 
 
-@app.get("/api/workspace/draft/{person}/{record_id}")
-def office_draft(person: str, record_id: str):
-    w, _ = _workspace()
-    draft = comms.draft(w, person, record_id)
-    return {"draft": draft[:2000]}
-
+app.include_router(routes.build_router(
+    workspace=_workspace, snapshot=_snapshot, queue_message=_queue_message, allow_message=_allow_message,
+    conversation=_conversation, ai_enabled=lambda: bool(FIREWORKS_KEY), touch_activity=_touch_activity,
+    current_day=_current_day, memory_col=memory_col, tasks_col=tasks_col, emails_col=emails_col,
+))
 
 
 @app.post("/api/start")

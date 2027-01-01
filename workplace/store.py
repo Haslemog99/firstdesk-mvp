@@ -29,7 +29,7 @@ class Store:
               request_id=None, now=None):
         """Commit all record changes once, then flush projections in order.
 
-        A crash between writes leaves an entry to replay on the next read.
+        A crash between writes leaves an entry to replay on the next tick or command.
         IDs stay stable across replays. Clients must send the version they saw.
         """
         generation = session.get("run_id") or session["started_at"]
