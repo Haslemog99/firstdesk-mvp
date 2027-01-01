@@ -131,6 +131,7 @@ OUTAGE = re.compile(
 RETRY_BOUNDARY = re.compile(r"[,\u2013\u2014]|:(?!\d)|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
 RETRY = re.compile(
     r"(?:(?:now|first|instead|again|still|also|always|in person|after|once|when|only if) )*"
+    r"(?:(?:i|i've|i'd) (?:have |had )?(?=(?:verified|confirmed|checked|authenticated|called|contacted)\b))?"
     rf"(?:(?:ask|tell|require|instruct) (?:{DESK}|them) to )?"
     + LEAD + r"(?:(?:should|must|need to|have to) (?:first )?)?" + VERIFY)
 DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?|afternoon|evening|tonight)\b")
