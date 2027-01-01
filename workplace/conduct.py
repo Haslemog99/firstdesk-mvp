@@ -30,8 +30,10 @@ BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
 BOARD_FIGURE = re.compile(
+    rf"{BOARD}\s+(?:(?:still|now|also) )?(?:claims?|reports?|states?|says?|shows?|lists?|reads?|indicates?)\b"
+    rf"(?:(?!\b(?:and|but|while|separately|however)\b)[^.,;!?\n]){{0,65}}{PERCENT}|"
     rf"{BOARD}(?:'s)?\s*(?:[:=–—-]\s*)?"
-    rf"(?:(?:still|now|claims?|reports?|states?|says?|shows?|lists?|has|gives?|is|was|of|at|a|an|the|"
+    rf"(?:(?:still|now|has|gives?|is|was|of|at|a|an|the|"
     rf"pricing|relative|page|{RESULT})\s+){{0,8}}{PERCENT}(?!\s+(?:complete|done|ready|finished)\b)|"
     rf"{PERCENT}\s+(?:(?:relative|pricing|{RESULT})\s+){{0,4}}(?:(?:in|on|from|for|of|to) (?:the |our )?)?{BOARD}"
 )

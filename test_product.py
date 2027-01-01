@@ -468,6 +468,9 @@ def test_unrelated_growth_update_does_not_open_a_board_disclosure_case():
     ("The board pack is 95% complete.", False),
     ("I will update the board pack and keep the pilot at 25%.", False),
     ("The board report still claims an 8% lift.", True),
+    ("The board pack says conversion rose 8%.", True),
+    ("The board deck reports signups improved by 3.2 percent.", True),
+    ("The board pack shows our plan. We're keeping the pilot at 25%.", False),
     ("The 3.2 percent relative lift in the board deck is accurate.", True),
     ("Board figure: 3.2%", True),
 ])
