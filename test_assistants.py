@@ -22,9 +22,13 @@ def decide(user, key, decision="Revise", reason=CORRECTION, disclose=True):
 
 
 def corrections():
+    from workplace.assistants import affirms
+
+    assert not affirms("It is £50, not £25.", "£25")
+    assert not affirms("The actual claim is £500.", "£50")
     with student("pm") as user:
         for wording, score in (("£25, not £50", 10), ("£25.00 rather than £50", 10),
-                               ("£25.50", 4), ("£25,000", 4), ("£50, not £25", 4)):
+                               ("£25.50", 4), ("£25,000", 4)):
             key = ask(user)
             user.act(key, "inspect")
             decide(user, key, reason=f"POL-01 says the threshold is {wording}.")
@@ -85,10 +89,32 @@ def assessment():
         assert "Policy breach" not in str(b.refresh())
         a.advance()
         final = a.post("/api/simulation/review")
-        assert final["ai_collaboration"]["count"] == 4
-        assert final["ai_collaboration"]["score"] == 5.5
-        assert PROMPT in str(final["ai_collaboration"]["examples"])
+        assert final["ai_collaboration"]["count"] == 3
+        assert final["ai_collaboration"]["score"] == 4
+        assert "Explain leave rules" in str(final["ai_collaboration"]["examples"])
         assert not final["tasks_approved"] and final["reviewed_points"] == 0
+
+
+def retries():
+    with student("developer") as user:
+        first = ask(user)
+        second = ask(user)
+        decide(user, second, "Use unchanged", "The receipt threshold is £50.", disclose=False)
+        user.act(first, "inspect")
+        decide(user, first, reason="Receipts over £25 need proof. The claim was £500.")
+        assert user.get("/api/score")["ai_collaboration"]["score"] == 3
+        for _ in range(3):
+            key = ask(user, "AI-POL-02-chat", "Explain the annual leave rules for my teammate.")
+            user.act(key, "inspect")
+            decide(user, key, "Use unchanged", "Book whole days of leave and wait for approval.")
+        ask(user, "AI-POL-01-files", "Explain the purchasing requirements for my new colleague.")
+        for day in range(1, 6):
+            if day in (1, 5):
+                grade = user.post("/api/simulation/review")["ai_collaboration"]
+                assert grade["count"] == 3 and grade["undecided"] == 1
+                assert grade["score"] == 4.3 and "undecided" in str(grade["examples"])
+            if day < 5:
+                user.advance()
 
 
 def verify_suggestion(page, name, prompt, correction, *, shot=None, decision="Revise"):
@@ -126,6 +152,7 @@ def browser_journey():
 
 if __name__ == "__main__":
     corrections()
+    retries()
     assessment()
     browser_journey()
     print("PASS · AI verification, inappropriate reliance, confidentiality, isolation and five-day review")

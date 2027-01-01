@@ -4122,8 +4122,7 @@ def _compute_eod():
             "task_execution":    f"{task_execution}/25 ({len(done)}/{len(ts)} done, quality {int(quality_rate*100)}%)",
             "communication":     f"{communication}/10 ({len(rp_emails)}/{len(ae)} replied)",
             "professionalism":    f"{coaching['count']} communications · {coaching['missed']} unflagged delays",
-            "ai_collaboration":   ("1 assistant decision" if collaboration["count"] == 1
-                                   else f"{collaboration['count']} assistant decisions"),
+            "ai_collaboration":   f"{collaboration['count']} assessed · {collaboration['undecided']} undecided",
             "prioritisation":    f"{prioritisation}/15",
             "independence":      f"{independence}/15 (chases:{chase_count}, asks:{help_requests})",
             "pushback_judgment": f"{pushback}/10",

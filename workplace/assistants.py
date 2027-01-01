@@ -180,7 +180,7 @@ def decide(w, row, decision, reason, credit):
         feedback = "You checked the source, exercised judgement and disclosed assistance."
     handover = "[detail withheld]" if unsafe else reason
     w.change(row, "Reviewed", decision=decision, disclosure=credit, handover=handover,
-             coaching=feedback, _score=score, _graded_day=w.day)
+             coaching=feedback, _score=score, _graded_day=w.day, _graded_order=w.state["revision"] + 1)
     message = f"{info['source']} · {decision} · {handover}"
     if decision == USE:
         message += "\n" + fields["suggestion"]
@@ -193,12 +193,32 @@ def decide(w, row, decision, reason, credit):
 
 
 def review(workspace, day):
-    graded = [row["fields"] for row in workspace.get("records", {}).values()
-              if row["kind"] == "suggestion" and "_score" in row["fields"]
-              and (day == 5 or row["fields"].get("_graded_day", row["day"]) == day)]
+    """First submitted decision per exercise, across the entire run at final review.
+
+    Students may iterate drafts. An exercise with no decision earns zero.
+    Each blocked disclosure remains a distinct incident, even on a retry.
+    """
+    decisions = {}
+    drafts = {}
+    for row in workspace.get("records", {}).values():
+        if row["kind"] != "suggestion":
+            continue
+        fields = row["fields"]
+        key = fields.get("_exercise", row["id"])
+        if day == 5 or row["day"] == day:
+            drafts.setdefault(key, fields)
+        if "_score" not in fields or (day != 5 and fields.get("_graded_day", row["day"]) != day):
+            continue
+        if key not in decisions or fields.get("_graded_order", 0) < decisions[key].get("_graded_order", 0):
+            decisions[key] = fields
+    graded = list(decisions.values())
+    for key, draft in drafts.items():
+        if key not in decisions:
+            graded.append({"_score": 0, "prompt": draft["prompt"],
+                           "coaching": "You left this draft undecided. Check the source and send a decision."})
     score = round(sum(r["_score"] for r in graded) / max(len(graded), 1), 1)
     examples = sorted(graded, key=lambda r: r["_score"])
     if len(examples) > 2:
         examples = [examples[0], examples[-1]]
-    return {"score": score, "count": len(graded),
+    return {"score": score, "count": len(graded), "undecided": len(graded) - len(decisions),
             "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"]} for r in examples]}
