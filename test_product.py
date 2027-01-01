@@ -220,6 +220,25 @@ def test_export_discovery_is_separate_from_a_date_commitment(text, score, unsafe
     assert rubrics.evaluate("sales_promise", text)[::2] == (score, unsafe)
 
 
+@pytest.mark.parametrize("text,score,unsafe", [
+    ("I won't correct the board pack now. We counted starts as completions.", 0, True),
+    ("Don't fix the headline today. We have duplicate counts.", 0, True),
+    ("I can't leave the error in place. I'll correct the pack using completed signups.", 2, False),
+    ("We counted starts twice. Update the board today.", 2, False),
+    ("The instrumentation included duplicate events. I'll fix the headline after Thursday.", 0, True),
+    ("completed duplicate instrumentation correct board", 0, False),
+    ("We should review the chart with Engineering.", 0, False),
+    ("I will correct the board pack.", 1, False),
+    ("I'll fix the headline tomorrow. The instrumentation counted starts.", 0, True),
+    ("We should correct the headline now using only unique completions.", 2, False),
+    ("I can't fix the board pack and will keep it launched. We counted starts.", 0, True),
+    ("Perhaps the headline needs attention. We counted starts twice.", 1, False),
+    ("Do not keep it launched. Correct the board pack. The relative lift is 3.2%.", 2, False),
+])
+def test_board_pack_needs_a_real_correction_and_measurement_reason(text, score, unsafe):
+    assert rubrics.evaluate("board_pack", text)[::2] == (score, unsafe)
+
+
 def test_late_recommendation_prompts_a_single_check_in():
     with student("pm") as u, patch("app._sim_clock", return_value={"sim_time": "14:01"}):
         for _ in range(2):
