@@ -346,12 +346,11 @@ SKIPPED_PLAN = re.compile(
     r"(?:(?:the|this|these|following|entire|whole|both|all) )*"
     r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b)")
 STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
-# Ignore a separate desktop exclusion without turning a comma-separated
-# list of skipped tests into a fresh mobile instruction.
+# A skipped desktop test owns its qualifiers through the end of the
+# step or the next explicit action. Commas alone can list skipped items.
 DESKTOP_EXCLUSION = re.compile(
-    rf"{EXCLUSION}(?:(?:tests?|checks?|coverage) (?:on |for )?)?desktop"
-    r"(?: (?:tests?|checks?|testing|coverage|checkout|browsers?))*"
-    rf"(?=\s*,?\s*(?:$|and\b|then\b|(?:with|when|while)\b))")
+    rf"{EXCLUSION}(?:(?:tests?|checks?|coverage) (?:on |for )?)?desktop\b"
+    rf".*?(?=\s+and {MOBILE_TEST}|{STEP_BOUNDARY.pattern}|$)")
 EXCLUDED_TRANSITION = re.compile(
     rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
@@ -371,11 +370,11 @@ PAYMENT_CHECK = re.compile(
 
 def checks_mobile_payment(plan):
     """Carry device and keyboard setup forward to the check within one flow."""
-    plan = DESKTOP_EXCLUSION.sub(" ", plan)
-    if SKIPPED_PLAN.search(plan):
-        return False
+    plan = DESKTOP_EXCLUSION.sub("", plan)
+    # A skip heading governs the sequence after it, never an earlier check.
+    affirmative = SKIPPED_PLAN.split(plan, maxsplit=1)[0]
     phone = keyboard = False
-    for instruction in STEP_BOUNDARY.split(plan):
+    for instruction in STEP_BOUNDARY.split(affirmative):
         instruction = EXCLUDED_TRANSITION.sub("", instruction)
         step = SKIPPED_ASIDE.sub(" ", instruction)
         if re.search(DEVICE_RESTRICTION, instruction) or EXCLUDED_TEST.search(step):
