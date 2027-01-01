@@ -956,7 +956,8 @@ def export_decision(rule, text):
         # Split coordinated actions, but keep objects that share one verb together
         # (“offer discovery and a delivery date” still commits a date).
         for step in re.split(rf"\b(?:and|or)\s+(?!{SHARED_DATE})", clause):
-            step = step.strip()
+            # A delivery workaround is a discovery option. Preserve any explicit date after it.
+            step = re.sub(r"\bdelivery[ -](?=workarounds?\b)", "", step.strip())
             alternative = re.search(rule.evidence, step)
             if alternative:
                 prefix = re.sub(r"(?:offer|schedule|arrange|do) (?:a )?$", "", step[:alternative.start()])
