@@ -215,6 +215,8 @@ def assessment():
                     "Check invoice; I am paying tax £270 despite the personal allowance.",
                     "For this invoice my employer reported £275 income tax.",
                     "My payslip shows a £100 income tax credit.",
+                    "Compare actual gross £2400 with and without a hypothetical tax credit.",
+                    "Compare net £1800 with a hypothetical tax allowance.",
                     "Reconcile this invoice, the employer reported £275 in income tax.",
                     "Check this invoice and why I paid tax £270",
                     "Compare gross £2300 from my payroll with the invoice",

@@ -253,8 +253,9 @@ def pay_context(row, label, *, income_tax=False):
             return True
         if TAX_RULE.search(source):
             return False
-    if (re.search(r"\btax (?:credits?|allowances?|relief)\b", source) and TAX_EXAMPLE.search(source)
-            and not re.search(r"\b(?:my|our|me|their|his|her|[\w-]+'s|payroll)\b", source)):
+    if (label == "tax" and re.search(r"\btax (?:credits?|allowances?|relief)\b", source)
+            and TAX_EXAMPLE.search(source)
+            and not re.search(r"\b(?:my|our|me|their|his|her|[\w-]+'s|payroll|actual|real)\b", source)):
         return False
     if ACCOUNTING.search(source) or TRANSACTION_TAX.search(source):
         return False
