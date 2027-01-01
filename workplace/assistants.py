@@ -90,19 +90,17 @@ PAY_INTERVAL = (
     r"|(?:hourly|daily|weekly|fortnightly|monthly|quarterly|annually|yearly|p[awm])"
     r"(?! (?:summary|report|statement|notice|breakdown|schedule|review|update|heading|extract)\b))\b"
 )
+# Whether following a date or a tax label, amounts with explicit units
+# take precedence over calendar years. Only inspect the same row.
+PAY_UNITS = rf"[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})"
 # Tokenise currency first. A following month (or the verb "may") cannot
 # turn a monetary value into a calendar day. Keep row boundaries intact.
 DATED_VALUE = re.compile(
     rf"(?P<money>{MONEY.pattern})|"
     r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
-    # A spaced dash separates columns. A recurrence unit belongs to
-    # a monetary amount, even if that amount also looks like a year.
-    # In a compact date the final separator explicitly introduces the
-    # year. Only a whitespace-separated value might start a pay column.
-    r"(?:[./-]'?(?:\d{4}|\d{2})\b(?![.,]\d)"
-    r"|,? +'?(?:\d{4}|\d{2})\b"
-    rf"(?![.,]\d|[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})))?"
+    r"(?:(?:,? +|[./-])'?(?:\d{4}|\d{2})\b"
+    rf"(?![.,]\d|{PAY_UNITS}))?"
     r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
 
@@ -160,13 +158,13 @@ def private_line(label, before, after, amount, preceding):
         context = row
     else:
         context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
-    if not preceding and not amount["unit"]:
+    if not preceding and not amount["unit"] and not re.match(PAY_UNITS, after[amount.end():]):
         suffix = after[amount.end():]
         # Exclude numeric dates and fiscal years, but retain recurring
         # amounts such as "270/month" for the normal source checks.
         if re.match(r"\s*(?:payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
             return False
-        if YEAR.fullmatch(amount["number"]) and label == "tax" and not re.match(PAY_INTERVAL, suffix.lstrip()):
+        if YEAR.fullmatch(amount["number"]) and label == "tax":
             return False
     if re.search(r"\bmy\s+$", before):
         return True
