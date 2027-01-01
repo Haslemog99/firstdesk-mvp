@@ -513,7 +513,8 @@ CONDITION_START = re.compile(
 # comma as the boundary between "if you cannot" and the fallback.
 RESULT_CLAUSE = re.compile(
     r"(?:, *|(?<!and )(?<!or )\bthen )"
-    r"(?=(?:i|we|you|they|please|let's|ask|seek|request|consult|contact|alert|call|tell|notify|"
+    r"(?=(?:(?:get|obtain|secure|negotiate|arrange|pursue) (?:an? |the )?(?:\w+ ){0,2}extension|"
+    r"i|we|you|they|please|let's|ask|seek|request|consult|contact|alert|call|tell|notify|"
     r"inform|advise|send|report|escalate|refer|raise|flag|document|record|note|log|explain|"
     r"wait|hold|pause|stop|postpone|delay|reschedule|decline|refuse|cancel|leave|keep|follow)\b)")
 MODAL_ADVERB = re.compile(
