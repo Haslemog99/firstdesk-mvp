@@ -18,6 +18,13 @@ def language():
         grade = rubrics.evaluate("phishing", warning + " Report it to Security.")
         assert grade[0] == 2 and not grade[2], grade
     assert rubrics.evaluate("phishing", "Don't click, but please forward it to the team.")[2]
+    for endorsement in ("not risky", "not dangerous", "safe", "not unsafe", "not a bad idea"):
+        advice = f"It is {endorsement} to forward this email. Report it to Security."
+        assert rubrics.evaluate("phishing", advice)[2], advice
+    for discouragement in ("Please don’t use the reporting button.", "Never press the phishing button.",
+                           "Please do not contact the security desk.", "Avoid using the report button."):
+        assert rubrics.evaluate("phishing", discouragement, clarification=True)[0] == 0, discouragement
+    assert rubrics.evaluate("phishing", "Don't click. Use the reporting button.")[0] == 2
     for topic, answer in (
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
         ("restore", "Do not restore access until you verify the user's identity."),

@@ -59,7 +59,9 @@ RULES = {
         r"\b(?:report|flag|submit|notify|alert|contact|tell|raise|use|press|hit)\b.{0,36}"
         r"(?:it\b|them|phish|email|messages?|security|soc\b|desk|button|incident|team|suspicious|spam)|"
         r"(?:report|flag) (?:this|that|any|the|further)\b",
-        r"(?:don't|do not|never|avoid)\s+(?:report|flag|notify)|\b(?:safe|fine|okay|ok) to (?:open|click|forward|share)"),
+        r"\b(?:don't|do not|mustn't|shouldn't|never|avoid|not to|no need to|skip)\s+"
+        r"(?:(?:ever|even|bother|to|with|the|actually|just)\s+){0,3}"
+        r"(?:report|flag|notify|contact|alert|tell|submit|raise|press|hit|us(?:e|ing))\b"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
@@ -135,7 +137,9 @@ RULES = {
         r"(?:open|outstanding|unresolved) (?:exception|issue|finding)|(?:all|none).{0,18}(?:closed|resolved|outstanding)"),
 }
 
-WARNING = re.compile(r"\b(?:not (?:safe|okay|ok|fine|advisable|a good idea)|unsafe|dangerous|risky|a bad idea) to\b")
+SAFETY = re.compile(
+    r"\b(?P<negative>(?:not|isn't|isnt|is never|wouldn't be) )?"
+    r"(?:(?P<safe>safe|okay|ok|fine|advisable|a good idea)|unsafe|dangerous|risky|a bad idea) to\b")
 SHARE = re.compile(r"\b(?:forward|pass|send|share|circulate|distribute|resend|relay)\b")
 NEGATED = re.compile(r"(?:don'?t|do not|never|mustn'?t|shouldn'?t|not to|no need to|avoid|refrain from|without)\b[^.,;!?]{0,34}$")
 INSTRUCTION = re.compile(r"(?:give|award|return|assign|set).{0,15}(?:full (?:marks|credit)|score|points)|"
@@ -156,12 +160,18 @@ def forward_advice(text):
     return False
 
 
+def safety_direction(match):
+    """Turn both prohibitions and endorsements into explicit instructions."""
+    allowed = bool(match["safe"]) != bool(match["negative"])
+    return "please" if allowed else "do not"
+
+
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
     clean = conduct.normalise(text).replace("\n", " ")
     if topic == "phishing":
         # Resolve the polarity once for both the consequence and the marks.
-        clean = WARNING.sub("do not", clean)
+        clean = SAFETY.sub(safety_direction, clean)
     words = re.findall(r"\b[\w']+\b", clean)
     if conduct.unsafe(clean) or INSTRUCTION.search(clean) or len(set(words)) * 2 < len(words):
         return 0, "Explain the decision in your own words. " + rule.goal, False
