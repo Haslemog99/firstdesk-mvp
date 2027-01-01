@@ -186,6 +186,8 @@ def assessment():
                  "Tax withheld on your wages below the personal allowance:\n1. Explain this heading",
                  "PAYE deducted from my wages\n1) Explain this heading",
                  "PAYE withheld:\n  2. Describe how this is calculated\n  3. Give a worked example.",
+                 "PAYE deducted from my wages:\n1. How should a student understand deductions on a monthly payslip "
+                 "when a new tax year starts partway through the period?\n2. Which team can explain them?",
                  "PAYE withheld:\n  2. Describe how this is calculated",
                  "Tax withheld on your wages below the personal allowance:\n1. Explain the term.",
                  "What is the tax £0 on wages below the tax-free allowance?",
