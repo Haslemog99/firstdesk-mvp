@@ -59,7 +59,8 @@ TAX_EXAMPLE = re.compile(
     r"(?:(?:the|a|this|uk|british|standard|current|annual|statutory|basic|national) ){0,5}" + TAX_RULE.pattern)
 FICTIONAL_WORKER = re.compile(
     r"\b(?:hypothetical|fictional|imaginary|made-up|example|illustrative|fictitious|sample) "
-    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?)\b(?:'s)?")
+    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?|"
+    r"(?:worked )?(?:examples?|scenarios?|cases?))\b(?:'s)?|\bworked example\b")
 TAX_OWNER = re.compile(
     r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
