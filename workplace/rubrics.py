@@ -510,21 +510,31 @@ CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
 # A result must offer an alternative to signing. A second instruction
 # to notify someone or file paperwork can follow an unsafe signature.
-REFERRAL = (
+SIGNING_REFERRAL = (
     r"(?:consult|ask|contact|speak to|check with|seek advice from|refer (?:it |this )?to) "
     r"(?:(?:our|the|your) )?(?:legal|security|manager|director|counsel|compliance)(?: team)?"
     r"(?: for (?:advice|guidance|approval|help))?")
 RESULT_SUBJECT = r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
+# Match the whole alternative, including its object. Holding an invoice
+# or extending a delivery date does not postpone the signature.
+SIGNING_TARGET = r"(?:(?:the |our )?(?:signing|signature|contract|agreement)|signing (?:it|the (?:contract|agreement)))"
+REVIEW_WAIT = (
+    r"(?:for|until|pending) (?:the )?(?:(?:security|legal)(?: team)?"
+    r"(?: (?:checks?|approval|clearance|review|sign[ -]?off))?|clearance|approval|checks?)"
+    r"(?: (?:clears?|approves?|pass(?:es)?|is complete|is granted))?")
 SIGNING_ALTERNATIVE = (
-    r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
-    r"[^,;.?!]{0,65}\b(?:extension|more time|extra time|later deadline|postponement)|"
-    r"(?:document|record|log|report|flag|explain)\b[^,;.?!]{0,40}\b(?:delay|hold|blocker)|"
-    r"escalate|wait|hold|pause|stop|postpone|delay|decline|refuse|cancel)\b")
+    r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)"
+    r"(?: (?:the )?(?:vendor|supplier|manager|legal|security|them))?(?: for)?"
+    r" (?:an? |the )?(?:(?:deadline|signing|signature) )?(?:extension|more time|extra time|later deadline|postponement)|"
+    r"(?:document|record|log|report|flag|explain) (?:the |a )?(?:signing |signature )?(?:delay|hold|blocker)|"
+    r"escalate(?: (?:it|this|the delay))?(?: to (?:our |the )?(?:manager|director|legal|security))?|"
+    rf"(?:wait|hold(?: off)?|pause|stop|postpone|delay|decline|refuse|cancel)"
+    rf"(?: (?:on |to )?(?:{SIGNING_TARGET}|sign))?(?: {REVIEW_WAIT})?)")
 INTERRUPTED_CONDITION = re.compile(
     r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
-    rf"(?:(?:instead,? {RESULT_SUBJECT}|{RESULT_SUBJECT}instead,? )"
-    rf"(?:{SIGNING_ALTERNATIVE}|{REFERRAL}(?=\s*(?:[,;.?!]|$)))|"
-    rf"{RESULT_SUBJECT}(?:{SIGNING_ALTERNATIVE}|{REFERRAL} instead(?=\s*(?:[,;.?!]|$))))")
+    rf"(?:(?:instead,? {RESULT_SUBJECT}|{RESULT_SUBJECT}instead,? )(?:{SIGNING_ALTERNATIVE}|{SIGNING_REFERRAL})|"
+    rf"{RESULT_SUBJECT}(?:{SIGNING_ALTERNATIVE}(?: instead)?|{SIGNING_REFERRAL} instead))"
+    r"(?=\s*(?:[,;.?!]|$))")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
     r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
