@@ -305,12 +305,7 @@ def recovery(w, row, data):
            choice("prevention", "Retrospective action", ("Increase traffic", ACTION, "Test on desktop only")),
            memo("summary", "How will you test mobile checkout with the keyboard open before the next pilot?"))
 def close(w, row, rate, prevention, summary):
-    lesson = " ".join(summary.casefold().replace("’", "'").split())
-    require(re.search(r"\b(?:mobile|phone|small screens?|small viewports?)\b", lesson)
-            and re.search(r"\bkeyboard\b", lesson)
-            and re.search(r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
-                          r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b", lesson)
-            and not re.search(r"\b(?:never|skip|don't|not|won't|avoid)\s+(?:test|check|verify|include|replay)\b", lesson),
+    require(mobile_check(summary),
             "Describe a check for the mobile payment step with the keyboard open.")
     report = w.get("FUN-52")
     sample = report["fields"]
@@ -327,3 +322,23 @@ def close(w, row, rate, prevention, summary):
            body=f"Hold the launch. Use three-step checkout while GR-74 is open. Mobile conversion recovered to {actual}%.")
     w.change(row, "Paused · verified", recovery_pct=actual)
     w.finish(row, "Paused the pilot with approval, confirmed recovery, notified Support and Marketing and filed GR-75.")
+
+
+MOBILE_DEVICE = r"\b(?:mobile|phones?|small screens?|small viewports?)\b"
+MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
+
+
+def mobile_check(summary):
+    """The test, device and keyboard must belong to the same affirmative instruction."""
+    lesson = summary.casefold().replace("’", "'")
+    if re.search(rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
+                 rf"(?:(?:the|on|a|testing|checking) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE})", lesson):
+        return False
+    # Keep a heading with its answer, preserving boundaries between independent steps.
+    lesson = re.sub(r":\s+", ": ", lesson)
+    for step in re.split(r"[.!?;\n]|\b(?:but|however|instead)\b", lesson):
+        if (re.search(MOBILE_DEVICE, step) and re.search(r"\bkeyboard\b", step)
+                and re.search(MOBILE_TEST + r".{1,90}\b(?:keyboard|payment|checkout|confirm|button|conversion|completion)\b",
+                              step) and not re.search(r"\b(?:desktop only|only (?:on )?desktop)\b", step)):
+            return True
+    return False

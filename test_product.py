@@ -146,6 +146,17 @@ def launch(u):
     u.submit("FLAG-52")
 
 
+@pytest.mark.parametrize("lesson,valid", [
+    ("Test:\nMobile checkout with the keyboard open.", True),
+    ("Test desktop checkout only.\nExclude mobile with the keyboard open.", False),
+    ("Test checkout with the keyboard open on desktop only, not mobile.", False),
+    ("Test on desktop.\nMobile keyboard covers the pay button.", False),
+    ("On mobile, verify the payment button remains visible with the keyboard open.", True),
+])
+def test_mobile_lesson_needs_a_single_actionable_check(lesson, valid):
+    assert delivery.mobile_check(lesson) is valid
+
+
 def test_product_week():
     with student("pm") as u, student("pm") as peer:
         cmd = u.command(record_id="EXP-51", version=u.row("EXP-51")["version"],
