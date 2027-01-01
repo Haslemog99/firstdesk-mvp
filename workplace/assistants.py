@@ -110,6 +110,8 @@ CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 CURRENCY_NAME = r"(?:pounds?|dollars?|euros?|gbp|usd|eur)\b"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
+ILLUSTRATIVE_AMOUNT = re.compile(
+    rf"\b(?:hypothetical|fictional|illustrative|example|imaginary) (?:{MONEY.pattern} )?(?:income )?$")
 FIELD_SEPARATOR = r"(?:[:=#|–—−+-]\s*)?"
 VALUE = re.compile(
     rf"\s*{FIELD_SEPARATOR}"
@@ -256,10 +258,6 @@ def pay_context(row, label, *, income_tax=False):
             return True
         if TAX_RULE.search(source):
             return False
-    if (label == "tax" and re.search(r"\btax (?:credits?|allowances?|relief)\b", source)
-            and TAX_EXAMPLE.search(source)
-            and not re.search(r"\b(?:my|our|me|their|his|her|[\w-]+'s|payroll|actual|real)\b", source)):
-        return False
     if ACCOUNTING.search(source) or TRANSACTION_TAX.search(source):
         return False
     if re.search(r"\bpayroll\b", source):
@@ -318,6 +316,12 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             return bool(pay and not HEADING.search(before) and (pay["link"] == "from" or personal))
     if re.search(r"\bmy\s+$", before):
         return True
+    # Bind the example to this value, not to another figure or a reference
+    # to the actual rules used to calculate a fictional tax credit.
+    if (label in ("gross", "net") or label == "tax" and re.match(r" (?:credits?|allowances?|relief)\b", source_field)):
+        if (ILLUSTRATIVE_AMOUNT.search(before) and not STATEMENT.search(row)
+                and not re.search(r"\b(?:my|our|me|their|his|her|[\w-]+'s|payroll)\b", row)):
+            return False
     income_tax = label == "tax" and bool(re.search(r"\bincome[ -]+$", before))
     for source in (context, row, *reversed(headings)):
         private = pay_context(source, label, income_tax=income_tax)
