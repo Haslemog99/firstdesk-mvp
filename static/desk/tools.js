@@ -127,7 +127,7 @@ function _attHtml(e){
   const atts=e&&e.attachments||[];
   if(!atts.length)return '';
   return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid #edebe9">'+atts.map(function(a,i){
-    return '<button type="button" class="ss" style="margin:0 8px 8px 0" onclick="openAtt('+i+')">📎 '+esc(a.title||'Attachment')+'</button>';
+    return '<button type="button" class="ss" style="margin:0 8px 8px 0" data-click="openAtt" data-arg="'+i+'">📎 '+esc(a.title||'Attachment')+'</button>';
   }).join('')+'</div>';
 }
 async function openAtt(i){
@@ -146,7 +146,7 @@ async function openCiPanel(){
     document.getElementById('ciTitle').textContent=(d.title||'CI')+' · #'+(d.run||'');
     document.getElementById('ciSum').textContent=d.summary||'';
     const runs=d.runs||[];
-    document.getElementById('ciRuns').innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse">'+(runs.map(r=>'<tr><td style="padding:4px 0">#'+r.id+'</td><td style="padding:4px 0;color:'+(r.result==='fail'?'#a4262c':'#0e7a0d')+'">'+(r.result||'')+'</td><td style="padding:4px 0;color:#605e5c">'+esc(r.note||'')+'</td></tr>').join(''))+'</table>';
+    document.getElementById('ciRuns').innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse">'+(runs.map(r=>'<tr><td style="padding:4px 0">#'+esc(r.id)+'</td><td style="padding:4px 0;color:'+(r.result==='fail'?'#a4262c':'#0e7a0d')+'">'+esc(r.result||'')+'</td><td style="padding:4px 0;color:#605e5c">'+esc(r.note||'')+'</td></tr>').join(''))+'</table>';
   }catch(e){}
 }
 // Open the legacy #w-tool window (always show, no toggle), switch to a tab,
@@ -157,29 +157,29 @@ function openToolTab(tab){
   if(!w.classList.contains('active')){w.classList.add('active','win-max');fw('tool')}
   // Highlight the matching tab inside #toolTabs
   const tabs=document.querySelectorAll('#toolTabs .tp-tab');
-  tabs.forEach(el=>{el.classList.toggle('on',(el.getAttribute('onclick')||'').indexOf("'"+tab+"'")!==-1)});
+  tabs.forEach(el=>{el.classList.toggle('on',el.dataset.arg === tab)});
   loadTool(tab);
 }
 const _SAGE_TYPES=['bank','ledger','tb','pnl','bs','journals','invoices'];
 const _SAGE_LABELS={bank:'Bank Statement',ledger:'General Ledger',tb:'Trial Balance',pnl:'Profit & Loss',bs:'Balance Sheet',journals:'Journal Entries',invoices:'Accounts Receivable'};
-function _applySageMode(type){const tp=document.querySelector('#w-tool .tp');if(!tp)return;const isAcc=cc==='accountant'&&_SAGE_TYPES.indexOf(type)!==-1;if(!isAcc){tp.classList.remove('sage-mode');const rb=tp.querySelector('.sage-ribbon');if(rb)rb.remove();const fb=tp.querySelector('.sage-fbar');if(fb)fb.remove();const sb=tp.querySelector('.sage-statusbar');if(sb)sb.remove();return}tp.classList.add('sage-mode');let rb=tp.querySelector('.sage-ribbon');const tabs=_SAGE_TYPES.map(t=>'<div class="sg-tab '+(t===type?'on':'')+'" onclick="loadTool(\''+t+'\')">'+esc(_SAGE_LABELS[t])+'</div>').join('');const now=new Date();const period=now.toLocaleString('en-GB',{month:'short',year:'numeric'});const ribbonHTML='<div class="sg-logo">Tallyline Accounts</div><div class="sg-tabs">'+tabs+'</div><div class="sg-spacer"></div><div class="sg-meta">Company: Apex Financial · '+esc(period)+'</div>';if(!rb){rb=document.createElement('div');rb.className='sage-ribbon';tp.insertBefore(rb,tp.firstChild)}rb.innerHTML=ribbonHTML;let fb=tp.querySelector('.sage-fbar');const fbarHTML='<span class="nb" id="sgCell">A1</span><span class="fx">ƒx</span><div class="fxin" id="sgFxin">—</div>';if(!fb){fb=document.createElement('div');fb.className='sage-fbar';const body=tp.querySelector('.tp-body');if(body)tp.insertBefore(fb,body);else tp.appendChild(fb)}fb.innerHTML=fbarHTML;let sb=tp.querySelector('.sage-statusbar');const sbarHTML='<span>Ready</span><span>Sheet: '+esc(_SAGE_LABELS[type])+'</span><div class="sp"></div><span>Average: —</span><span>Count: <span id="sgCount">0</span></span><span>Sum: <span id="sgSum">£0.00</span></span><div class="zm"><span class="zb" title="Zoom out">−</span><span>100%</span><span class="zb" title="Zoom in">+</span></div>';if(!sb){sb=document.createElement('div');sb.className='sage-statusbar';tp.appendChild(sb)}sb.innerHTML=sbarHTML;setTimeout(_sageWireCells,40);const tbl=document.getElementById('toolTable');if(tbl&&!tbl._sageObs){const mo=new MutationObserver(()=>setTimeout(_sageWireCells,10));mo.observe(tbl,{childList:true,subtree:true});tbl._sageObs=mo}}
+function _applySageMode(type){const tp=document.querySelector('#w-tool .tp');if(!tp)return;const isAcc=cc==='accountant'&&_SAGE_TYPES.indexOf(type)!==-1;if(!isAcc){tp.classList.remove('sage-mode');const rb=tp.querySelector('.sage-ribbon');if(rb)rb.remove();const fb=tp.querySelector('.sage-fbar');if(fb)fb.remove();const sb=tp.querySelector('.sage-statusbar');if(sb)sb.remove();return}tp.classList.add('sage-mode');let rb=tp.querySelector('.sage-ribbon');const tabs=_SAGE_TYPES.map(t=>'<div role="button" tabindex="0" class="sg-tab '+(t===type?'on':'')+'" data-click="loadTool" data-arg="'+esc(t)+'">'+esc(_SAGE_LABELS[t])+'</div>').join('');const now=new Date();const period=now.toLocaleString('en-GB',{month:'short',year:'numeric'});const ribbonHTML='<div class="sg-logo">Tallyline Accounts</div><div class="sg-tabs">'+tabs+'</div><div class="sg-spacer"></div><div class="sg-meta">Company: Apex Financial · '+esc(period)+'</div>';if(!rb){rb=document.createElement('div');rb.className='sage-ribbon';tp.insertBefore(rb,tp.firstChild)}rb.innerHTML=ribbonHTML;let fb=tp.querySelector('.sage-fbar');const fbarHTML='<span class="nb" id="sgCell">A1</span><span class="fx">ƒx</span><div class="fxin" id="sgFxin">—</div>';if(!fb){fb=document.createElement('div');fb.className='sage-fbar';const body=tp.querySelector('.tp-body');if(body)tp.insertBefore(fb,body);else tp.appendChild(fb)}fb.innerHTML=fbarHTML;let sb=tp.querySelector('.sage-statusbar');const sbarHTML='<span>Ready</span><span>Sheet: '+esc(_SAGE_LABELS[type])+'</span><div class="sp"></div><span>Average: —</span><span>Count: <span id="sgCount">0</span></span><span>Sum: <span id="sgSum">£0.00</span></span><div class="zm"><span class="zb" title="Zoom out">−</span><span>100%</span><span class="zb" title="Zoom in">+</span></div>';if(!sb){sb=document.createElement('div');sb.className='sage-statusbar';tp.appendChild(sb)}sb.innerHTML=sbarHTML;setTimeout(_sageWireCells,40);const tbl=document.getElementById('toolTable');if(tbl&&!tbl._sageObs){const mo=new MutationObserver(()=>setTimeout(_sageWireCells,10));mo.observe(tbl,{childList:true,subtree:true});tbl._sageObs=mo}}
 function _colLetter(i){let s='';i+=1;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s}
 function _sageWireCells(){const tbl=document.getElementById('toolTable');if(!tbl)return;const cellEl=document.getElementById('sgCell');const fxEl=document.getElementById('sgFxin');const cntEl=document.getElementById('sgCount');const sumEl=document.getElementById('sgSum');tbl.querySelectorAll('tbody td').forEach((td,k)=>{td.onclick=function(){tbl.querySelectorAll('td.sel').forEach(s=>s.classList.remove('sel'));td.classList.add('sel');const tr=td.parentElement;const cells=Array.from(tr.children);const colIdx=cells.indexOf(td);const rows=Array.from(tbl.querySelectorAll('tbody tr'));const rowIdx=rows.indexOf(tr);const isRn=td.classList.contains('rn');const col=isRn?'#':_colLetter(Math.max(0,colIdx-(cells[0]&&cells[0].classList.contains('rn')?1:0)));if(cellEl)cellEl.textContent=col+(rowIdx+1);if(fxEl){let v=td.textContent.trim();if(td.classList.contains('am')&&/^[£$€]/.test(v))v='=VALUE("'+v+'")';fxEl.textContent=v||'(empty)'}const sels=tbl.querySelectorAll('td.am.sel,td.sel.am');if(cntEl)cntEl.textContent=String(sels.length||1);if(sumEl){let s=0;sels.forEach(s2=>{const n=parseFloat((s2.textContent||'').replace(/[^0-9.\-]/g,''));if(!isNaN(n))s+=n});if(td.classList.contains('am')&&!sels.length){const n=parseFloat((td.textContent||'').replace(/[^0-9.\-]/g,''));if(!isNaN(n))s=n}sumEl.textContent='£'+s.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}}})}
-async function loadTool(type){if(window._lastTool&&window._lastTool!==type){try{fetch(A+'/api/track',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.getItem(TKEY)||'')},body:JSON.stringify({kind:'tool_switch',ref:type})}).catch(()=>{})}catch(e){}}window._lastTool=type;ct=type;document.querySelectorAll('.tp-tab').forEach(t=>t.classList.remove('on'));if(typeof event!=='undefined'&&event&&event.target&&event.target.classList&&event.target.classList.contains('tp-tab'))event.target.classList.add('on');else{document.querySelectorAll('#toolTabs .tp-tab').forEach(el=>{if((el.getAttribute('onclick')||'').indexOf("'"+type+"'")!==-1)el.classList.add('on')})}setActionBtn();
+async function loadTool(type){if(window._lastTool&&window._lastTool!==type){try{fetch(A+'/api/track',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.getItem(TKEY)||'')},body:JSON.stringify({kind:'tool_switch',ref:type})}).catch(()=>{})}catch(e){}}window._lastTool=type;ct=type;document.querySelectorAll('.tp-tab').forEach(t=>t.classList.remove('on'));if(typeof event!=='undefined'&&event&&event.target&&event.target.classList&&event.target.classList.contains('tp-tab'))event.target.classList.add('on');else{document.querySelectorAll('#toolTabs .tp-tab').forEach(el=>{if(el.dataset.arg === type)el.classList.add('on')})}setActionBtn();
 // If switching away from SIEM, restore the standard table layout
 if(type!=='siem'&&type!=='edr'){const _ss=document.getElementById('siemSummary');if(_ss){const _body=document.querySelector('#w-tool .tp-body');if(_body)_body.innerHTML='<table class="tp-tbl" id="toolTable"></table>'}const _tp=document.querySelector('#w-tool .tp');if(_tp)_tp.classList.remove('siem-dark');}
 _applySageMode(type);
 const tbl=document.getElementById('toolTable');
-if(type==='bank'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.bank_statement)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody>'+d.bank_statement.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+r.dr.toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+r.cr.toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">£'+r.bal.toLocaleString('en-GB',{minimumFractionDigits:2})+'</td></tr>').join('')+'</tbody>'}
-else if(type==='ledger'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.general_ledger)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Acc</th><th>Description</th><th>Debit</th><th>Credit</th><th>Ref</th></tr></thead><tbody>'+d.general_ledger.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.acc)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+r.dr.toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+r.cr.toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+esc(r.ref)+'</td></tr>').join('')+'</tbody>'}
+if(type==='bank'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.bank_statement)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody>'+d.bank_statement.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+Number(r.dr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+Number(r.cr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">£'+Number(r.bal).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td></tr>').join('')+'</tbody>'}
+else if(type==='ledger'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.general_ledger)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Acc</th><th>Description</th><th>Debit</th><th>Credit</th><th>Ref</th></tr></thead><tbody>'+d.general_ledger.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.acc)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+Number(r.dr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+Number(r.cr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+esc(r.ref)+'</td></tr>').join('')+'</tbody>'}
 else if(type==='tb'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const tb=d.trial_balance||[];const period=d.period||'';let dT=0,cT=0;tb.forEach(r=>{dT+=Number(r.dr||0);cT+=Number(r.cr||0)});const fmt=v=>v?'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2}):'';tbl.innerHTML='<thead><tr><th colspan="4" style="background:#f3f4f6;text-align:left;font-weight:600;padding:10px">Trial Balance — '+esc(period)+'</th></tr><tr><th>Code</th><th>Account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+tb.map(r=>'<tr><td class="mono">'+esc(r.acc||'')+'</td><td>'+esc(r.name||'')+'</td><td class="am">'+fmt(r.dr)+'</td><td class="am">'+fmt(r.cr)+'</td></tr>').join('')+'<tr style="font-weight:700;background:#f9fafb;border-top:2px solid #111"><td></td><td>TOTAL</td><td class="am">'+fmt(dT)+'</td><td class="am">'+fmt(cT)+'</td></tr>'+(Math.abs(dT-cT)<0.01?'<tr><td colspan="4" style="text-align:right;color:#059669;font-size:11px;padding:6px">✓ Trial balance balances</td></tr>':'<tr><td colspan="4" style="text-align:right;color:#dc2626;font-size:11px;padding:6px">⚠ Imbalance: '+fmt(Math.abs(dT-cT))+'</td></tr>')+'</tbody>'}
 else if(type==='pnl'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const p=d.pnl||{};const fmt=v=>'£'+Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2});const rev=p.revenue||[];const exp=p.expenses||[];tbl.innerHTML='<thead><tr><th colspan="3" style="background:#f3f4f6;text-align:left;font-weight:600;padding:10px">Profit &amp; Loss — '+esc(p.period||d.period||'')+'</th></tr></thead><tbody>'+'<tr style="background:#eef2ff;font-weight:600"><td>REVENUE</td><td></td><td class="am"></td></tr>'+rev.map(l=>'<tr><td class="mono" style="padding-left:20px">'+esc(l.acc||'')+'</td><td>'+esc(l.name||'')+'</td><td class="am">'+fmt(l.amount)+'</td></tr>').join('')+'<tr style="border-top:1px solid #d1d5db;font-weight:600"><td colspan="2">Total Revenue</td><td class="am">'+fmt(p.revenue_total||0)+'</td></tr>'+'<tr style="background:#fef3c7;font-weight:600"><td>EXPENSES</td><td></td><td class="am"></td></tr>'+exp.map(l=>'<tr><td class="mono" style="padding-left:20px">'+esc(l.acc||'')+'</td><td>'+esc(l.name||'')+'</td><td class="am">('+fmt(l.amount)+')</td></tr>').join('')+'<tr style="border-top:1px solid #d1d5db;font-weight:600"><td colspan="2">Total Expenses</td><td class="am">('+fmt(p.expenses_total||0)+')</td></tr>'+'<tr style="border-top:2px solid #111;font-weight:700;background:#ecfdf5"><td colspan="2">NET PROFIT</td><td class="am">'+fmt(p.net_profit||0)+'</td></tr></tbody>'}
 else if(type==='bs'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const b=d.balance_sheet||{};const fmt=v=>'£'+Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2});const A_=b.assets||{};const L_=b.liabilities||{};const E_=b.equity||{};const aT=A_.total||0,lT=L_.total||0,eT=E_.total||0;const line=l=>'<tr><td class="mono" style="padding-left:20px">'+esc(l.acc||'')+'</td><td>'+esc(l.name||'')+'</td><td class="am">'+fmt(l.amount)+'</td></tr>';let html='<thead><tr><th colspan="3" style="background:#f3f4f6;text-align:left;font-weight:600;padding:10px">Balance Sheet — as of '+esc(b.as_of||d.period||'')+'</th></tr></thead><tbody>';html+='<tr style="background:#dbeafe;font-weight:600"><td colspan="3">ASSETS</td></tr>';if((A_.current||[]).length){html+='<tr style="background:#eff6ff"><td colspan="3" style="padding-left:10px;font-style:italic">Current Assets</td></tr>'+A_.current.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Current Total</td><td class="am">'+fmt(A_.current_total||0)+'</td></tr>'}if((A_.fixed||[]).length){html+='<tr style="background:#eff6ff"><td colspan="3" style="padding-left:10px;font-style:italic">Fixed Assets</td></tr>'+A_.fixed.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Fixed Total</td><td class="am">'+fmt(A_.fixed_total||0)+'</td></tr>'}html+='<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL ASSETS</td><td class="am">'+fmt(aT)+'</td></tr>';html+='<tr style="background:#fee2e2;font-weight:600"><td colspan="3">LIABILITIES</td></tr>';if((L_.current||[]).length){html+='<tr style="background:#fef2f2"><td colspan="3" style="padding-left:10px;font-style:italic">Current Liabilities</td></tr>'+L_.current.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Current Total</td><td class="am">'+fmt(L_.current_total||0)+'</td></tr>'}if((L_.long_term||[]).length){html+='<tr style="background:#fef2f2"><td colspan="3" style="padding-left:10px;font-style:italic">Long-term Liabilities</td></tr>'+L_.long_term.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Long-term Total</td><td class="am">'+fmt(L_.long_term_total||0)+'</td></tr>'}html+='<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL LIABILITIES</td><td class="am">'+fmt(lT)+'</td></tr>';html+='<tr style="background:#dcfce7;font-weight:600"><td colspan="3">EQUITY</td></tr>'+(E_.items||[]).map(line).join('')+'<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL EQUITY</td><td class="am">'+fmt(eT)+'</td></tr>';html+='<tr style="border-top:2px solid #111;font-weight:700;background:#f9fafb"><td colspan="2">Liabilities + Equity</td><td class="am">'+fmt(b.total_liabilities_equity||(lT+eT))+'</td></tr>';html+=(Math.abs(aT-(lT+eT))<0.01?'<tr><td colspan="3" style="text-align:right;color:#059669;font-size:11px;padding:6px">✓ Balance sheet balances</td></tr>':'<tr><td colspan="3" style="text-align:right;color:#dc2626;font-size:11px;padding:6px">⚠ Out of balance by '+fmt(Math.abs(aT-(lT+eT)))+'</td></tr>');html+='</tbody>';tbl.innerHTML=html}
 else if(type==='journals'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const js=d.journal_entries||[];const fmt=v=>v?'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2}):'';if(!js.length){tbl.innerHTML='<thead><tr><th>Journal Entries</th></tr></thead><tbody><tr><td style="text-align:center;color:#999;padding:20px">No journal entries.</td></tr></tbody>';return}let html='<thead><tr><th>Journal</th><th>Date</th><th>Account</th><th>Narrative</th><th>Debit</th><th>Credit</th><th>Status</th></tr></thead><tbody>';js.forEach(j=>{const lines=j.lines||[];const flagged=j.status==='flagged';lines.forEach((ln,idx)=>{html+='<tr'+(idx===0?' style="border-top:2px solid #d1d5db"':'')+(flagged?' style="background:#fef9c3"':'')+'>'+'<td class="mono">'+(idx===0?'<b>'+esc(j.id||'')+'</b>'+(j.ref?'<div style="font-size:9.5px;color:#71717a">'+esc(j.ref)+'</div>':''):'')+'</td>'+'<td>'+(idx===0?esc(j.date||''):'')+'</td>'+'<td class="mono">'+esc(ln.acc||'')+(ln.name?' <span style="color:#71717a">'+esc(ln.name)+'</span>':'')+'</td>'+'<td>'+(idx===0?esc(j.narrative||j.narration||'')+(j.note?'<div style="font-size:10px;color:#b45309;font-style:italic">⚠ '+esc(j.note)+'</div>':''):'')+'</td>'+'<td class="am">'+fmt(ln.dr||0)+'</td>'+'<td class="am">'+fmt(ln.cr||0)+'</td>'+'<td>'+(idx===0?(flagged?'<span class="sev HIGH" style="font-size:9.5px">FLAGGED</span>':esc(j.status||'posted')):'')+'</td>'+'</tr>'})});html+='</tbody>';tbl.innerHTML=html}
-else if(type==='invoices'){const r=await fetch(A+'/api/invoices');const d=await r.json();tbl.innerHTML='<thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>PO</th><th>PO Amt</th><th>Status</th><th></th></tr></thead><tbody>'+d.invoices.map(i=>'<tr'+(i.status==='queried'?' style="background:#fff3cd"':'')+'><td>'+esc(i.id)+'</td><td>'+esc(i.client)+'</td><td class="am">£'+i.amount.toLocaleString('en-GB',{minimumFractionDigits:2})+'</td><td>'+esc(i.po||'')+'</td><td class="am">'+(i.po_amount?'£'+i.po_amount.toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+(i.status==='queried'?'⚠️ QUERIED':esc(i.status))+'</td><td>'+(i.status==='queried'?'<button onclick="oivm('+jsq(i.id)+')" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Resolve</button>':'')+'</td></tr>').join('')+'</tbody>'}
+else if(type==='invoices'){const r=await fetch(A+'/api/invoices');const d=await r.json();tbl.innerHTML='<thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>PO</th><th>PO Amt</th><th>Status</th><th></th></tr></thead><tbody>'+d.invoices.map(i=>'<tr'+(i.status==='queried'?' style="background:#fff3cd"':'')+'><td>'+esc(i.id)+'</td><td>'+esc(i.client)+'</td><td class="am">£'+Number(i.amount).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td><td>'+esc(i.po||'')+'</td><td class="am">'+(i.po_amount?'£'+Number(i.po_amount).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+(i.status==='queried'?'⚠️ QUERIED':esc(i.status))+'</td><td>'+(i.status==='queried'?'<button data-click="oivm" data-arg="'+esc(i.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Resolve</button>':'')+'</td></tr>').join('')+'</tbody>'}
 else if(type==='siem'){const r=await fetch(A+'/api/siem');const d=await r.json();renderSiem(d.alerts||[]);return}
 else if(type==='edr'){const r=await fetch(A+'/api/edr');const d=await r.json();renderEdr(d.hosts||[]);return}
-else if(type==='tickets'){const r=await fetch(A+'/api/jira');const d=await r.json();tbl.innerHTML='<thead><tr><th>ID</th><th>Type</th><th>Priority</th><th>Title</th><th>Assignee</th><th>Status</th><th>Source Alert</th><th></th></tr></thead><tbody>'+(d.tickets.length?d.tickets.map(t=>'<tr style="cursor:pointer" onclick="ojum('+jsq(t.id)+')"><td><b>'+esc(t.id)+'</b></td><td>'+esc(t.type||'')+'</td><td><span class="sev '+(t.priority||'MEDIUM')+'">'+(t.priority||'')+'</span></td><td>'+esc(t.title)+'</td><td>'+esc(t.assignee||'')+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.source_alert||'—')+'</td><td><button onclick="event.stopPropagation();ojum('+jsq(t.id)+')" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td></tr>').join(''):'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">No cases yet — escalating an alert from the queue opens a case.</td></tr>')+'</tbody>'}
+else if(type==='tickets'){const r=await fetch(A+'/api/jira');const d=await r.json();tbl.innerHTML='<thead><tr><th>ID</th><th>Type</th><th>Priority</th><th>Title</th><th>Assignee</th><th>Status</th><th>Source Alert</th><th></th></tr></thead><tbody>'+(d.tickets.length?d.tickets.map(t=>'<tr style="cursor:pointer" data-click="ojum" data-arg="'+esc(t.id)+'"><td><b>'+esc(t.id)+'</b></td><td>'+esc(t.type||'')+'</td><td><span class="sev ' + esc(t.priority || 'MEDIUM') + '">' + esc(t.priority || '') + '</span></td><td>'+esc(t.title)+'</td><td>'+esc(t.assignee||'')+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.source_alert||'—')+'</td><td><button data-click="ojum" data-arg="'+esc(t.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td></tr>').join(''):'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">No cases yet — escalating an alert from the queue opens a case.</td></tr>')+'</tbody>'}
 else if(type==='jira'){const r=await fetch(A+'/api/jira');const d=await r.json();_jiraTickets=d.tickets||[];renderJira(_jiraTickets)}
 else if(type==='campaigns'){const r=await fetch(A+'/api/campaigns');const d=await r.json();_campaigns=d.campaigns||[];renderCampaigns(_campaigns)}
 else if(type==='abtests'){const r=await fetch(A+'/api/campaigns');const d=await r.json();_campaigns=d.campaigns||[];renderAbTests(_campaigns)}
@@ -224,7 +224,7 @@ function _siemSummaryHTML(alerts){
     +'<div class="sev-count resolved">RES <span class="n">'+count.RESOLVED+'</span></div>'
     +'<span class="sla-warning '+slaCls+'">'+slaTxt+'</span>';
 }
-function _fmtTime(ts){if(!ts)return '—';try{const d=new Date(ts);return d.toISOString().slice(11,16)+' UTC'}catch(e){return ts}}
+function _fmtTime(ts){if(!ts)return '—';try{const d=new Date(ts);return d.toISOString().slice(11,16)+' UTC'}catch(e){return esc(ts)}}
 function _siemSparkline(alerts){
   // 24 hourly buckets ending at the most-recent alert (or now). Colour-graded
   // by relative intensity. Inline SVG — no Chart.js dependency.
@@ -281,10 +281,10 @@ function renderSiem(alerts){
     const conf=Math.max(0,Math.min(100,Number(a.confidence||0)));
     const mitre=a.mitre_technique?('<span class="mitre-pill" title="'+esc(a.mitre_name||'')+'">'+esc(a.mitre_technique)+'</span>'):'—';
     const srcDst=esc((a.src_ip||'—')+(a.src_host?' ('+a.src_host+')':''))+' → '+esc((a.dst_ip||'—')+(a.dst_geo&&a.dst_geo!=='-'?' ('+a.dst_geo+')':''));
-    return '<tr class="alert-row" data-id="'+esc(a.id)+'" data-related="'+esc((a.related_alerts||[]).join(','))+'" onclick="osd('+jsq(a.id)+')">'
+    return '<tr class="alert-row" data-id="'+esc(a.id)+'" data-related="'+esc((a.related_alerts||[]).join(','))+'" data-click="osd" data-arg="'+esc(a.id)+'">'
       +'<td class="mono">'+esc(a.id)+'</td>'
       +'<td>'+_fmtTime(a.timestamp)+'</td>'
-      +'<td><span class="sev '+sev+'">'+sev+'</span></td>'
+      +'<td><span class="sev '+esc(sev)+'">'+esc(sev)+'</span></td>'
       +'<td><span class="conf-bar"><i style="width:'+conf+'%"></i></span>'+conf+'</td>'
       +'<td>'+esc(a.source||'—')+(a.source_detail?'<div style="font-size:9.5px;color:#71717a">'+esc(a.source_detail)+'</div>':'')+'</td>'
       +'<td><div style="font-weight:600">'+esc(a.title||'')+'</div><div style="font-size:10px;color:#71717a">'+esc((a.description||a.details||'').slice(0,90))+'</div></td>'
@@ -297,7 +297,7 @@ function renderSiem(alerts){
   }).join('');
   body.innerHTML='<div class="siem-summary" id="siemSummary"><b style="font-size:10.5px;letter-spacing:0.07em;text-transform:uppercase;opacity:0.65;margin-right:6px">Alert Queue — Tier 1</b>'+_siemSummaryHTML(alerts)+_siemSparkline(alerts)+'</div>'
     +'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl" id="toolTable"><thead><tr>'
-    +'<th>ID</th><th style="cursor:pointer" onclick="_siemSortBy(\'time\')" title="Sort by time">'+_bgTip('alerts','TIME','Time')+_arr('time')+'</th><th style="cursor:pointer" onclick="_siemSortBy(\'sev\')" title="Sort by severity">'+_bgTip('alerts','SEV','Sev')+_arr('sev')+'</th><th>Conf</th><th>'+_bgTip('alerts','SOURCE','Source')+'</th><th>'+_bgTip('alerts','TITLE','Title')+'</th><th>Src → Dst</th><th>Asset</th><th>MITRE</th><th>SLA</th><th>'+_bgTip('alerts','STATUS','Status')+'</th>'
+    +'<th>ID</th><th role="button" tabindex="0" style="cursor:pointer" data-click="_siemSortBy" data-arg="time" title="Sort by time">'+_bgTip('alerts','TIME','Time')+_arr('time')+'</th><th role="button" tabindex="0" style="cursor:pointer" data-click="_siemSortBy" data-arg="sev" title="Sort by severity">'+_bgTip('alerts','SEV','Sev')+_arr('sev')+'</th><th>Conf</th><th>'+_bgTip('alerts','SOURCE','Source')+'</th><th>'+_bgTip('alerts','TITLE','Title')+'</th><th>Src → Dst</th><th>Asset</th><th>MITRE</th><th>SLA</th><th>'+_bgTip('alerts','STATUS','Status')+'</th>'
     +'</tr></thead><tbody>'+(rows||'<tr><td colspan="11" style="text-align:center;color:#999;padding:20px">No alerts</td></tr>')+'</tbody></table></div>';
 }
 // ── EDR console: host-centric endpoint telemetry (standalone tab) ──
@@ -348,8 +348,8 @@ function renderEdr(hosts){
     +'<span class="edr-legend"><span class="edr-tl amber"></span>'+cnt.amber+' review</span>'
     +'<span class="edr-legend"><span class="edr-tl green"></span>'+cnt.green+' clear</span>'
     +'<span class="edr-sub">'+hosts.length+' host'+(hosts.length===1?'':'s')+' · '+totDet+' detection'+(totDet===1?'':'s')+'</span>'
-    +'<button class="edr-xall" onclick="_edrExpandAll(true)">Expand all</button>'
-    +'<button class="edr-xall" onclick="_edrExpandAll(false)">Collapse all</button>'
+    +'<button class="edr-xall" data-click="_edrExpandAll" data-arg="true">Expand all</button>'
+    +'<button class="edr-xall" data-click="_edrExpandAll" data-arg="false">Collapse all</button>'
     +'</div>';
   hosts.forEach((h,hi)=>{
     const hl=health[hi];
@@ -358,27 +358,27 @@ function renderEdr(hosts){
     // green/contained hosts start collapsed so attention lands on red/amber.
     const startCollapsed=hl.lvl==='green';
     html+='<div class="edr-host-card rail-'+hl.lvl+(startCollapsed?' collapsed':'')+'">'
-      +'<div class="edr-host-head" onclick="_edrToggleHost(this)">'
+      +'<div role="button" tabindex="0" class="edr-host-head" data-click="_edrToggleHost">'
         +'<span class="edr-chev">▾</span>'
         +'<span class="edr-tl '+hl.lvl+'" title="'+esc(hl.txt)+'"></span>'
         +'<span class="edr-host-name">'+esc(h.hostname)+'</span>'
         +'<span class="edr-health '+hl.lvl+'">'+esc(hl.txt)+'</span>'
-        +'<span class="sev '+worst+'">'+esc(worst)+'</span>'
+        +'<span class="sev '+esc(worst)+'">'+esc(worst)+'</span>'
         +(h.os?'<span class="edr-os">'+esc(h.os)+'</span>':'')+(h.sensor?'<span class="src-pill">'+esc(h.sensor)+'</span>':'')
         +(h.affected_users&&h.affected_users.length?'<span class="edr-host-user">'+esc(h.affected_users.join(', '))+'</span>':'')
         +'<span class="edr-host-count">'+h.detections.length+' det</span>'
-        +(contained?'<span class="sd-vpill st-closed">🔒 Isolated</span>':'<button class="edr-iso-btn" onclick="event.stopPropagation();_containHostConsole('+jsq(h.detections[0].id)+','+jsq(h.hostname)+')">🔒 Isolate</button>')
+        +(contained?'<span class="sd-vpill st-closed">🔒 Isolated</span>':'<button class="edr-iso-btn" data-click="_containHostConsole" data-arg="'+esc(h.detections[0].id)+'" data-item="'+esc(h.hostname)+'">🔒 Isolate</button>')
         +'</div><div class="edr-host-body">';
     h.detections.forEach(d=>{
       const sev=(d.severity||'LOW').toUpperCase();
       html+='<div class="edr-det collapsed">'
-        +'<div class="edr-det-head" onclick="_edrToggleDet(this)">'
+        +'<div role="button" tabindex="0" class="edr-det-head" data-click="_edrToggleDet">'
           +'<span class="edr-chev">▸</span>'
-          +'<span class="sev '+sev+'">'+esc(d.severity_label||d.severity||'')+'</span>'
+          +'<span class="sev '+esc(sev)+'">'+esc(d.severity_label||d.severity||'')+'</span>'
           +'<span class="edr-det-title">'+esc(d.rule_name||d.title||d.id)+'</span>'
           +'<span class="edr-det-chain">'+esc(_edrChain(d.edr_telemetry)||'—')+'</span>'
           +(d.verdict?'<span class="sd-vpill vd-'+(d.verdict==='True Positive'?'tp':'fp')+'">'+esc(d.verdict)+'</span>':'')
-          +'<a class="edr-open" onclick="event.stopPropagation();osd('+jsq(d.id)+')" title="Open full alert">Open ↗</a>'
+          +'<a role="button" tabindex="0" class="edr-open" data-click="osd" data-arg="'+esc(d.id)+'" title="Open full alert">Open ↗</a>'
         +'</div>'
         +'<div class="edr-det-body"><div class="edr-det-meta">'+esc(d.alert_id||d.id)+' · '+esc((d.event_time||'').replace('T',' ').replace('Z',''))+(d.day?' · Day '+d.day:'')+'</div>'+_edrProcTreeHTML(d.edr_telemetry)+'</div>'
       +'</div>';
@@ -409,7 +409,7 @@ function _sdTab(el,name){
 function _siemTimelineHTML(a){
   // Synthesise a chronological event list from what we know about the alert.
   const events=[];
-  if(a.timestamp){events.push({ts:a.timestamp,cls:'detect',title:'Alert detected by '+(a.source||'SIEM'),body:esc(a.title||'')})}
+  if(a.timestamp){events.push({ts:a.timestamp,cls:'detect',title:'Alert detected by '+esc(a.source||'SIEM'),body:esc(a.title||'')})}
   (a.related_alerts||[]).forEach(rid=>{
     const r=_siemAlerts.find(x=>x.id===rid);
     if(r&&r.timestamp){events.push({ts:r.timestamp,cls:'detect',title:'Correlated alert '+esc(rid),body:esc(r.title||'')})}
@@ -469,7 +469,7 @@ function _edrPane(a){
     +'</tbody></table></div></div>'):'';
   const isolate=(hs==='contained')
     ?'<div class="edr-actions"><span class="sd-vpill st-closed">🔒 Host isolated from the network</span></div>'
-    :'<div class="edr-actions"><button class="sd-act escalate" onclick="_containHost('+jsq(a.id)+')">🔒 Isolate Host</button></div>';
+    :'<div class="edr-actions"><button class="sd-act escalate" data-click="_containHost" data-arg="'+esc(a.id)+'">🔒 Isolate Host</button></div>';
   return head+tree+net+files+isolate;
 }
 async function _containHost(id){
@@ -483,7 +483,7 @@ async function _containHost(id){
     (d.effects||[]).forEach((ef,ix)=>setTimeout(()=>showPhysicsToast(ef),400+ix*700));
     if(d.effects&&d.effects.length&&typeof _refreshAfterPhysics==='function')_refreshAfterPhysics(d.effects);
     osd(id); // re-render drawer: badge flips, button becomes the isolated pill
-    const p=document.querySelector('#sdContent .sd-tab[onclick*="edr"]');if(p)_sdTab(p,'edr');
+    const p=document.querySelector('#sdContent .sd-tab[data-arg="edr"]');if(p)_sdTab(p,'edr');
   }catch(e){toast('Isolate failed: '+((e&&e.message)||''),'error')}
 }
 function osd(id){
@@ -496,7 +496,7 @@ function osd(id){
   const conf=Math.max(0,Math.min(100,Number(a.confidence||0)));
   const isResolved=a.status&&a.status!=='open';
   const fp=a.false_positive_indicators?('<div class="sd-section"><h4>False Positive Indicators</h4><div class="sd-fp">'+esc(a.false_positive_indicators)+'</div></div>'):'';
-  const related=(a.related_alerts||[]).length?('<div class="sd-section"><h4>Related Alerts</h4><div class="sd-related">'+(a.related_alerts||[]).map(rid=>'<a onclick="osd('+jsq(rid)+')">'+esc(rid)+' →</a>').join('')+'</div></div>'):'';
+  const related=(a.related_alerts||[]).length?('<div class="sd-section"><h4>Related Alerts</h4><div class="sd-related">'+(a.related_alerts||[]).map(rid=>'<a role="button" tabindex="0" data-click="osd" data-arg="'+esc(rid)+'">'+esc(rid)+' →</a>').join('')+'</div></div>'):'';
   const _stWord={escalate:'Escalated to Tier 2 (True Positive)',resolve:'Closed — False Positive',investigate:'Under investigation (ownership taken)'};
   const banner=isResolved?('<div class="sd-banner '+(a.status==='resolve'?'ok':'bad')+'">Already triaged: <b>'+esc(_stWord[a.status]||a.status)+'</b></div>'):'';
   // Tab 1 — Details. SOC-grade card: field grid + MITRE tags + trigger callout.
@@ -524,7 +524,7 @@ function osd(id){
     +fld('Hostname',esc(a.hostname||a.src_host||'—'),true)
     +fld('Affected User',esc(a.affected_user||a.src_user||'—'),true)
     +fld('Log Source',esc(a.log_source||((a.source_detail||a.source||'—'))))
-    +fld('Device Action',da?'<span class="sd-vpill da-'+da.toLowerCase()+'">'+esc(da)+'</span>':'—')
+    +fld('Device Action',da?'<span class="sd-vpill da-'+esc(da.toLowerCase())+'">'+esc(da)+'</span>':'—')
     +fld('Verdict','<span class="sd-vpill '+vdCls+'">'+esc(vd||'Not set')+'</span>')
     +fld('Confidence','<span class="conf-bar"><i style="width:'+conf+'%"></i></span> '+conf+'/100')
     +fld('Threat Intel — IP Reputation',esc(a.ip_reputation||a.dst_reputation||'No threat intel match'),false,true)
@@ -548,17 +548,17 @@ function osd(id){
   const edrPane=hasEdr?_edrPane(a):'';
   document.getElementById('sdContent').innerHTML=
     '<div class="sd-head"><h3 class="sd-rulename">'+esc(a.rule_name||a.title||'')+'</h3>'
-      +'<span class="sev '+sev+'">'+esc(a.severity_label||sev)+'</span>'
+      +'<span class="sev '+esc(sev)+'">'+esc(a.severity_label||sev)+'</span>'
       +'<span class="sd-vpill '+stCls+'">'+esc(stLbl)+'</span>'
       +'<span class="src-pill">'+esc(a.log_source||((a.source||'')+(a.source_detail?' · '+a.source_detail:'')))+'</span>'
       +'<span class="sla-pill '+sla.cls+'">'+sla.label+'</span></div>'
     +'<div class="sd-subhead"><span>'+esc(a.alert_id||a.id)+'</span>'+(a.detection_time?'<span>detected '+esc(a.detection_time)+'</span>':'')+(a.title&&a.rule_name&&a.title!==a.rule_name?'<span>'+esc(a.title)+'</span>':'')+(a.owned_at&&!isResolved?'<span class="sd-vpill st-inprog" id="sdMttr">⏱ …</span>':'')+'</div>'
     +'<div class="sd-tabs">'
-      +'<div class="sd-tab on" onclick="_sdTab(this,\'details\')">Details</div>'
-      +'<div class="sd-tab" onclick="_sdTab(this,\'log\')">Raw Log</div>'
-      +'<div class="sd-tab" onclick="_sdTab(this,\'playbook\')">Playbook</div>'
-      +'<div class="sd-tab" onclick="_sdTab(this,\'timeline\')">Timeline</div>'
-      +(hasEdr?'<div class="sd-tab" onclick="_sdTab(this,\'edr\')">EDR</div>':'')
+      +'<div role="button" tabindex="0" class="sd-tab on" data-click="_sdTab" data-arg="details">Details</div>'
+      +'<div role="button" tabindex="0" class="sd-tab" data-click="_sdTab" data-arg="log">Raw Log</div>'
+      +'<div role="button" tabindex="0" class="sd-tab" data-click="_sdTab" data-arg="playbook">Playbook</div>'
+      +'<div role="button" tabindex="0" class="sd-tab" data-click="_sdTab" data-arg="timeline">Timeline</div>'
+      +(hasEdr?'<div role="button" tabindex="0" class="sd-tab" data-click="_sdTab" data-arg="edr">EDR</div>':'')
     +'</div>'
     +'<div class="sd-tab-pane on" data-pane="details">'+detailsPane+'</div>'
     +'<div class="sd-tab-pane" data-pane="log">'+logPane+'</div>'
@@ -566,18 +566,18 @@ function osd(id){
     +'<div class="sd-tab-pane" data-pane="timeline">'+tlPane+'</div>'
     +(hasEdr?'<div class="sd-tab-pane" data-pane="edr">'+edrPane+'</div>':'')
     +(isResolved?'':'<div class="sd-actions">'
-      +(a.owned_at?'':'<button class="sd-act invest" onclick="_doTriage('+jsq(a.id)+',\'investigate\')">⌕ Take Ownership</button>')
-      +'<button class="sd-act escalate" onclick="_showVerdict('+jsq(a.id)+',\'escalate\')">⚠ Escalate to Tier 2</button>'
-      +'<button class="sd-act resolve" onclick="_showVerdict('+jsq(a.id)+',\'resolve\')">✓ Close — False Positive</button>'
+      +(a.owned_at?'':'<button class="sd-act invest" data-click="_doTriage" data-arg="'+esc(a.id)+'" data-item="investigate">⌕ Take Ownership</button>')
+      +'<button class="sd-act escalate" data-click="_showVerdict" data-arg="'+esc(a.id)+'" data-item="escalate">⚠ Escalate to Tier 2</button>'
+      +'<button class="sd-act resolve" data-click="_showVerdict" data-arg="'+esc(a.id)+'" data-item="resolve">✓ Close — False Positive</button>'
       +'</div>'
       +'<div id="sdVerdictPanel" class="sd-section sd-verdict" style="display:none">'
         +'<h4>Documented Verdict</h4>'
         +'<div class="sd-vrow"><label>Verdict</label><select id="sdVerdict"><option>True Positive</option><option>False Positive</option><option>Benign True Positive</option></select></div>'
         +'<div class="sd-vrow"><label>Rationale</label><textarea id="sdRationale" placeholder="Required — what evidence supports this verdict? (min 20 chars)"></textarea></div>'
         +'<div class="sd-vrow"><label>IOCs</label><input id="sdIocs" placeholder="Comma-separated — IPs, hashes, domains observed (defanged)"></div>'
-        +'<div class="sd-vbtns"><button class="cc" onclick="document.getElementById(\'sdVerdictPanel\').style.display=\'none\'">Cancel</button><button class="ss" id="sdVerdictGo" onclick="_doTriage('+jsq(a.id)+',document.getElementById(\'sdVerdictPanel\').dataset.action)">Confirm</button></div>'
+        +'<div class="sd-vbtns"><button class="cc" data-click="hideVerdict">Cancel</button><button class="ss" id="sdVerdictGo" data-click="submitVerdict" data-arg="'+esc(a.id)+'">Confirm</button></div>'
       +'</div>')
-    +'<div class="sd-section"><h4>Analyst Notes</h4><div class="sd-note"><textarea id="sdNote" placeholder="What did you find / why this action?">'+esc(a.analyst_notes||'')+'</textarea><button onclick="_saveNote('+jsq(a.id)+')">Save</button></div></div>';
+    +'<div class="sd-section"><h4>Analyst Notes</h4><div class="sd-note"><textarea id="sdNote" placeholder="What did you find / why this action?">'+esc(a.analyst_notes||'')+'</textarea><button data-click="_saveNote" data-arg="'+esc(a.id)+'">Save</button></div></div>';
   const sd=document.getElementById('sd');
   sd.classList.add('on');sd.classList.add('siem-dark-modal');openModalA11y('sd');
   if(window._sdMttrTimer){clearInterval(window._sdMttrTimer);window._sdMttrTimer=null}
@@ -654,15 +654,15 @@ function renderJira(tickets){
     const labels=(t.labels||[]).map(l=>'<span class="mitre-pill">'+esc(l)+'</span>').join(' ');
     const prCnt=(t.linked_prs||[]).length;const cmCnt=(t.comments||[]).length;
     const blocked=(t.status==='blocked')?' style="background:#fef2f2"':'';
-    return '<tr class="alert-row"'+blocked+' onclick="ojd('+jsq(t.id)+')">'
+    return '<tr class="alert-row"'+blocked+' data-click="ojd" data-arg="'+esc(t.id)+'">'
       +'<td class="mono"><b>'+esc(t.id)+'</b><div style="font-size:9.5px;color:#71717a">'+esc(t.type||'')+(t.sprint?' · '+esc(t.sprint):'')+'</div></td>'
-      +'<td><span class="sev '+pri+'">'+pri+'</span></td>'
+      +'<td><span class="sev '+esc(pri)+'">'+esc(pri)+'</span></td>'
       +'<td><div style="font-weight:600">'+esc(t.title||'')+'</div><div style="font-size:10px;color:#71717a">'+labels+'</div></td>'
       +'<td>'+esc(t.assignee||'unassigned')+'</td>'
       +'<td><span class="sla-pill '+(t.status==='blocked'?'crit':(t.status==='in_review'?'warn':'ok'))+'">'+esc((t.status||'').replace(/_/g,' '))+'</span></td>'
-      +'<td class="mono">'+(t.story_points!=null?t.story_points+'pt':'—')+'</td>'
+      +'<td class="mono">'+(t.story_points!=null?esc(t.story_points)+'pt':'—')+'</td>'
       +'<td>'+(prCnt?'<span style="color:#0078d4;font-weight:600">'+prCnt+' PR</span>':'—')+'<div style="font-size:10px;color:#71717a">'+cmCnt+' comments</div></td>'
-      +'<td><button onclick="event.stopPropagation();ojum('+jsq(t.id)+')" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td>'
+      +'<td><button data-click="ojum" data-arg="'+esc(t.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td>'
       +'</tr>';
   }).join('');
   body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl" id="toolTable"><thead><tr><th>ID</th><th>Pri</th><th>Title</th><th>Assignee</th><th>Status</th><th>Pts</th><th>Activity</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">No tickets</td></tr>')+'</tbody></table></div>';
@@ -674,15 +674,15 @@ function ojd(id){
   const prHTML=(t.linked_prs||[]).map(p=>'<div class="sd-row"><div class="k mono">'+esc(p.id)+'</div><div class="v"><b>'+esc(p.title)+'</b><div style="font-size:10px;color:#71717a">'+esc(p.branch||'')+' · '+esc(p.author||'')+(p.created?' · '+esc(p.created):'')+'</div><span class="sla-pill '+(p.status==='merged'?'ok':p.status==='draft'?'warn':'ok')+'">'+esc(p.status||'')+'</span> <span class="sla-pill '+ciCls(p.ci_status)+'">CI: '+esc(p.ci_status||'—')+'</span></div></div>').join('');
   const cmHTML=(t.comments||[]).map(c=>'<div class="sd-row"><div class="k">'+esc(c.author||'')+'<div style="font-size:10px;color:#71717a">'+esc(c.ts||'')+'</div></div><div class="v">'+esc(c.text||'').replace(/\n/g,'<br>')+'</div></div>').join('');
   const tr=t.test_results||{};
-  const trBlock=Object.keys(tr).length?('<div class="sd-section"><h4>Test Results</h4>'+Object.entries(tr).map(([k,v])=>{const tot=v.total||0,p=v.pass||0,f=v.fail||0,sk=v.skip||0;const pct=tot?Math.round(p/tot*100):0;return '<div class="sd-row"><div class="k">'+esc(k)+'</div><div class="v"><span class="conf-bar"><i style="width:'+pct+'%;background:'+(f>0?'#dc2626':'#10b981')+'"></i></span> '+p+'/'+tot+' pass'+(f>0?' · <b style="color:#dc2626">'+f+' fail</b>':'')+(sk>0?' · '+sk+' skip':'')+'</div></div>'}).join('')+'</div>'):'';
+  const trBlock=Object.keys(tr).length?('<div class="sd-section"><h4>Test Results</h4>'+Object.entries(tr).map(([k,v])=>{const tot=Number(v.total)||0,p=Number(v.pass)||0,f=Number(v.fail)||0,sk=Number(v.skip)||0;const pct=tot?Math.round(p/tot*100):0;return '<div class="sd-row"><div class="k">'+esc(k)+'</div><div class="v"><span class="conf-bar"><i style="width:'+pct+'%;background:'+(f>0?'#dc2626':'#10b981')+'"></i></span> '+p+'/'+tot+' pass'+(f>0?' · <b style="color:#dc2626">'+f+' fail</b>':'')+(sk>0?' · '+sk+' skip':'')+'</div></div>'}).join('')+'</div>'):'';
   const dh=t.deployment_history||[];
   const dhBlock=dh.length?('<div class="sd-section"><h4>Deployment History</h4>'+dh.map(d=>'<div class="sd-row"><div class="k mono">'+esc(d.env||'')+'</div><div class="v"><b>'+esc(d.version||'')+'</b> <span style="color:#71717a">'+esc(d.ts||'')+'</span> <span class="sla-pill '+(d.status==='passed'?'ok':d.status==='failed'?'crit':'warn')+'">'+esc(d.status||'')+'</span>'+(d.note?'<div style="font-size:10px;color:#71717a">'+esc(d.note)+'</div>':'')+'</div></div>').join('')+'</div>'):'';
   const repro=t.steps_to_reproduce?('<div class="sd-section"><h4>Steps to Reproduce</h4><pre class="sd-log">'+esc(t.steps_to_reproduce)+'</pre>'+(t.expected||t.actual?'<div class="sd-row"><div class="k">Expected</div><div class="v">'+esc(t.expected||'—')+'</div></div><div class="sd-row"><div class="k">Actual</div><div class="v">'+esc(t.actual||'—')+'</div></div>':'')+(t.root_cause?'<div class="sd-row"><div class="k">Root Cause</div><div class="v">'+esc(t.root_cause)+'</div></div>':'')+'</div>'):'';
   document.getElementById('jdContent').innerHTML=
-    '<div class="sd-head"><h3>'+esc(t.id)+' — '+esc(t.title||'')+'</h3><span class="sev '+pri+'">'+pri+'</span><span class="src-pill">'+esc(t.type||'')+'</span><span class="sla-pill '+(t.status==='blocked'?'crit':(t.status==='in_review'?'warn':'ok'))+'">'+esc((t.status||'').replace(/_/g,' '))+'</span></div>'
+    '<div class="sd-head"><h3>'+esc(t.id)+' — '+esc(t.title||'')+'</h3><span class="sev '+esc(pri)+'">'+esc(pri)+'</span><span class="src-pill">'+esc(t.type||'')+'</span><span class="sla-pill '+(t.status==='blocked'?'crit':(t.status==='in_review'?'warn':'ok'))+'">'+esc((t.status||'').replace(/_/g,' '))+'</span></div>'
     +'<div class="sd-row"><div class="k">Reporter</div><div class="v">'+esc(t.reporter||'—')+'</div></div>'
     +'<div class="sd-row"><div class="k">Assignee</div><div class="v">'+esc(t.assignee||'—')+'</div></div>'
-    +'<div class="sd-row"><div class="k">Sprint</div><div class="v">'+esc(t.sprint||'—')+(t.story_points!=null?' · '+t.story_points+' pts':'')+'</div></div>'
+    +'<div class="sd-row"><div class="k">Sprint</div><div class="v">'+esc(t.sprint||'—')+(t.story_points!=null?' · '+esc(t.story_points)+' pts':'')+'</div></div>'
     +(t.component?'<div class="sd-row"><div class="k">Component</div><div class="v mono">'+esc(t.component)+'</div></div>':'')
     +((t.labels||[]).length?'<div class="sd-row"><div class="k">Labels</div><div class="v">'+(t.labels||[]).map(l=>'<span class="mitre-pill">'+esc(l)+'</span>').join(' ')+'</div></div>':'')
     +(t.blocked_by?'<div class="sd-row"><div class="k">Blocked by</div><div class="v" style="color:#dc2626">'+esc(t.blocked_by)+'</div></div>':'')
@@ -691,21 +691,21 @@ function ojd(id){
     +(prHTML?'<div class="sd-section"><h4>Linked PRs ('+ (t.linked_prs||[]).length+')</h4>'+prHTML+'</div>':'')
     +trBlock+dhBlock
     +(cmHTML?'<div class="sd-section"><h4>Comments ('+(t.comments||[]).length+')</h4>'+cmHTML+'</div>':'')
-    +'<div class="sd-actions"><button class="sd-act invest" onclick="cjd();ojum('+jsq(t.id)+')">✎ Update Ticket</button></div>';
+    +'<div class="sd-actions"><button class="sd-act invest" data-click="editTicket" data-arg="'+esc(t.id)+'">✎ Update Ticket</button></div>';
   document.getElementById('jd').classList.add('on');openModalA11y('jd');
 }
 function cjd(){document.getElementById('jd').classList.remove('on');closeModalA11y('jd')}
 // ── Marketing: campaigns / A/B / calendar ────────────────────────
 let _campaigns=[];
-function _fmtNum(n){if(n==null||n==='')return '—';if(typeof n==='string')return n;if(n>=1e6)return (n/1e6).toFixed(2)+'M';if(n>=1e3)return (n/1e3).toFixed(1)+'k';return n.toLocaleString()}
-function _fmtPct(n){if(n==null||n==='')return '—';if(typeof n==='string'&&n.endsWith('%'))return n;return Number(n).toFixed(2)+'%'}
+function _fmtNum(n){if(n==null||n==='')return '—';if(typeof n==='string')return esc(n);if(n>=1e6)return (n/1e6).toFixed(2)+'M';if(n>=1e3)return (n/1e3).toFixed(1)+'k';return Number(n).toLocaleString()}
+function _fmtPct(n){if(n==null||n==='')return '—';if(typeof n==='string'&&n.endsWith('%'))return esc(n);return Number(n).toFixed(2)+'%'}
 function _fmtMoney(n){if(n==null||n==='')return '—';return '£'+Number(n).toLocaleString('en-GB',{maximumFractionDigits:0})}
 function renderCampaigns(camps){
   const body=document.querySelector('#w-tool .tp-body');if(!body)return;
   // summary
   const counts={in_progress:0,scheduled:0,completed:0,paused:0,draft:0};
   let totSpend=0,totBudget=0,totConv=0;
-  camps.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;totSpend+=c.spend||0;totBudget+=c.budget||0;totConv+=(c.metrics||{}).conversions||0});
+  camps.forEach(c=>{counts[c.status]=(counts[c.status]||0)+1;totSpend+=c.spend||0;totBudget+=c.budget||0;totConv+=Number((c.metrics||{}).conversions)||0});
   const summary='<div class="siem-summary">'
     +'<div class="sev-count critical">LIVE <span class="n">'+(counts.in_progress||0)+'</span></div>'
     +'<div class="sev-count high">SCHED <span class="n">'+(counts.scheduled||0)+'</span></div>'
@@ -717,7 +717,7 @@ function renderCampaigns(camps){
     const flag=c.approval_status==='flagged';
     const rowStyle=flag?' style="background:#fef2f2"':'';
     const cnt=(c.ab_tests||[]).length;
-    return '<tr class="alert-row"'+rowStyle+' onclick="ocd('+jsq(c.id)+')">'
+    return '<tr class="alert-row"'+rowStyle+' data-click="ocd" data-arg="'+esc(c.id)+'">'
       +'<td class="mono"><b>'+esc(c.id)+'</b></td>'
       +'<td><div style="font-weight:600">'+esc(c.name||'')+'</div><div style="font-size:10px;color:#71717a">'+esc(c.platform||'')+(c.tone?' · '+esc(c.tone):'')+'</div></td>'
       +'<td>'+(c.brand_colour?'<span style="display:inline-block;width:10px;height:10px;background:'+esc(c.brand_colour)+';border:1px solid #999;margin-right:4px;vertical-align:middle"></span><span class="mono">'+esc(c.brand_colour)+'</span>':'—')+'</td>'
@@ -727,7 +727,7 @@ function renderCampaigns(camps){
       +'<td class="am">'+(m.cpa?_fmtMoney(m.cpa):'—')+'</td>'
       +'<td class="am">'+(m.roas!=null?Number(m.roas).toFixed(1)+'x':'—')+'</td>'
       +'<td class="am">'+_fmtMoney(c.spend||0)+(c.budget?'<div style="font-size:9.5px;color:#71717a">/ '+_fmtMoney(c.budget)+'</div>':'')+'</td>'
-      +'<td>'+(cnt?'<span class="mitre-pill">'+cnt+' A/B</span>':'')+'<button onclick="event.stopPropagation();ocum('+jsq(c.id)+')" style="margin-left:4px;background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td>'
+      +'<td>'+(cnt?'<span class="mitre-pill">'+cnt+' A/B</span>':'')+'<button data-click="ocum" data-arg="'+esc(c.id)+'" style="margin-left:4px;background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td>'
       +'</tr>';
   }).join('');
   body.innerHTML=summary+'<div style="overflow:auto;max-height:calc(100% - 40px)"><table class="siem-tbl" id="toolTable"><thead><tr><th>ID</th><th>Campaign</th><th>Brand</th><th>Status</th><th>Impressions</th><th>CTR</th><th>CPA</th><th>ROAS</th><th>Spend</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="10" style="text-align:center;color:#999;padding:20px">No campaigns</td></tr>')+'</tbody></table></div>';
@@ -808,6 +808,6 @@ function ocd(id){
     +'</div>'
     +(ab?'<div class="sd-section"><h4>A/B Variants ('+(c.ab_tests||[]).length+')</h4>'+ab+'</div>':'')
     +(cb?'<div class="sd-section"><h4>Creator Briefs</h4>'+cb+'</div>':'')
-    +'<div class="sd-actions"><button class="sd-act invest" onclick="cjd();ocum('+jsq(c.id)+')">✎ Update Campaign</button></div>';
+    +'<div class="sd-actions"><button class="sd-act invest" data-click="editCampaign" data-arg="'+esc(c.id)+'">✎ Update Campaign</button></div>';
   document.getElementById('jd').classList.add('on');openModalA11y('jd');
 }

@@ -19,6 +19,7 @@ os.environ.setdefault("FIREWORKS_API_KEY", "test")
 import httpx
 from fastapi import HTTPException
 
+import re
 import app
 from scenario_engine import JobPosting, ScenarioExtractor
 from tool_dispatch import normalise_tool_spec
@@ -356,8 +357,13 @@ def test_tool_ids_and_queries_and_deletion():
         check(name in app._USER_DATA_COLS_BY_SIM_ID and name in app._USER_DATA_COLS_BY_USER_ID,
               f"account deletion removes {name}")
     check("analytics_col" in app._USER_DATA_COLS_BY_USER_ID, "account deletion removes analytics")
-    html = open("static/index.html").read()
-    check("function jsq(" in html and "&#39;" in html, "esc() covers quotes and jsq() exists")
+    html = "".join(open("static/" + path).read() for path in (
+        "index.html", "interview.html", "landing.html", "desk/shell.js", "desk/tools.js",
+        "desk/generic.js", "desk/interview.js", "desk/bindings.js"))
+    check("&#39;" in html and "&quot;" in html, "esc() covers both quotes in data attributes")
+    check(not re.search(r"\son\w+\s*=|<script>", html, re.I), "no executable inline handlers or blocks")
+    check("'unsafe-inline'" not in app._CSP.split("script-src ")[1].split(";")[0]
+          and "script-src-attr 'none'" in app._CSP, "CSP forbids inline script execution")
     check("${t.tool_id}" not in html and "'${t.tool_id}'" not in html,
           "tool_id is not interpolated raw into a handler")
 

@@ -64,7 +64,7 @@ function renderTable(t,b){
       const v=row[ci]==null?'':row[ci];const x=cellExp(ri,c);
       const cls=x?(x.done?'fixed':''):'';
       const tooltip=x?` title="Expected: ${esc(String(x.expected_value))}"`:'';
-      html+=`<td class="${cls}"${tooltip}><input value="${esc(String(v))}" data-row="${ri}" data-col="${esc(c)}" onchange="tgTableUpd(${jsq(t.tool_id)},this)" ${x&&x.done?'disabled':''}></td>`;
+      html+=`<td class="${cls}"${tooltip}><input value="${esc(String(v))}" data-row="${ri}" data-col="${esc(c)}" data-change="tgTableUpd" data-arg="${esc(t.tool_id)}" ${x&&x.done?'disabled':''}></td>`;
     });
     html+='</tr>';
   });
@@ -81,10 +81,10 @@ window.tgTableUpd=function(toolId,inp){
 function renderSQL(t,b){
   const d=t.data||{};
   const sch=(d.schema||[]).map(tab=>`<div class="t">${esc(tab.name)}</div>`+(tab.columns||[]).map(c=>`<div class="c">${esc(c.name)} <span style="color:#999">${esc(c.type)}</span></div>`).join('')).join('');
-  const ch=(d.challenges||[]).map(c=>`<div class="ch ${c.done?'done':''}">${esc(c.prompt)}${c.hint?` <span style="color:#999">— ${esc(c.hint)}</span>`:''} <b>(${c.points}pts)</b></div>`).join('');
+  const ch=(d.challenges||[]).map(c=>`<div class="ch ${c.done?'done':''}">${esc(c.prompt)}${c.hint?` <span style="color:#999">— ${esc(c.hint)}</span>`:''} <b>(${esc(c.points)}pts)</b></div>`).join('');
   b.innerHTML=`<div class="gt-sql"><div class="schema"><div style="font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:0.06em;color:#52525b;margin-bottom:6px">${esc(d.engine||'sql')}</div>${sch||'<div style="color:#999">no schema</div>'}</div>
   <div class="editor"><textarea id="gtSqlIn" placeholder="SELECT * FROM ...">${esc(((t.data||{}).last_query)||'')}</textarea>
-  <div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" onclick="tgSqlRun(${jsq(t.tool_id)})">Run query</button><span style="font-size:10px;color:#71717A">Read-only sandbox</span></div>
+  <div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" data-click="tgSqlRun" data-arg="${esc(t.tool_id)}">Run query</button><span style="font-size:10px;color:#71717A">Read-only sandbox</span></div>
   ${ch?`<div class="gt-section"><h4>Challenges</h4>${ch}</div>`:''}
   <div class="out" id="gtSqlOut">-- query output appears here --</div></div></div>`;
 }
@@ -105,7 +105,7 @@ function renderKanban(t,b){
     const kind=_kbColKind(c);
     const colCards=cards.filter(x=>x.column===c);
     const overWip=kind==='inprogress'&&colCards.length>wipLimit;
-    html+=`<div class="gt-kcol" data-col="${esc(c)}" data-col-kind="${kind}" ondragover="event.preventDefault();this.classList.add('gt-kcol-drop-target')" ondragleave="this.classList.remove('gt-kcol-drop-target')" ondrop="tgKanbanDrop(event,${jsq(t.tool_id)},${jsq(c)})"><h5><span>${esc(c)}</span><span class="ct">${colCards.length}</span>${overWip?'<span class="wip">⚠ WIP</span>':''}</h5>`;
+    html+=`<div class="gt-kcol" data-col="${esc(c)}" data-col-kind="${kind}" data-dragover="dragStyle" data-dragleave="dragStyle" data-drop="tgKanbanDrop" data-arg="${esc(t.tool_id)}" data-item="${esc(c)}"><h5><span>${esc(c)}</span><span class="ct">${colCards.length}</span>${overWip?'<span class="wip">⚠ WIP</span>':''}</h5>`;
     if(!colCards.length){html+='<div class="gt-kcol-empty">Drop cards here</div>'}
     colCards.forEach((card,idx)=>{
       const correct=card.expected_column&&card.column===card.expected_column;
@@ -113,7 +113,7 @@ function renderKanban(t,b){
       const isDone=kind==='done';
       const pts=card.story_points||card.points||card.sp;
       const owner=card.owner||card.assignee||card.assigned_to;
-      html+=`<div class="gt-kcard pri-${esc(pri)} ${isDone?'done':''}" draggable="true" ondragstart="tgKanbanDrag(event,${jsq(card.id)},this)" ondragend="this.classList.remove('dragging')">${correct?'<span class="ok" title="Correct column">✓</span>':''}<div class="row1"><div class="t">${esc(card.title||card.id)}</div>${pts?`<span class="sp" title="Story points">${esc(String(pts))}</span>`:''}</div>${card.desc?`<div class="d">${esc(card.desc)}</div>`:''}<div class="ftr">${pri?`<span class="pr ${esc(pri)}">${esc(pri)}</span>`:''}<span class="key">${esc(card._k)}</span>${owner?`<span class="as" title="${esc(owner)}">${esc(_kbInitials(owner))}</span>`:''}</div></div>`;
+      html+=`<div class="gt-kcard pri-${esc(pri)} ${isDone?'done':''}" draggable="true" data-dragstart="tgKanbanDrag" data-arg="${esc(card.id)}" data-dragend="dragStyle">${correct?'<span class="ok" title="Correct column">✓</span>':''}<div class="row1"><div class="t">${esc(card.title||card.id)}</div>${pts?`<span class="sp" title="Story points">${esc(String(pts))}</span>`:''}</div>${card.desc?`<div class="d">${esc(card.desc)}</div>`:''}<div class="ftr">${pri?`<span class="pr ${esc(pri)}">${esc(pri)}</span>`:''}<span class="key">${esc(card._k)}</span>${owner?`<span class="as" title="${esc(owner)}">${esc(_kbInitials(owner))}</span>`:''}</div></div>`;
     });
     html+='</div>';
   });
@@ -125,7 +125,7 @@ function renderDashboard(t,b){
   const d=t.data||{};
   const metrics=(d.metrics||[]).map(m=>`<div class="gt-metric"><div class="l">${esc(m.label||'')}</div><div class="v">${esc(String(m.value))}</div>${m.trend?`<div class="tr">${esc(m.trend)}</div>`:''}</div>`).join('');
   const chartHtml=(d.charts||[]).map(ch=>{const max=Math.max(1,...(ch.series||[]).map(s=>+s.value||0));return `<div class="chart"><h5>${esc(ch.title||'')}</h5>`+(ch.series||[]).map(s=>`<div class="row"><div class="lbl">${esc(s.label)}</div><div class="gt-bar" style="flex:1;width:${Math.round((+s.value||0)/max*100)}%;max-width:60%"></div><div class="val">${esc(String(s.value))}</div></div>`).join('')+'</div>'}).join('');
-  const qs=(d.questions||[]).map(q=>`<div class="gt-q ${q.done?'done':''}"><div class="pr">${esc(q.prompt)}${q.points?` <span style="color:#71717A;font-weight:500">(+${q.points}pts)</span>`:''}</div>${q.done?'<div style="font-size:10.5px;color:#16A34A">resolved</div>':`<form onsubmit="event.preventDefault();tgDashAns(${jsq(t.tool_id)},${jsq(q.id)},this)"><input placeholder="Your answer" required><button class="gt-btn pri" type="submit">Submit</button></form>`}</div>`).join('');
+  const qs=(d.questions||[]).map(q=>`<div class="gt-q ${q.done?'done':''}"><div class="pr">${esc(q.prompt)}${q.points?` <span style="color:#71717A;font-weight:500">(+${esc(q.points)}pts)</span>`:''}</div>${q.done?'<div style="font-size:10.5px;color:#16A34A">resolved</div>':`<form data-submit="tgDashAns" data-arg="${esc(t.tool_id)}" data-item="${esc(q.id)}"><input placeholder="Your answer" required><button class="gt-btn pri" type="submit">Submit</button></form>`}</div>`).join('');
   b.innerHTML=`<div class="gt-section"><div class="gt-dash">${metrics||'<div class="gt-empty">No metrics</div>'}</div></div>${chartHtml?`<div class="gt-section gt-charts">${chartHtml}</div>`:''}${qs?`<div class="gt-section"><h4>Questions</h4>${qs}</div>`:''}`;
 }
 window.tgDashAns=function(toolId,qid,form){const inp=form.querySelector('input');let v=inp.value;if(v!==''&&!isNaN(parseFloat(v))&&isFinite(v))v=parseFloat(v);gtAction(toolId,'answer_question',{question_id:qid,answer:v})}
@@ -134,7 +134,7 @@ function renderAlerts(t,b){
   let html='<div class="gt-alerts">';
   alerts.forEach(a=>{
     const done=a.status&&a.status!=='open';
-    html+=`<div class="a ${esc(a.severity||'')} ${done?'done':''}"><div class="meta"><span>${esc(a.severity||'')}</span><span>${esc(a.id)}</span><span style="margin-left:auto">${esc(a.status||'open')}</span></div><div class="ttl">${esc(a.title||'')}</div><div class="det">${esc((a.details||'').slice(0,240))}</div>${done?'':`<div class="acts"><button class="gt-btn" onclick="tgAlertAct(${jsq(t.tool_id)},${jsq(a.id)},'investigate')">Take Ownership</button><button class="gt-btn pri" onclick="tgAlertAct(${jsq(t.tool_id)},${jsq(a.id)},'escalate')">Escalate to Tier 2</button><button class="gt-btn danger" onclick="tgAlertAct(${jsq(t.tool_id)},${jsq(a.id)},'resolve')">Close — False Positive</button></div>`}</div>`;
+    html+=`<div class="a ${esc(a.severity||'')} ${done?'done':''}"><div class="meta"><span>${esc(a.severity||'')}</span><span>${esc(a.id)}</span><span style="margin-left:auto">${esc(a.status||'open')}</span></div><div class="ttl">${esc(a.title||'')}</div><div class="det">${esc((a.details||'').slice(0,240))}</div>${done?'':`<div class="acts"><button class="gt-btn" data-click="tgAlertAct" data-arg="${esc(t.tool_id)}" data-item="${esc(a.id)}" data-option="investigate">Take Ownership</button><button class="gt-btn pri" data-click="tgAlertAct" data-arg="${esc(t.tool_id)}" data-item="${esc(a.id)}" data-option="escalate">Escalate to Tier 2</button><button class="gt-btn danger" data-click="tgAlertAct" data-arg="${esc(t.tool_id)}" data-item="${esc(a.id)}" data-option="resolve">Close — False Positive</button></div>`}</div>`;
   });
   if(!alerts.length)html+='<div class="gt-empty">No alerts</div>';
   html+='</div>';b.innerHTML=html;
@@ -143,15 +143,15 @@ window.tgAlertAct=function(toolId,id,action){gtAction(toolId,'triage',{alert_id:
 function renderEditor(t,b){
   const d=t.data||{};const files=d.files||[];const cur=files.find(f=>f.name===t._activeFile)||files[0];
   if(!cur){b.innerHTML='<div class="gt-empty">No files</div>';return}
-  const fileList=files.map(f=>`<div class="f ${cur===f?'on':''}" onclick="tgEditorPick(${jsq(t.tool_id)},${jsq(f.name)})">${esc(f.name)}${f.readonly?' 🔒':''}</div>`).join('');
-  b.innerHTML=`<div class="gt-editor"><div class="files">${fileList}</div><div class="pane">${d.instructions?`<div class="ins">${esc(d.instructions)}</div>`:''}<textarea id="gtEdTa" ${cur.readonly?'readonly':''}>${esc(cur.content||'')}</textarea><div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" onclick="tgEditorSubmit(${jsq(t.tool_id)},${jsq(cur.name)})" ${d.solved?'disabled':''}>${d.solved?'Submitted ✓':'Submit for review'}</button><span style="font-size:10px;color:#71717A">Language: ${esc(d.language||'plain')}</span></div></div></div>`;
+  const fileList=files.map(f=>`<div role="button" tabindex="0" class="f ${cur===f?'on':''}" data-click="tgEditorPick" data-arg="${esc(t.tool_id)}" data-item="${esc(f.name)}">${esc(f.name)}${f.readonly?' 🔒':''}</div>`).join('');
+  b.innerHTML=`<div class="gt-editor"><div class="files">${fileList}</div><div class="pane">${d.instructions?`<div class="ins">${esc(d.instructions)}</div>`:''}<textarea id="gtEdTa" ${cur.readonly?'readonly':''}>${esc(cur.content||'')}</textarea><div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" data-click="tgEditorSubmit" data-arg="${esc(t.tool_id)}" data-item="${esc(cur.name)}" ${d.solved?'disabled':''}>${d.solved?'Submitted ✓':'Submit for review'}</button><span style="font-size:10px;color:#71717A">Language: ${esc(d.language||'plain')}</span></div></div></div>`;
 }
 window.tgEditorPick=function(toolId,name){const t=_genericToolsCache[toolId];if(t){t._activeFile=name;renderGenericTool(t)}}
 window.tgEditorSubmit=function(toolId,fname){const ta=document.getElementById('gtEdTa');const c=ta?ta.value:'';gtAction(toolId,'submit_code',{file:fname,content:c})}
 function renderTerminal(t,b){
   const d=t.data||{};
   const sb=(d.scrollback||[]).map(e=>esc(e.output||'')).join('\n');
-  b.innerHTML=`<div class="gt-term">${d.challenge?`<div class="ch">Challenge: ${esc(d.challenge)}</div>`:''}<div class="scrl" id="gtTermSc">${sb||'(no commands run yet)'}</div><div class="input-row"><span>$</span><input id="gtTermIn" placeholder="${esc(d.shell||'bash')} command..." onkeydown="if(event.key==='Enter')tgTermRun(${jsq(t.tool_id)})"></div></div>`;
+  b.innerHTML=`<div class="gt-term">${d.challenge?`<div class="ch">Challenge: ${esc(d.challenge)}</div>`:''}<div class="scrl" id="gtTermSc">${sb||'(no commands run yet)'}</div><div class="input-row"><span>$</span><input id="gtTermIn" placeholder="${esc(d.shell||'bash')} command..." data-keydown="tgTermRun" data-arg="${esc(t.tool_id)}"></div></div>`;
   const sc=document.getElementById('gtTermSc');if(sc)sc.scrollTop=sc.scrollHeight;
 }
 window.tgTermRun=async function(toolId){const inp=document.getElementById('gtTermIn');const c=(inp&&inp.value||'').trim();if(!c)return;if(inp)inp.value='';await gtAction(toolId,'run_command',{command:c})}
@@ -162,7 +162,7 @@ function renderCRM(t,b){
   contacts.forEach(c=>{
     const isStalled=(c.last_contact_days||0)>stalled;
     const expectedMet=c.expected_stage&&c.stage===c.expected_stage;
-    html+=`<div class="c ${isStalled?'stalled':''} ${expectedMet?'expected-met':''}"><div><div class="nm">${esc(c.name||'')}</div><div class="co">${esc(c.company||'')} · last touched ${c.last_contact_days||0}d ago${c.value?' · £'+(+c.value).toLocaleString():''}</div></div><div class="stage"><select onchange="tgCrmAdv(${jsq(t.tool_id)},${jsq(c.id)},this.value)">${stages.map(s=>`<option value="${esc(s)}" ${s===c.stage?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div style="font-size:10px;color:#71717A">${esc(c.owner||'')}</div></div>`;
+    html+=`<div class="c ${isStalled?'stalled':''} ${expectedMet?'expected-met':''}"><div><div class="nm">${esc(c.name||'')}</div><div class="co">${esc(c.company||'')} · last touched ${c.last_contact_days||0}d ago${c.value?' · £'+(+c.value).toLocaleString():''}</div></div><div class="stage"><select data-change="tgCrmAdv" data-arg="${esc(t.tool_id)}" data-item="${esc(c.id)}">${stages.map(s=>`<option value="${esc(s)}" ${s===c.stage?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div style="font-size:10px;color:#71717A">${esc(c.owner||'')}</div></div>`;
   });
   if(!contacts.length)html+='<div class="gt-empty">No contacts</div>';
   html+='</div>';b.innerHTML=html;

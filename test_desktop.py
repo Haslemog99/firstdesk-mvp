@@ -37,8 +37,8 @@ def desktop(browser, career):
         page.locator("#iConsent").check()
         page.locator("#authBtn").click()
         page.locator(".path-card.primary").click()
-        page.locator(f".career-card[onclick*=\"'{career}'\"]").click()
-        page.locator(".lvl-pick[onclick*='studied']").click()
+        page.locator(f".career-card[data-arg='{career}']").click()
+        page.locator(".lvl-pick[data-arg='studied']").click()
         expect(page.locator("#deskMain h1")).to_have_text("Postroom", timeout=18000)
         yield page
         assert not errors, errors
@@ -90,10 +90,14 @@ def office(page):
     page.locator(".desk-list button").filter(has_text="IT-101").first.click()
     page.locator(".desk-detail .desk-record").first.click()
     expect(page.locator(".desk-reading h2")).to_have_text("Laptop and account setup")
+    probe = '<img src="missing" onerror="window.untrustedContent=true">'
+    submit(page, "Add update", message="My laptop displayed " + probe)
+    expect(page.locator(".desk-reading")).to_contain_text(probe)
+    assert page.locator(".desk-reading img").count() == 0
+    assert not page.evaluate("Boolean(window.untrustedContent)")
     submit(page, "Add update", message="My laptop and MFA are working. Please verify access.")
     open_app(page, "files")
     page.locator(".desk-list button").filter(has_text="DOC-01").click()
-    probe = '<img src="missing" onerror="window.untrustedContent=true">'
     submit(page, "Edit file", content="Handover: monthly close notes\n" + probe)
     expect(page.locator(".desk-document")).to_contain_text(probe)
     assert page.locator(".desk-document img").count() == 0

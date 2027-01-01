@@ -4668,7 +4668,8 @@ app.add_middleware(
 # CSP allows Hume (interview voice) + Fireworks (LLM) endpoints used by the app.
 _CSP = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js; "
+    "script-src-attr 'none'; object-src 'none'; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
     "connect-src 'self' https://api.hume.ai wss://api.hume.ai https://api.fireworks.ai; "

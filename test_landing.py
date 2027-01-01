@@ -47,7 +47,8 @@ def test_app_query_still_serves_the_simulator():
     r = client.get("/?app=1")
     check("app status", r.status_code == 200, r.status_code)
     check("app shell", "authScreen" in r.text)
-    check("signup mode hook", "mode==='signup'" in r.text)
+    check("signup mode hook", 'src="/desk/shell.js"' in r.text and
+          "mode==='signup'" in client.get("/desk/shell.js").text)
 
 
 def test_signup_entry_and_password_reset_stay_on_the_simulator():
