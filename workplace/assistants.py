@@ -87,6 +87,7 @@ TRAINING_TOPIC = re.compile(
 TRAINING_AUDIENCE = re.compile(
     rf"({TRAINING_SOURCE.pattern}) for (?:the |our |new |an? )*(?:staff|employees?)[ \t]*$")
 RELATIVE_DATE = re.compile(r"\b(?:last (?:week|month|quarter|year)|this (?:week|month|quarter)|yesterday)\b")
+RESULT_HEADING = re.compile(r"\b(?:results?|figures?|amounts?|totals?|values?|records?|extracts?)\b")
 ACTUAL_TAX = re.compile(TAX_RESULT.pattern + "|" + RELATIVE_DATE.pattern)
 REPORTED_TAX = re.compile(
     r"\bdid (?:(?:my|the|our|your|their|his|her) )?(?:payroll|employer|pension provider) "
@@ -417,14 +418,17 @@ def instruction_marker(after, amount, continuation, heading):
     document = BLANK_STATEMENT.sub("", heading)
     if STATEMENT.search(document) or PAYROLL_EXTRACT.search(document) or REPORTED_TAX.search(document):
         return False
-    # Only the introduction can describe the training topic or audience.
-    # Subsequent headings may identify the owner, period or actual results.
+    # A colon can introduce a teaching topic or start an actual payroll
+    # extract. A date is optional context only on the exercise itself.
     subject_parts = []
     for part in re.split(r"[\n;!?]|(?<!\bvs)\.(?=\s)", heading):
-        if TRAINING_SOURCE.search(part) or BLANK_STATEMENT.search(part):
+        for section in re.split(r":| [–—-] ", part):
+            if RELATIVE_DATE.search(section) and (
+                    RESULT_HEADING.search(section) or
+                    not (TRAINING_SOURCE.search(section) or BLANK_STATEMENT.search(section))):
+                return False
+        if not RESULT_HEADING.search(part) and (TRAINING_SOURCE.search(part) or BLANK_STATEMENT.search(part)):
             part = TRAINING_TOPIC.sub("", TRAINING_AUDIENCE.sub(r"\1", part))
-        elif RELATIVE_DATE.search(part):
-            return False
         if TAX_RESULT.search(part):
             return False
         subject_parts.append(part)

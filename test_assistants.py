@@ -329,6 +329,10 @@ def assessment():
                     "Training guide: Estimated vs. actual tax\nActual results:\nPAYE withheld:\n1. Explain this field",
                     "Blank payslip\nConfirmed deductions\nPAYE withheld:\n5. Explain this field",
                     "Training exercise\nLast month\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: last month\nPAYE withheld:\n1. Explain this field",
+                    "Training exercise: last month’s results\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: actual vs expected amounts\nPAYE withheld:\n1. Explain this field",
+                    "Blank payslip — yesterday's figures\nPAYE withheld:\n1. Explain this field",
                     "Last month we used a blank payslip in training.\nActual PAYE withheld:\n1. Explain this field",
                     "Blank payslip\nMorgan's\nPAYE withheld:\n1. Explain this field",
                     "Training exercise\nPAYE withheld:\n£1. Explain this field",
@@ -590,7 +594,8 @@ def payroll():
         incident = ask(user, prompt=actual, account="Personal AI account")
         assert user.row(incident)["status"] == "Policy breach"
         assert actual not in str(user.rows("suggestion"))
-        for excerpt in (actual, "My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)",
+        period = "Training exercise: last month's results\nPAYE withheld:\n1. Explain this field"
+        for excerpt in (actual, period, "My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)",
                         "PAYE withheld:\n5. Explain this heading in plain English."):
             key = ask(user, prompt="Draft a policy clarification")
             decide(user, key, reason=excerpt)
