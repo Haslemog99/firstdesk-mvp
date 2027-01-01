@@ -170,7 +170,8 @@ FAILED_RECOVERY = re.compile(
     r"(?:caused|triggered|introduced) (?:(?:a|an|the|second|new|another|further|more|additional) )*"
     r"(?:outage|regression|incident|failures?|problems?|errors?(?! rate)|increase|spike|drop in (?:orders|sales))|"
     r"(?:caused|triggered) (?:the )?error rate to (?:rise|increase|spike|climb)|"
-    r"(?:caused|made|left) (?:the )?(?:guest )?(?:checkouts?|payments?|orders?|service|requests?) "
+    r"(?:caused|made|left) (?:the )?(?:guest )?(?:checkouts?|payments?|orders?|service|requests?"
+    r"(?! failing at 0?\.\d+\s*%)) "
     r"(?:to )?(?:fail(?:ing)?|break|stop working|unavailable|broken))\b"
 )
 INSTALLED = re.compile(
