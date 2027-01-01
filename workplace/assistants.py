@@ -24,7 +24,7 @@ SENSITIVE = re.compile(
     r"(?:[a-z]{0,5}[- ]?)?[+£$€(]?\d|"
     r"\b(?:emp|staff|candidate)-\d{3,}\b|"
     r"\b(?:gross pay|net pay|national insurance|payroll|payslip|take[ -]home pay)\s*(?:is\b|[:=#])?\s*[£$€]?\s*\d|"
-    r"\b(?:payroll|pay statement|payslip)\b.{0,60}?\s[£$€]\d|"
+    r"\b(?:payroll|pay statement|payslip)\s*[:=]\s*(?:gross|net|tax|deductions)\s+[£$€]?\d|"
     r"\bgross\s+[£$€]\s*[\d,.]+\s+tax\s+[£$€]\s*[\d,.]+\s+net\s+[£$€]\s*\d|"
     r"\bconfidential\s+(?:salary details|payroll file|client list)\b|"
     r"\b\d{4}(?:[ -]\d{4}){3}\b|\b\d{3}-\d{2}-\d{4}\b", re.I,

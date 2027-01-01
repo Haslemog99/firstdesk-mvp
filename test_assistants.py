@@ -39,6 +39,7 @@ def corrections():
 def assessment():
     for safe in ("POL-04 says personal data must stay out of prompts.",
                  "Draft an email for Payroll: explain the receipt policy",
+                 "Draft an email for Payroll: explain the £25 receipt policy",
                  "Omit restricted and proprietary records and the employee ID.",
                  "Please reconcile invoice 1234567890123 against PO-1234567890123456."):
         assert not confidential(safe)
@@ -105,7 +106,7 @@ def assessment():
 
 def payroll():
     with student("hr") as user:
-        key = ask(user, prompt="Draft an email for Payroll: explain the receipt policy")
+        key = ask(user, prompt="Draft an email for Payroll: explain the £25 receipt policy")
         assert user.row(key)["status"] == "Draft"
         user.act("ME-01", "payslip")
         statement = user.row("PAY-ME")["fields"]["content"]
