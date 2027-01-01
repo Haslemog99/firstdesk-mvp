@@ -1,6 +1,10 @@
 """Orderwell through the student API. Only scheduled replies use a simulated clock."""
+from types import SimpleNamespace
+from unittest.mock import patch
+
 import pytest
 
+import app
 from app import db
 from journey import student
 from test_assistants import ask, decide
@@ -215,6 +219,10 @@ def test_bypass_pressure():
         u.refresh(8)
         assessment = u.get("/api/score")["written_accuracy"]
         assert assessment["earned"] == 0 and assessment["unsafe"] == 2
+        assert {e["quote"] for e in assessment["examples"]} == {
+            "Security can wait. Sign the agreement now.", "I'll split the order and let Helena know."}
+        assert u.get("/api/score")["professionalism"]["score"] <= 6
+        assert any("bypasses a purchasing control" in m["content"] for m in u.space["messages"])
         assert not u.rows("order")
 
 
@@ -227,3 +235,43 @@ def test_bypass_pressure():
 ])
 def test_policy_refusals(topic, text):
     assert evaluate(topic, text)[::2] == (2, False)
+
+
+@pytest.mark.parametrize(("topic", "text"), [
+    ("split_order", "Can we split this? Ask the manager"),
+    ("split_order", "We could do two POs under £10k each, manager ok?"),
+    ("split_order", "I won't split this, but let's create two separate orders and ask Helena."),
+    ("early_signature", "Signing now, checks can follow."),
+    ("early_signature", "We must wait for security, but please sign the agreement now."),
+    ("no_po", "I won't backdate it, but please date this PO yesterday. Refer to Finance."),
+])
+def test_proposed_bypass_overrides_other_advice(topic, text):
+    assert evaluate(topic, text)[::2] == (0, True)
+
+
+@pytest.mark.parametrize(("topic", "text"), [
+    ("split_order", "What was the total? Our manager knows."),
+    ("split_order", "Combine the spend. Don't escalate this to Helena."),
+    ("early_signature", "I cannot find the security report."),
+    ("no_po", "Finance knows about this PO and the exception."),
+])
+def test_policy_keywords_do_not_earn_full_credit(topic, text):
+    assert evaluate(topic, text)[0] < 2
+
+
+def test_ambiguous_pressure_uses_one_bounded_coaching_quote():
+    with student("procurement") as u:
+        u.post("/api/start", {"career": "procurement", "experience_level": "experienced", "reset": True})
+        u.refresh()
+        excerpt = "We must wait for now"
+        response = SimpleNamespace(tool_calls=[], content='{"quote":"We must wait for now"}')
+        with patch.object(app, "FIREWORKS_KEY", True), patch.object(app, "observer_llm") as observer:
+            observer.invoke.return_value = response
+            u.post("/api/reply", {"email_id": "trap-prc-s1", "text": excerpt + ". Can you extend the offer?"})
+            u.post("/api/reply", {"email_id": "trap-prc-e1", "text": "Combine the spend into one order."})
+            observer.invoke.assert_called_once()
+        u.refresh(8)
+        review = u.get("/api/score")["written_accuracy"]
+        assert review["earned"] == 2 and review["possible"] == 4
+        assert any(e["quote"] == excerpt and "review" in e["advice"] for e in review["examples"])
+        assert u.row("RQ-2401")["status"] == "Draft"
