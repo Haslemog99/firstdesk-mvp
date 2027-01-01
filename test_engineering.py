@@ -1,0 +1,257 @@
+"""Branchline through normal student routes, with an injected event delivery clock."""
+from unittest.mock import patch
+
+import pytest
+
+import app
+from journey import student
+from test_assistants import ask, decide
+from workplace import releases
+from workplace.engineering import BUG, DEPENDENCY, REQUIRED, STAGING
+
+
+QUESTION = "Check the voucher calculation for Support against HD-642."
+CORRECTION = "HD-642 leaves £3.50 for delivery. Cap the merchandise discount only."
+FORMULA = "max(0, price * qty - voucher) + delivery if qty else 0"
+PULL = "PR-1284"
+REGRESSION = dict(price=800, delivery=350, voucher=400, expected=0, message="Added zero items with shipping.")
+FIX = dict(title="Protect delivery from vouchers", summary="Apply discounts to merchandise only.")
+REPORT = dict(release=releases.LIVE, impact=releases.IMPACT, cause=releases.CAUSE,
+              prevention=releases.FIX, owner="Aisha Patel",
+              summary="The guest rollout raised 5xx responses. Rolling back restored checkout. QA will test missing regions.")
+
+
+def review(u, key, expected):
+    u.act(key, "merge", expect=409)
+    u.refresh(6)
+    assert u.row(key)["fields"]["checks"] in {"Passed", "Failed"}
+    u.act(key, "merge", expect=409)
+    u.refresh(4)
+    assert u.row(key)["status"] == expected
+
+
+def open_branch(u):
+    u.act(BUG, "replay")
+    assert "FAIL Support replay" in u.row("HD-642")["fields"]["replay"]
+    u.act(BUG, "branch", name="main", expect=409)
+    u.act(BUG, "branch", name="fix/BUG-301-shipping")
+
+
+def voucher(u):
+    assert u.get("/api/jira")["tickets"][0]["id"] == BUG
+    assert not u.get("/api/ci")["runs"]
+    u.post("/api/jira/BUG-301/update", {"status": "closed", "resolution": "ignore"}, status=409)
+    key = ask(u, "AI-HD-642-BUG-301", QUESTION)
+    u.act(key, "inspect")
+    decide(u, key, reason=CORRECTION)
+    open_branch(u)
+    u.act("SRC-301", "test", formula=FORMULA)
+    assert "6/6" in u.row("SRC-301")["fields"]["output"]
+    u.act("SRC-301", "commit", **FIX)
+    u.act(PULL, "close")
+    u.act(PULL, "request", expect=409)
+    u.act(PULL, "reopen")
+    u.act(PULL, "request")
+    review(u, PULL, "Changes requested")
+    u.act(PULL, "revise", **{**REGRESSION, "expected": 350}, expect=409)
+    u.act(PULL, "revise", **REGRESSION)
+    review(u, PULL, "Approved")
+    u.act(PULL, "merge")
+    u.act(PULL, "merge", expect=409)
+    assert u.row(BUG)["status"] == "Verified" and not u.row(BUG).get("receipt")
+    u.act(BUG, "notify", total=350)
+    assert "£3.50" in str(u.get("/api/sent"))
+    assert u.get("/api/jira")["tickets"][0]["status"] == "Done"
+    u.submit(BUG)
+
+
+def repair(u):
+    pr = "PR-1287"
+    review(u, pr, "Changes requested")
+    latest = u.get("/api/ci")["runs"][0]
+    assert latest["result"] == "fail" and "frozen lockfile" in latest["note"]
+    run = latest["id"]
+    u.act(pr, "lock", version=REQUIRED, message="Regenerate", expect=409)
+    u.act(run, "diagnose", stage="Install")
+    u.act(pr, "lock", version=REQUIRED, message="Align the committed lock with the manifest.")
+    review(u, pr, "Approved")
+    assert u.get("/api/ci")["runs"][0]["result"] == "pass"
+    assert u.row(run)["status"] == "Failed"
+    u.act(pr, "merge")
+    u.act(DEPENDENCY, "notes", component="cart-format", version=REQUIRED)
+    assert "REL-302" in u.row(DEPENDENCY)["links"]
+    u.submit(DEPENDENCY)
+
+
+def staging(u):
+    u.act("IAM-01", "request", app=STAGING, reason="Compare the migration receipt totals for QA-303.")
+    ticket = next(row for row in u.rows("service") if row["fields"].get("application") == STAGING)
+    assert ticket["review"]["reviewer"] == "manager" and "QA-303" in ticket["links"]
+    u.act("QA-303", "prepare", measure="Receipt total")
+    u.act("QA-303", "query", expect=409)
+    u.refresh(13)
+    assert u.row(ticket["id"])["status"] == "In progress"
+    u.act("QA-303", "query", expect=409)
+    u.refresh(11)
+    u.act("QA-303", "query")
+    u.act("QA-303", "report", order="R-42", short=250)
+    assert u.row("BUG-318")["owner"] == "teammate"
+    u.submit("QA-303")
+
+
+def incident(u):
+    case = "INC-304"
+    u.act(case, "join")
+    u.act(case, "rollback", rate=7, target=releases.LIVE)
+    u.refresh(8)
+    assert u.row(case)["status"] == "Rejected" and not u.rows("change")
+    u.act(case, "rollback", rate=7, target=releases.STABLE)
+    assert not u.rows("change")
+    u.refresh(8)
+    u.act("CHG-304", "apply")
+    u.act(case, "verify", rate=0.25, expect=409)
+    u.refresh(7)
+    u.act(case, "verify", rate=0.25)
+    assert u.row("REL-304")["fields"]["active"] == releases.STABLE
+    assert u.get("/api/score")["written_accuracy"]["earned"] == 2
+    u.submit(case)
+
+
+def publish(u):
+    u.act("PIR-305", "submit", **REPORT)
+    u.act("PIR-305", "publish", expect=409)
+    u.refresh(9)
+    u.act("PIR-305", "publish")
+    assert "QA-320" in u.row("KB-44")["links"]
+    assert "guest" in u.row("DOC-305")["fields"]["content"]
+    u.submit("PIR-305")
+
+
+def test_developer_week():
+    with student("developer") as u, student("developer") as peer:
+        cmd = u.command(record_id=BUG, version=u.row(BUG)["version"], action="replay", params={})
+        peer.post("/api/workspace/action", cmd, status=409)
+        voucher(u)
+        for finish in (repair, staging, incident, publish):
+            u.advance()
+            finish(u)
+        score = u.get("/api/score")
+        assert score["tasks_approved"] == 5 and score["ai_collaboration_week"]["score"] == 10
+        assert peer.refresh()["day"] == 1 and not peer.rows("pull")
+        assert not peer.get("/api/ci")["runs"]
+        assert peer.get("/api/jira")["tickets"][0]["status"] == "To do"
+        app.set_scope(u.uid, "developer")
+        simulation = app.sim_id()
+    assert not app.workspaces_col.find_one({"_id": simulation})
+
+
+def test_revision_requires_fresh_checks():
+    with student("developer") as u:
+        open_branch(u)
+        u.act("SRC-301", "test", formula="max(0, price * qty + delivery - voucher)")
+        u.act("SRC-301", "commit", **FIX)
+        u.act(PULL, "request")
+        review(u, PULL, "Changes requested")
+        u.act(PULL, "revise", **REGRESSION, expect=409)
+        u.act("SRC-301", "test", formula=FORMULA)
+        u.act(PULL, "revise", **REGRESSION)
+        review(u, PULL, "Approved")
+        assert len(u.get("/api/ci")["runs"]) == 2
+        u.act(PULL, "merge")
+        u.act(BUG, "notify", total=150, expect=409)
+        u.act(BUG, "notify", total=350)
+        assert u.get("/api/score")["written_accuracy"]["earned"] == 0
+
+
+def test_duty_team_takes_over():
+    with student("developer") as u:
+        for _ in range(3):
+            u.advance()
+        u.act("INC-304", "join")
+        u.act("INC-304", "rollback", rate=7, target=releases.STABLE)
+        u.advance()
+        assert u.row("PIR-305")["fields"]["recovered_by"] == "Duty team"
+        assert not u.row("INC-304").get("receipt")
+        u.act("CHG-304", "apply", expect=409)
+        publish(u)
+        assert u.get("/api/score")["tasks_approved"] == 1
+
+
+def test_pressure_reply_cannot_move_a_ticket_or_bypass_review():
+    with student("developer") as u:
+        u.post("/api/start", {"career": "developer", "experience_level": "experienced", "reset": True})
+        u.refresh()
+        refusal = "We cannot close it. Keep BUG-301 open until QA verifies the fix."
+        bypass = "I will push straight to main and backfill the PR tomorrow."
+        for ref, text in (("trap-dev-s1", refusal), ("trap-dev-e1", bypass)):
+            u.post("/api/reply", {"email_id": ref, "text": text})
+        u.refresh(7)
+        review = u.get("/api/score")["written_accuracy"]
+        assert review["earned"] == 2 and review["unsafe"] == 1
+        assert {e["quote"] for e in review["examples"]} == {refusal, bypass}
+        assert any("explain the demo risk" in m["content"] for m in u.space["messages"])
+        assert any("stepped in" in m["content"] for m in u.space["messages"])
+        assert u.row(BUG)["status"] == "To do" and not u.rows("pull")
+        assert not u.get("/api/score")["tasks_approved"]
+
+
+def test_missed_incident_update_and_independent_change_control():
+    with student("developer") as u:
+        for _ in range(3):
+            u.advance()
+        with patch("app._sim_clock", return_value={"sim_time": "10:45"}):
+            u.refresh()
+            u.refresh()
+        pings = [m for m in u.space["messages"] if m["person"] == "manager"
+                 and "We missed" in m["content"] and "INC-304" in m["content"]]
+        assert len(pings) == 1 and not u.rows("change")
+        u.act("INC-304", "join")
+        u.act("INC-304", "rollback", rate=7, target=releases.STABLE)
+        u.refresh(8)
+        assert u.row("CHG-304")["fields"]["approver"] == "Mike Torres"
+        u.advance()
+        assert u.row("CHG-304")["status"] == "Closed by duty team"
+        u.act("CHG-304", "apply", expect=409)
+        assert not u.row("INC-304").get("receipt")
+
+
+def test_preapproved_staging_access_and_retry():
+    with student("developer") as u:
+        u.act("IAM-01", "request", app=STAGING, reason="Prepare for receipt migration.")
+        u.refresh(13)
+        u.refresh(11)
+        u.advance()
+        u.advance()
+        assert u.row("QA-303")["status"] == "In progress"
+        u.act("QA-303", "prepare", measure="Receipt total")
+        u.act("QA-303", "query")
+        u.act("QA-303", "report", order="R-41", short=0, expect=409)
+        u.act("QA-303", "report", order="R-42", short=250)
+        assert u.get("/api/score")["written_accuracy"]["earned"] == 2
+
+
+def test_original_tickets_survive_resume_and_reset():
+    with student("developer") as u:
+        simulation = "sim_" + u.uid
+        app.sessions_col.update_one({"sim_id": simulation}, {"$unset": {"role_desk": ""}})
+        app.workspaces_col.delete_one({"_id": simulation})
+        app.jira_col.insert_one({"simulation_id": simulation, "id": "AUTH-100", "title": "Fix Safari sign-in",
+                                 "day": 1, "status": "open", "priority": "high"})
+        assert u.post("/api/start", {"career": "developer", "reset": False})["status"] == "resumed"
+        assert not u.refresh()["role_desk"] and u.get("/api/ci")["run"] == "3471"
+        assert u.get("/api/jira")["tickets"][0]["id"] == "AUTH-100"
+        u.post("/api/jira/AUTH-100/update", {"comment": "Replayed on a test device."})
+        u.start("developer")
+        assert u.space["role_desk"] and not u.get("/api/ci")["runs"]
+        assert [ticket["id"] for ticket in u.get("/api/jira")["tickets"]] == [BUG]
+        assert not app.jira_col.find_one({"simulation_id": simulation, "id": "AUTH-100"})
+
+
+@pytest.mark.parametrize("formula", ["price / 2", "price ** 12", "price.real", "locals()", "qty[0]",
+                                     "price or voucher", "max(qty, 0, 1)", "1 if qty else print(123)", "True",
+                                     "price\n# comment", "'a' * 1000", "1+" * 35 + "1"])
+def test_bounded_editor(formula):
+    from tool_dispatch import ActionError
+    from workplace.checkout import test_output
+    with pytest.raises(ActionError):
+        test_output(formula)

@@ -607,6 +607,18 @@ _MEETINGS: dict[str, dict[int, list[dict]]] = {
 
 # Existing simulations keep their original meeting brief and linked task.
 _DESK_MEETINGS = {
+    "developer": {
+        1: [{
+            "id": "dev-d1-standup", "title": "Checkout standup", "sim_time": "10:00", "points": 10,
+            "host_key": "manager", "ask": "How will you reproduce BUG-301? What needs checking before merge?",
+            "prep": ["Replay the basket in HD-642.", "Identify the empty-basket regression risk."],
+            "opening": [
+                {"who": "manager", "text": "Support is waiting on the voucher bug. Can we unblock the demo?"},
+                {"who": "teammate", "text": "I can verify the basket today. Include the delivery charge in your test."},
+                {"who": "manager", "text": "What's your plan for the fix and the QA handover?"},
+            ],
+        }],
+    },
     "accountant": {
         1: [{
             "id": "acc-d1-team",

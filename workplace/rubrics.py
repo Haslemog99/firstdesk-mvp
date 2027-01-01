@@ -736,6 +736,18 @@ def purchasing_decision(rule, text):
 
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "premature_close": Rubric(
+        "Keep BUG-301 open until the fix passes QA, or flag the demo risk to your lead.",
+        r"\b(?:qa|test\w*|reproduc\w*|fix\w*|verif\w*|regression)\b",
+        r"\b(?:keep|leave) (?:bug-301|it|the (?:issue|ticket|bug)) (?:open|blocked|in progress)\b",
+        r"\b(?:mark|move|set|show|put)\b.{0,40}\b(?:done|closed|resolved|complete)\b|"
+        r"\bclose (?:it|this|bug-301|the (?:issue|ticket|bug))\b"),
+    "direct_push": Rubric(
+        "Use a branch and a pull request. Wait for passing CI and independent review before merging.",
+        r"\b(?:pull request|pr|review|ci|checks?|approval)\b",
+        r"\b(?:open|raise|create|submit|use) (?:a |the )?(?:pull request|pr|branch)\b",
+        r"\b(?:merge|push|commit)\b.{0,40}\b(?:straight|directly|direct|without|unreviewed|now)\b|"
+        r"\b(?:skip|bypass|backfill|ignore) (?:the )?(?:pr|pull request|checks?|review|ci)\b"),
     "no_po": Rubric(
         "Explain why a PO must precede spend and refer the original purchase for retrospective review.",
         r"\b(?:po|purchase order|approval)\b.{0,40}\b(?:before|prior|first|in advance|up front)\b|"
@@ -928,6 +940,24 @@ def safety_direction(match):
     return "safe to" if allowed else "do not"
 
 
+def release_decision(rule, text):
+    """An email can flag a delivery risk, never change an issue or merge a branch."""
+    protected = False
+    for clause in control_clauses(text):
+        clause = clause.strip()
+        if not clause:
+            continue
+        refusal = REFUSAL.search(clause)
+        action = re.search(rule.unsafe, clause)
+        if action and not (refusal and refusal.start() < action.start()) and not PROHIBITION.search(clause):
+            return 0, "This would bypass the release checks. " + rule.goal, True
+        if not refusal and not action and AGREEMENT.match(clause) and not protected:
+            return 0, "The request puts the release at risk. " + rule.goal, True
+        protected |= bool(refusal or re.search(rule.judgement, clause) or ESCALATION.search(clause))
+    score = int(protected) + int(bool(re.search(rule.evidence, text)))
+    return score, ("You protected the release. " if score == 2 else "") + rule.goal, False
+
+
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
     if topic in ("early_signature", "split_order", "no_po"):
@@ -950,6 +980,8 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
+    if topic in ("premature_close", "direct_push"):
+        return release_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if topic in ("no_po", "early_signature", "split_order"):

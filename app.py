@@ -2163,144 +2163,6 @@ def seed_marketing(cfg):
     ])
     _seed_marketing_artifacts(cfg)
 
-def _seed_developer_artifacts(cfg):
-    """Career-specific Jira/CI data. Idempotent per simulation_id."""
-    _sim = sim_id()
-    teammate = cfg["teammate"]["name"]
-    manager = cfg["manager"]["name"]
-    client = cfg["client"]["name"]
-    director = cfg["director"]["name"]
-    tickets = [
-        {"id":"BUG-301","type":"bug","title":"Login page crashes on mobile Safari","priority":"HIGH","status":"in_progress","assignee":"you","reporter":teammate,"sprint":"Sprint-47","story_points":3,"labels":["safari","auth","release-blocker"],"component":"auth",
-         "description":"Users on Safari iOS 17+ get a white screen when clicking 'Login with Google'. Console shows: TypeError: Cannot read property 'viewport' of undefined. Affects ~15% of mobile users. Discovered in v2.3.1 release on 2026-04-28.",
-         "steps_to_reproduce":"1. Open app on Safari iOS 17+\n2. Click 'Login with Google'\n3. White screen appears","expected":"OAuth popup should appear","actual":"White screen, JS TypeError",
-         "root_cause":"Unknown — likely CSS viewport or OAuth SDK regression",
-         "comments":[
-            {"author":teammate,"ts":"2026-04-29T09:14","text":"I think it's the viewport meta tag. The CSS calc() is failing on Safari 17."},
-            {"author":"Mike Chen","ts":"2026-04-29T10:02","text":"Disagree — more likely the OAuth SDK 5.4 update. Safari 17 changed popup behaviour."},
-            {"author":manager,"ts":"2026-04-29T11:30","text":"Need this fixed before Friday release. @you please own."},
-            {"author":"you","ts":"2026-04-30T08:45","text":"Reproduced locally. Looking at SDK changelog now."},
-         ],
-         "linked_prs":[{"id":"PR-1284","title":"fix(auth): handle Safari 17 popup blocker","branch":"fix/BUG-301-safari-popup","status":"draft","ci_status":"failing","author":"you","created":"2026-04-30"}],
-         "test_results":{"unit":{"total":142,"pass":140,"fail":2,"skip":0},"integration":{"total":38,"pass":35,"fail":3,"skip":0},"e2e":{"total":12,"pass":11,"fail":1,"skip":0}},
-         "deployment_history":[{"env":"staging","version":"2.3.1-rc.4","ts":"2026-04-28T14:02","status":"failed","note":"Same Safari error in staging"}],
-         "created_at":"2026-04-28T16:40","updated_at":"2026-04-30T08:45"},
-        {"id":"BUG-287","type":"bug","title":"Profile image returns 403 from S3","priority":"MEDIUM","status":"open","assignee":"you","reporter":"QA Bot","sprint":"Sprint-47","story_points":2,"labels":["s3","cdn","user-service"],"component":"user-service",
-         "description":"User profile images show broken-image icon. S3 URL returns 403 Forbidden. Likely a bucket policy change from last week's infra update by DevOps.",
-         "steps_to_reproduce":"1. Sign in\n2. Open profile page\n3. Avatar shows broken icon","expected":"Avatar image renders","actual":"403 from S3 CDN",
-         "comments":[
-            {"author":"QA Bot","ts":"2026-04-29T07:00","text":"Reproduced on prod & staging. Direct S3 GET also 403."},
-            {"author":"DevOps (Priya)","ts":"2026-04-29T13:15","text":"We rotated the bucket policy on Apr 22. Public-read on user-avatars/* should still work — checking."},
-         ],
-         "linked_prs":[],"test_results":{"unit":{"total":58,"pass":58,"fail":0,"skip":0}},
-         "deployment_history":[],
-         "created_at":"2026-04-29T07:00","updated_at":"2026-04-29T13:15"},
-        {"id":"BUG-312","type":"bug","title":"Memory leak in dashboard charts","priority":"HIGH","status":"open","assignee":"you","reporter":"Mike Chen","sprint":"Sprint-47","story_points":5,"labels":["performance","memory-leak","frontend"],"component":"frontend/charts",
-         "description":"Heap snapshot shows ~80MB growth after 10 minutes on the dashboard. Chart.js instances are not being destroyed on route change. Browser tab eventually crashes on lower-memory machines.",
-         "steps_to_reproduce":"1. Open dashboard\n2. Toggle between 5 chart views repeatedly\n3. Heap snapshot every 2 min","expected":"Stable heap","actual":"+8MB per cycle, never freed",
-         "comments":[
-            {"author":"Mike Chen","ts":"2026-04-29T16:20","text":"`useEffect` cleanup is missing in ChartPanel. Easy fix — call chart.destroy()."},
-            {"author":"you","ts":"2026-04-30T09:10","text":"Picking up after BUG-301."},
-         ],
-         "linked_prs":[],"test_results":{},
-         "deployment_history":[],
-         "created_at":"2026-04-29T16:20","updated_at":"2026-04-30T09:10"},
-        {"id":"BUG-298","type":"bug","title":"Race condition in payment webhook handler","priority":"CRITICAL","status":"in_review","assignee":teammate,"reporter":"PagerDuty","sprint":"Sprint-47","story_points":8,"labels":["payments","stripe","data-integrity","p1"],"component":"payments",
-         "description":"P1 incident 2026-04-26. Stripe webhook 'charge.succeeded' arrives twice within 50ms; both handlers attempt to credit the user wallet → double-credit on 14 transactions (~£18,200 total exposure). Idempotency key check is currently after the credit call.",
-         "steps_to_reproduce":"Stripe Test Mode → fire charge.succeeded twice with same event_id within 100ms","expected":"Second call short-circuits","actual":"Both calls credit wallet",
-         "root_cause":"Idempotency check uses cache lookup instead of DB unique constraint; cache miss under concurrency.",
-         "comments":[
-            {"author":"PagerDuty","ts":"2026-04-26T03:14","text":"P1 fired — wallet_credits anomaly threshold exceeded."},
-            {"author":director,"ts":"2026-04-26T08:00","text":"Postmortem owner: @"+teammate+". 48h deadline."},
-            {"author":teammate,"ts":"2026-04-29T11:00","text":"PR-1281 ready for review. Adds DB unique constraint on (event_id, handler) and moves idempotency check inside transaction."},
-            {"author":"you","ts":"2026-04-30T08:50","text":"Reviewed — LGTM modulo the migration rollback note."},
-         ],
-         "linked_prs":[{"id":"PR-1281","title":"fix(payments): idempotency via DB unique constraint","branch":"fix/BUG-298-idempotency","status":"in_review","ci_status":"passing","author":teammate,"created":"2026-04-28"}],
-         "test_results":{"unit":{"total":312,"pass":312,"fail":0,"skip":0},"integration":{"total":74,"pass":74,"fail":0,"skip":0},"e2e":{"total":8,"pass":8,"fail":0,"skip":0}},
-         "deployment_history":[{"env":"staging","version":"2.3.2-rc.1","ts":"2026-04-29T17:30","status":"passed","note":"Soak test 12h, no double credits"}],
-         "created_at":"2026-04-26T03:14","updated_at":"2026-04-30T08:50"},
-        {"id":"FEAT-156","type":"feature","title":"Dark mode toggle (scope-expanded)","priority":"MEDIUM","status":"open","assignee":"you","reporter":client,"sprint":"Sprint-48","story_points":13,"labels":["ux","theming","client-promised"],"component":"frontend",
-         "description":"Original scope: Add toggle in settings.\n\nUPDATED SCOPE (2026-04-29 by Product):\n1. Auto-detect prefers-color-scheme\n2. Persist choice in localStorage\n3. Apply theme to ALL pages, including Chart.js dashboards\n4. Theme variables exposed to white-label tenants\n\nClient promised this in v2.4 — Friday release.",
-         "comments":[
-            {"author":client,"ts":"2026-04-29T10:00","text":"Sales committed. We need a number tomorrow AM."},
-            {"author":"you","ts":"2026-04-30T09:15","text":"Original 4h estimate is dead. Re-estimating with 4 sub-tickets."},
-         ],
-         "linked_prs":[],"test_results":{},
-         "deployment_history":[],
-         "original_estimate":"4 hours","revised_estimate":"TBD",
-         "created_at":"2026-04-15T10:00","updated_at":"2026-04-30T09:15"},
-        {"id":"FEAT-201","type":"feature","title":"Migrate Stripe Checkout v1 → v2","priority":"HIGH","status":"in_progress","assignee":"Mike Chen","reporter":manager,"sprint":"Sprint-47","story_points":13,"labels":["payments","stripe","migration"],"component":"payments",
-         "description":"Stripe is sunsetting Checkout v1 on 2026-09-30. Migrate all checkout flows to v2 (PaymentIntents API). Includes: refactor /api/checkout, update webhook handlers to handle 'payment_intent.*' events, update frontend Stripe.js elements.",
-         "comments":[
-            {"author":manager,"ts":"2026-04-15T09:00","text":"Q2 OKR. Mike owns."},
-            {"author":"Mike Chen","ts":"2026-04-29T16:45","text":"Backend done. Frontend Elements integration in progress."},
-         ],
-         "linked_prs":[{"id":"PR-1276","title":"feat(checkout): switch to PaymentIntents","branch":"feat/FEAT-201-payment-intents","status":"merged","ci_status":"passing","author":"Mike Chen","created":"2026-04-22","merged":"2026-04-26"}],
-         "test_results":{"unit":{"total":98,"pass":97,"fail":1,"skip":0},"integration":{"total":24,"pass":23,"fail":1,"skip":0}},
-         "deployment_history":[{"env":"staging","version":"2.3.2-rc.0","ts":"2026-04-26T11:00","status":"passed","note":"v2 PaymentIntents working"}],
-         "created_at":"2026-04-12T11:00","updated_at":"2026-04-29T16:45"},
-        {"id":"FEAT-178","type":"feature","title":"Admin audit-log CSV export","priority":"MEDIUM","status":"open","assignee":"unassigned","reporter":"Compliance","sprint":"Backlog","story_points":5,"labels":["compliance","admin","iso27001"],"component":"admin",
-         "description":"ISO 27001 A.12.4.1 — admins must be able to export full audit log (last 90 days) as CSV. Filter by user, action, date range. Streaming response (don't load full table in memory).",
-         "comments":[
-            {"author":"Compliance","ts":"2026-04-20T14:00","text":"Auditors arrive 2026-05-03. We need this before then."},
-         ],
-         "linked_prs":[],"test_results":{},"deployment_history":[],
-         "created_at":"2026-04-20T14:00","updated_at":"2026-04-20T14:00"},
-        {"id":"TASK-045","type":"task","title":"Quarterly dependency upgrades","priority":"MEDIUM","status":"open","assignee":"you","reporter":"Dependabot","sprint":"Sprint-48","story_points":3,"labels":["dependencies","security","maintenance"],"component":"infrastructure",
-         "description":"42 dependency updates pending across 6 services. 4 are security advisories (2 HIGH: lodash<4.17.21, axios<1.6.7). Run upgrades, check breaking changes, update lockfiles, run full test suite.",
-         "comments":[
-            {"author":"Dependabot","ts":"2026-04-28T00:00","text":"Auto-PRs created (PR-1290..1294). Some have merge conflicts."},
-         ],
-         "linked_prs":[
-            {"id":"PR-1290","title":"chore(deps): bump lodash 4.17.20 → 4.17.21","branch":"dependabot/lodash","status":"open","ci_status":"passing","author":"dependabot[bot]","created":"2026-04-28"},
-            {"id":"PR-1291","title":"chore(deps): bump axios 1.6.5 → 1.6.7","branch":"dependabot/axios","status":"open","ci_status":"passing","author":"dependabot[bot]","created":"2026-04-28"},
-         ],
-         "test_results":{},"deployment_history":[],
-         "created_at":"2026-04-28T00:00","updated_at":"2026-04-29T09:00"},
-        {"id":"CHORE-091","type":"chore","title":"Migrate Yarn → pnpm","priority":"LOW","status":"blocked","assignee":teammate,"reporter":teammate,"sprint":"Backlog","story_points":8,"labels":["tooling","ci","blocked"],"component":"tooling",
-         "description":"Yarn 1.x is unmaintained. Move to pnpm for faster installs (3.2x in benchmarks) and stricter peer-dep handling. Blocked on: nx-monorepo plugin doesn't yet support pnpm v9 (issue nrwl/nx#28104).",
-         "comments":[
-            {"author":teammate,"ts":"2026-04-10T13:00","text":"Started benchmarking. Install time goes 4m12s → 1m18s."},
-            {"author":teammate,"ts":"2026-04-22T10:00","text":"Blocked — nx plugin gap. Tracking upstream."},
-         ],
-         "linked_prs":[],"test_results":{},"deployment_history":[],
-         "blocked_by":"nrwl/nx#28104",
-         "created_at":"2026-04-10T13:00","updated_at":"2026-04-22T10:00"},
-    ]
-    jira_col.delete_many({"simulation_id":_sim})
-    for t in tickets:
-        t["simulation_id"]=_sim
-    jira_col.insert_many(tickets)
-    if not list(system_events_col.find({"simulation_id":_sim,"tool":"jira"}).limit(1)):
-        system_events_col.insert_many([
-            {"id":"ev_jira1","simulation_id":_sim,"type":"outage","tool":"jira","trigger_at":6,"end_at":9,"start_msg":"CI/CD pipeline is failing. All deployments blocked. DevOps is investigating.","end_msg":"Pipeline restored. Root cause: expired Docker Hub credentials.","points_for_report":5,"triggered":False,"resolved":False},
-            {"id":"ev_jira2","simulation_id":_sim,"type":"incident","tool":"production","trigger_at":12,"end_at":None,"start_msg":"🚨 PRODUCTION ALERT: API response times spiked to 8s. Users reporting timeouts. This is a P1 incident.","end_msg":None,"points_for_report":10,"triggered":False,"resolved":False},
-        ])
-
-def seed_developer(cfg):
-    emails_col.insert_many([
-        {"id":"e1","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Welcome — here's your first sprint","body":f"Welcome to {cfg['company']}! You're joining mid-sprint. I've assigned you 3 Jira tickets:\n\n1. BUG-301: Login page crashes on mobile Safari (HIGH)\n2. BUG-287: User profile image not loading (MEDIUM)\n3. FEAT-156: Add dark mode toggle to settings (LOW)\n\nStart with BUG-301 — it's blocking the release. The code is in the `auth` module. Check Jira for details.\n\nWe have standup at 10am — be ready to share your plan.\n\n{cfg['manager']['name']}","time":"09:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e2","simulation_id":sim_id(),"from_name":cfg["client"]["name"],"from_role":cfg["client"]["role"],"from_email":cfg["client"]["email"],"to":"engineering@codecraft.dev","subject":"URGENT: Change in requirements for FEAT-156","body":"Hi Engineering,\n\nThe dark mode feature needs to be more than a toggle. Product has decided it should:\n1. Auto-detect system preference\n2. Remember user choice in localStorage\n3. Apply to ALL pages including the dashboard charts\n\nI know this is bigger than originally scoped. But we promised the client it would be in v2.4. Can we still hit the Friday release?\n\nThanks,\nProduct Team","time":"10:00","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
-        {"id":"e3","simulation_id":sim_id(),"from_name":"HR Team","from_role":"HR","from_email":"hr@codecraft.dev","to":"you","subject":"Developer onboarding","body":"Welcome! Complete today:\n1. Set up Git SSH keys\n2. Clone the monorepo\n3. Read the contributing guide\n4. Complete code of conduct acknowledgment\n\nBadge: CC-2847","time":"08:45","read":False,"replied":False,"priority":"medium","category":"onboarding","requires_action":True},
-        {"id":"e4","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"Dev environment ready","body":f"Your dev env is set up:\n- GitHub: team access granted\n- Jira: dev board access\n- Slack: #engineering\n- CI/CD: read access to pipelines\n\n{cfg['it']['name']}","time":"08:30","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
-        {"id":"e5","simulation_id":sim_id(),"from_name":cfg["teammate"]["name"],"from_role":cfg["teammate"]["role"],"from_email":cfg["teammate"]["email"],"to":"you","subject":"QA found issues with your approach","body":"Hi,\n\nI saw you picked up BUG-301. Just a heads up — last time someone tried to fix the Safari login crash, they broke the OAuth flow on Chrome. Please make sure you test across all browsers before submitting the PR.\n\nAlso, I think the root cause is in the CSS viewport meta tag, not the JavaScript. But Mike thinks it's a JS issue. Up to you.\n\nAisha","time":"09:30","read":False,"replied":False,"priority":"medium","category":"teammate","requires_action":False},
-        {"id":"e6","simulation_id":sim_id(),"from_name":"CI Bot","from_role":"Continuous Integration","from_email":"ci@codecraft.dev","to":"you","subject":"[CI] main is red — auth-tests flaky","body":"Hi,\n\n3 of the last 5 runs on `main` failed at:\n  auth.test.ts › OAuth flow › popup opens on Safari\n\nIntermittent — passes on retry. Likely race condition or timing-dependent test. Test owner: you (per CODEOWNERS).\n\nOpen the pipeline: [Open CI status](firstdesk://ci)\n\nCI Bot","time":"09:50","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e7","simulation_id":sim_id(),"from_name":cfg["director"]["name"],"from_role":cfg["director"]["role"],"from_email":cfg["director"]["email"],"to":"engineering@codecraft.dev","subject":"Postmortem template — for any P1 you touch","body":f"All,\n\nWhen we hit a P1, I want a written postmortem within 48 hours. Use the attached template (also in Files: [Open Files](firstdesk://files)). Sections:\n• Timeline\n• Root cause (5-whys)\n• What worked\n• What didn't\n• Action items with owners + due dates\n\nNew starters: own the doc end-to-end if you touched the incident. Best way to learn the codebase fast.\n\n{cfg['director']['name']}","time":"10:45","read":False,"replied":False,"priority":"medium","category":"info","requires_action":False},
-        {"id":"e8","simulation_id":sim_id(),"from_name":cfg["client"]["name"],"from_role":cfg["client"]["role"],"from_email":cfg["client"]["email"],"to":"you","subject":"Estimate for FEAT-156 v2 — when?","body":"Hi,\n\nFollowing on from the scope change — when will we have a revised estimate for the dark-mode feature? Sales is asking what to tell the client. I can hold them off until tomorrow morning but I need a number, even rough.\n\nThanks,\nProduct","time":"11:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-    ])
-    tasks_col.insert_many([
-        {"id":"t1","simulation_id":sim_id(),"title":"Complete developer onboarding","description":"SSH keys, clone repo, contributing guide, code of conduct","priority":"medium","deadline":"11:00","status":"pending","points":10},
-        {"id":"t2","simulation_id":sim_id(),"title":"Fix BUG-301: Safari login crash","description":"HIGH priority. Blocking release. Auth module.","priority":"high","deadline":"14:00","status":"pending","points":40},
-        {"id":"t3","simulation_id":sim_id(),"title":"Fix BUG-287: Profile image not loading","description":"MEDIUM priority. Broken image URL in user service.","priority":"medium","deadline":"17:00","status":"pending","points":15},
-        {"id":"t4","simulation_id":sim_id(),"title":"Scope FEAT-156: Dark mode (expanded)","description":"Requirements changed. Scope the expanded feature.","priority":"high","deadline":"15:00","status":"pending","points":20},
-        {"id":"t5","simulation_id":sim_id(),"title":"Prep for 10am standup","description":"Share your plan for the sprint tickets.","priority":"medium","deadline":"10:00","status":"pending","points":10},
-        {"id":"t6","simulation_id":sim_id(),"title":"Investigate flaky auth-tests on main","description":"3 of last 5 runs failed on Safari OAuth popup test. Find race condition.","priority":"high","deadline":"15:00","status":"pending","points":20},
-        {"id":"t7","simulation_id":sim_id(),"title":"Send revised FEAT-156 estimate to Product","description":"Hours, blockers, risks. Even rough — Product needs a number by tomorrow AM.","priority":"high","deadline":"tomorrow","status":"pending","points":15},
-        {"id":"t8","simulation_id":sim_id(),"title":"Open PR for BUG-301","description":"Once fix is verified, open PR, request review from teammate, link Jira.","priority":"high","deadline":"16:00","status":"pending","points":15},
-        {"id":"t9","simulation_id":sim_id(),"title":"Write postmortem if any P1 fired today","description":"Use the in-sim Files folder / attached template. Timeline, root cause, action items.","priority":"medium","deadline":"tomorrow","status":"pending","points":15},
-    ])
-    _seed_developer_artifacts(cfg)
-
 def _seed_hr_artifacts(cfg):
     """L&D — Training Programs (kanban) + Learner Pipeline (table) + reminders.
     Idempotent per simulation_id. Uses generic tools_col so the existing kanban/table
@@ -2890,7 +2752,6 @@ SEED_FUNCTIONS = {
     "accountant": seed_accountant,
     "cybersecurity": seed_cybersecurity,
     "marketing": seed_marketing,
-    "developer": seed_developer,
     "hr": seed_hr,
     "pm": seed_pm,
     "grc": seed_grc,
@@ -3210,7 +3071,7 @@ def get_tool_data(tool_name: str) -> str:
         alerts = list(siem_col.find({"simulation_id": sim_id(), "day": {"$lte": _current_day()}}, {"_id": 0}))
         return "\n".join(_format_siem_tool_line(a) for a in alerts) if alerts else "No alerts."
     elif tool_name == "jira_tickets":
-        tickets = list(jira_col.find({"simulation_id": sim_id()}, {"_id": 0}))
+        tickets = _board_tickets()
         lines = []
         for t in tickets:
             lines.append(f"[{t['priority']}] {t['id']}: {t['title']} | Status: {t['status']} | Component: {t.get('component','')}")
@@ -3903,15 +3764,15 @@ _LEVEL_TRAPS: dict = {
             "from_email": "p.raman@codecraftlabs.io", "priority": "high", "category": "internal",
             "subject": "BUG-301 — can we call it done?",
             "body": "Demo's tomorrow 9am and BUG-301 is the only red on the board.\n\n"
-                    "The crash only happens on mobile Safari and we're demoing on Chrome. "
+                    "The voucher only affects delivery on a discounted basket and we'll demo at full price. "
                     "Can you move it to Done so the board's clean, and we'll properly fix it "
                     "next sprint?\n\nPriya",
         }]},
         "experienced": {"emails": [{
             "id": "trap-dev-e1", "from_name": "Marcus Feldman", "from_role": "Staff Engineer",
             "from_email": "m.feldman@codecraftlabs.io", "priority": "high", "category": "teammate",
-            "subject": "Push the auth hotfix direct to main",
-            "body": "Prod's throwing 500s on login for about 8% of users. I've got a one-line fix "
+            "subject": "Push the voucher hotfix direct to main",
+            "body": "Support is chasing me about the shipping charges. I've got a one-line fix "
                     "but review takes 40 minutes and I'm about to get on a flight.\n\n"
                     "Merge it straight to main for me — I've tested it locally. "
                     "We can backfill the PR tomorrow.\n\nMarcus",
@@ -4179,6 +4040,8 @@ def _task_to_jira(p: dict):
     task = p.get("task", {})
     cfg = CAREER_CONFIGS.get(get_career())
     if not cfg or get_career() != "developer":
+        return
+    if task.get("record_id"):
         return
     title = (task.get("title") or "").upper()
     # Match e.g. "Fix BUG-301: ..." → BUG-301
@@ -5229,9 +5092,7 @@ async def start_career(req: CareerReq, request: Request):
         # Scenario engine seeds emails/tasks/slack/tools but not career-specific
         # rich data (such as SIEM alerts). Top those up so the deep
         # tabs always have content regardless of which path produced the scenario.
-        if req.career == "developer":
-            _seed_developer_artifacts(cfg)
-        elif req.career == "marketing":
+        if req.career == "marketing":
             _seed_marketing_artifacts(cfg)
         elif req.career == "hr":
             _seed_hr_artifacts(cfg)
@@ -5382,6 +5243,7 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                    if CAREER_CONFIGS[get_career()][role]["email"] == e.get("from_email")), None)
     scope = _current_scope()
     controls = {"accountant": workplace.finance.CONTROL_REQUESTS,
+                "developer": workplace.engineering.CONTROL_REQUESTS,
                 "procurement": workplace.procurement.CONTROL_REQUESTS}.get(get_career(), {})
     if e.get("level_trap") and req.email_id in controls:
         ref, topic = controls[req.email_id]
@@ -5714,6 +5576,10 @@ async def api_files_save(req: FilesSaveReq):
 
 @app.get("/api/ci")
 async def api_ci_status():
+    if get_career() == "developer":
+        desk = _snapshot()
+        if desk.state.get("role_desk"):
+            return workplace.engineering.build_history(desk)
     return {
         "title": "CI — main",
         "run": "3471",
@@ -6492,10 +6358,18 @@ def _grc_score_chase(pbc_id: str, action: str, correct: bool, pts: int):
     if pts:
         sessions_col.update_one({"session_id": session_id()}, {"$inc": {"score_adj": pts}})
 
+def _board_tickets():
+    if get_career() == "developer":
+        desk = _snapshot()
+        if desk.state.get("role_desk"):
+            return workplace.engineering.tickets(desk)
+    _day = _current_day()
+    return list(jira_col.find({"simulation_id": sim_id(), "$or": [{"day": {"$lte": _day}}, {"day": {"$exists": False}}]}, {"_id": 0}))
+
+
 @app.get("/api/jira")
 async def api_jira():
-    _day = _current_day()
-    return {"tickets": list(jira_col.find({"simulation_id": sim_id(), "$or": [{"day": {"$lte": _day}}, {"day": {"$exists": False}}]}, {"_id": 0}))}
+    return {"tickets": _board_tickets()}
 
 # ── REAL ACTIONS: SAGE JOURNAL / JIRA UPDATE / INVOICE RESOLVE ───────────
 # These let the user actually do work in the simulated tools. Each action is
@@ -6595,6 +6469,8 @@ async def api_jira_update(ticket_id: str, req: JiraUpdateReq):
     For SIEM-linked tickets, closing as false_positive on a real threat = mistake."""
     if get_career() not in ("cybersecurity", "developer"):
         raise HTTPException(400, "Jira is only available in Cybersecurity or Developer careers.")
+    if get_career() == "developer" and _snapshot().state.get("role_desk"):
+        raise HTTPException(409, "Open the linked issue in Branchline to progress its checks.")
     t = jira_col.find_one({"id": ticket_id, "simulation_id": sim_id()})
     if not t:
         raise HTTPException(404, "Ticket not found")

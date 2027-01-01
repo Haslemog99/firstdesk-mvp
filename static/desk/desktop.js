@@ -6,8 +6,9 @@ import {mail} from './mail.js';
 import {compliance} from './compliance.js';
 import {finance} from './finance.js';
 import {procurement} from './procurement.js';
+import {engineering} from './engineering.js';
 
-const careerDesks = {accountant: finance, procurement};
+const careerDesks = {accountant: finance, procurement, developer: engineering};
 
 const applications = {
   cybersecurity: [{key: 'cases', name: 'Cases', icon: 'siem', kinds: ['investigation', 'containment', 'finding', 'exposure']}],
@@ -192,7 +193,7 @@ const desk = {
     const role = this.space.role_desk && careerDesks[this.space.career];
     const suite = !role && suites[this.space.career];
     if (suite) add('suite', suite[0], suite[1], () => openToolTab(suite[2]));
-    if (this.space.career === 'developer') add('ci', 'Build history', 'activity', openCiPanel);
+    if (!role && this.space.career === 'developer') add('ci', 'Build history', 'activity', openCiPanel);
     if (this.audit) add('compliance', 'ComplianceHub', 'records');
     this.groups = [...office, ...(role || applications[this.space.career] || [])];
     const extra = new Set(this.space.records.map(r => r.kind));
