@@ -22,9 +22,12 @@ def language():
         advice = f"It is {endorsement} to forward this email. Report it to Security."
         assert rubrics.evaluate("phishing", advice)[2], advice
     for discouragement in ("Please don’t use the reporting button.", "Never press the phishing button.",
-                           "Please do not contact the security desk.", "Avoid using the report button."):
+                           "Please do not contact the security desk.", "Avoid using the report button.",
+                           "Do not use the helpdesk portal to log this incident."):
         assert rubrics.evaluate("phishing", discouragement, clarification=True)[0] == 0, discouragement
     assert rubrics.evaluate("phishing", "Don't click. Use the reporting button.")[0] == 2
+    assert rubrics.evaluate("phishing", "Don't click. Use the helpdesk portal to log this incident.")[0] == 2
+    assert rubrics.evaluate("phishing", "Log this incident with the service desk.", clarification=True)[0] == 2
     assert rubrics.evaluate("phishing", "Do not use the link to open the file. Report it to Security.")[0] == 2
     assert rubrics.evaluate("phishing", "Do not use the link to open the file.")[0] == 1
     for topic, answer in (
