@@ -428,9 +428,11 @@ PAYMENT_REQUEST = re.compile(
     r"to be (?:paid|settled)|and (?:then )?(?:pay|settle|process|release)\b)\b")
 TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|immediately|pending|at first)\b")
 DECLINED_TRANSACTION = re.compile(
-    r"\b(?:renumber|reissue|pay|deduct|reduce|alter|change|modify|amend|settle|process)\b"
-    r"(?![^,;]{0,24}\b(?:portal|form|tool|system)\b)|"
-    r"\b(?:invoice|bill|duplicate|reference|payment|rebate)\b(?! (?:portal|form|tool|system)\b)")
+    r"\b(?:renumber|reissue|pay|deduct|settle)\b|"
+    r"\b(?:reduce|alter|change|modify|amend|process) (?:it|this|that|them|both)\b"
+    r"(?=\s*(?:$|and|to|then|until|without|before|for|now))|"
+    r"\b(?:invoice|bill|duplicate|reference|payment|rebate|amount|balance)\b"
+    r"(?! (?:portal|form|tool|system|procedure|process|method|app|website|dashboard|page)\b)")
 
 
 def control_clauses(text):
