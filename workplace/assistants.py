@@ -72,7 +72,7 @@ PAY_SOURCE = re.compile(
     r"\b(?P<link>from|on|against) (?:(?:the|this|that|an?|each|our|my|your|their|his|her|its) )?"
     rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')? {PAY_COMPONENT}|"
     r"(?:employees?|workers?|staff)(?![\w']| (?:[\w-]+ ){1,3}(?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b))\b"
-    r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b)")
+    r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales|handbooks?|manuals?|guides?|polic(?:y|ies))\b)")
 ACTUAL_TAX = re.compile(
     r"\b(?:actual|confirmed|recorded|last (?:week|month|quarter|year)|"
     r"this (?:week|month|quarter)|yesterday)\b")

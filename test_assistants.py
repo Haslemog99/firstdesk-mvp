@@ -91,6 +91,8 @@ def assessment():
                  "Explain PAYE 2026 tax rates",
                  "Explain tax 2022 on wages below the personal allowance",
                  "Explain PAYE 2023 on UK wages",
+                 "Explain PAYE 2026 from the employee handbook",
+                 "Explain tax 2024 from the staff guide",
                  "Explain PAYE 2022, including how PAYE is deducted.",
                  "Explain PAYE 2022, the employer deducted tax.",
                  "How does an employer calculate tax £0 on wages below the personal allowance?",
