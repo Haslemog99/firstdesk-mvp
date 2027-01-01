@@ -159,7 +159,7 @@ def independent_windows(page):
         expect(front.locator("textarea")).to_have_value("Please check " + subject)
         front.locator("textarea").fill("Updated " + subject)
     expect(page.locator("[data-app^=draft-]")).to_have_count(2)
-    front.get_by_role("button", name="Send", exact=True).click()
+    front.locator("[name=subject]").press("Enter")
     expect(page.locator("[data-app^=draft-]")).to_have_count(1)
     expect(page.locator("[data-app^=draft-] textarea")).to_have_value("Updated Audit schedule")
     open_app(page, "inbox")

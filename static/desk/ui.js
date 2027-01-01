@@ -164,8 +164,8 @@ export function actionForm({heading, subtitle, fields, submit, save, extras = []
   error.setAttribute('role', 'alert');
   const confirm = el('button', 'primary', submit);
   confirm.type = 'submit';
-  const actions = el('footer', 'desk-actions', ...extras,
-    button('Cancel', close), confirm);
+  // Enter in a text input activates the first submit button in document order.
+  const actions = el('footer', 'desk-actions', button('Cancel', close), confirm, ...extras);
   const form = el('form', '', caption, subtitle && el('p', 'desk-subtle', subtitle),
     fields.map(control), error, actions);
   form.onsubmit = async event => {
