@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from tool_dispatch import require
-from . import assistants, comms, people
+from . import comms, people
 from .scope import session_id, sim_id
 from .validation import SafeStr
 
@@ -75,8 +75,6 @@ def build_router(
     @router.post("/api/workspace/tick")
     def tick():
         def check_deadlines(w):
-            if "POL-04" not in w.records:
-                assistants.onboard(w)
             tasks = tasks_col.find(
                 {
                     "simulation_id": sim_id(),

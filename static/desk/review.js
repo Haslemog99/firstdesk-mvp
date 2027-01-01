@@ -17,12 +17,14 @@ function reviewItem(tag, className, value) {
   return item;
 }
 
-function showCoaching(feedback, ai) {
+function showCoaching(feedback, ai, weekly) {
   const box = document.getElementById('eodCoaching');
   box.replaceChildren();
-  if (ai.count) {
-    box.append(reviewItem('h3', '', 'AI collaboration · ' + ai.score + '/10'));
-    for (const item of ai.examples) {
+  if (weekly?.assessed || ai.assessed) {
+    const assessment = weekly || ai;
+    const period = weekly ? 'AI collaboration this week' : 'AI collaboration';
+    box.append(reviewItem('h3', '', period + ' · ' + assessment.score + '/10'));
+    for (const item of assessment.examples) {
       box.append(reviewItem('blockquote', '', '“' + item.quote + '”'), reviewItem('p', '', item.advice));
     }
   }
@@ -58,18 +60,20 @@ function renderReview(result) {
   document.getElementById('tbsc').textContent = score + ' pts';
   document.getElementById('eodMeta').textContent = [result.experience_level + ' mode',
     result.time_taken_minutes + ' min real', 'Sim ' + result.sim_time_at_review,
-    result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
-  showCoaching(result.professionalism, result.ai_collaboration);
+    'Rubric v' + result.rubric_version, result.auto_ended && 'Auto-ended'].filter(Boolean).join(' · ');
+  showCoaching(result.professionalism, result.ai_collaboration, result.ai_collaboration_week);
   const dimensions = document.getElementById('eodDims');
   for (const [key, label, max] of reviewDimensions) {
     const value = result.dimensions[key];
     const item = reviewItem('div', 'eod-dim');
     const top = reviewItem('div', 'top');
-    top.append(reviewItem('div', 'name', label), reviewItem('div', 'pts', value + '/' + max));
+    top.append(reviewItem('div', 'name', label),
+      reviewItem('div', 'pts', value == null ? 'Not assessed' : value + '/' + max));
     const bar = reviewItem('div', 'bar');
     const fill = reviewItem('div', 'fill');
     fill.style.width = Math.round(value / max * 100) + '%';
     bar.append(fill);
+    if (value == null) bar.hidden = true;
     item.append(top, bar, reviewItem('div', 'desc', result.breakdown[key]));
     dimensions.append(item);
   }

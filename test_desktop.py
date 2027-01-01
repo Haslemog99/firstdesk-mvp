@@ -75,9 +75,12 @@ def submit(page, action, **values):
     expect(form).not_to_be_visible()
 
 
-def review(page, day):
+def review(page, day, *, used_ai=False):
     page.get_by_role("button", name="End Day", exact=True).click()
     expect(page.locator("#eodNum")).to_have_text(re.compile(r"^\d+$"))
+    if not used_ai:
+        expect(page.locator("#eodDims")).to_contain_text("Not assessed")
+        expect(page.locator("#eodDims")).to_contain_text("90 points are scaled to 100")
     if day < 5:
         page.get_by_role("button", name=f"Continue to Day {day+1}").click()
         expect(page.locator("#dayPill")).to_have_text(f"Day {day+1}/5")

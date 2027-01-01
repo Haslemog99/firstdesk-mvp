@@ -192,8 +192,8 @@ def decide(w, row, decision, reason, credit):
     return feedback
 
 
-def review(workspace, day):
-    """First submitted decision per exercise, across the entire run at final review.
+def review(workspace, day=None):
+    """First submitted decision per exercise for a day or the whole run.
 
     Students may iterate drafts. An exercise with no decision earns zero.
     Each blocked disclosure remains a distinct incident, even on a retry.
@@ -205,9 +205,11 @@ def review(workspace, day):
             continue
         fields = row["fields"]
         key = fields.get("_exercise", row["id"])
-        if day == 5 or row["day"] == day:
+        if day is None or row["day"] == day or any(
+            event["day"] == day for event in row.get("history", []) if event["actor"] == "you"
+        ):
             drafts.setdefault(key, fields)
-        if "_score" not in fields or (day != 5 and fields.get("_graded_day", row["day"]) != day):
+        if "_score" not in fields or (day is not None and fields.get("_graded_day", row["day"]) != day):
             continue
         if key not in decisions or fields.get("_graded_order", 0) < decisions[key].get("_graded_order", 0):
             decisions[key] = fields
@@ -216,9 +218,10 @@ def review(workspace, day):
         if key not in decisions:
             graded.append({"_score": 0, "prompt": draft["prompt"],
                            "coaching": "You left this draft undecided. Check the source and send a decision."})
-    score = round(sum(r["_score"] for r in graded) / max(len(graded), 1), 1)
+    score = round(sum(r["_score"] for r in graded) / len(graded), 1) if graded else None
     examples = sorted(graded, key=lambda r: r["_score"])
     if len(examples) > 2:
         examples = [examples[0], examples[-1]]
-    return {"score": score, "count": len(graded), "undecided": len(graded) - len(decisions),
+    return {"score": score, "assessed": bool(graded), "count": len(graded),
+            "undecided": len(graded) - len(decisions),
             "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"]} for r in examples]}

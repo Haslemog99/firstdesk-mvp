@@ -4093,7 +4093,8 @@ def _compute_eod():
         "pushback_judgment": pushback,
         "speed_efficiency": speed,
     }
-    total = round(sum(dimensions.values()))
+    available = 100 if collaboration["assessed"] else 90
+    total = round(sum(v for v in dimensions.values() if v is not None) * 100 / available)
     total = max(0, min(100, total))
     grade, label = _grade_for(total)
 
@@ -4101,10 +4102,12 @@ def _compute_eod():
     notes.extend(workspace.get("delivery_notes", []))
     return {
         "simulation_id": sim, "type": "end_of_day_review", "career": career,
+        "rubric_version": 2, "available_points": available,
         "run_id": s.get("run_id") or s.get("started_at"), "day": day,
         "outcomes": outcomes, "reviewed_points": sum(t.get("awarded_points", 0) for t in approved),
         "professionalism": coaching,
         "ai_collaboration": collaboration,
+        "ai_collaboration_week": assistants.review(workspace) if day == 5 else None,
         "total_score": total, "grade": grade, "label": label,
         "dimensions": dimensions,
         "experience_level": s.get("experience_level"),
@@ -4122,7 +4125,9 @@ def _compute_eod():
             "task_execution":    f"{task_execution}/25 ({len(done)}/{len(ts)} done, quality {int(quality_rate*100)}%)",
             "communication":     f"{communication}/10 ({len(rp_emails)}/{len(ae)} replied)",
             "professionalism":    f"{coaching['count']} communications · {coaching['missed']} unflagged delays",
-            "ai_collaboration":   f"{collaboration['count']} assessed · {collaboration['undecided']} undecided",
+            "ai_collaboration":   (f"{collaboration['count']} assessed · {collaboration['undecided']} undecided"
+                                   if collaboration["assessed"] else
+                                   "You didn’t use an assistant today. The other 90 points are scaled to 100."),
             "prioritisation":    f"{prioritisation}/15",
             "independence":      f"{independence}/15 (chases:{chase_count}, asks:{help_requests})",
             "pushback_judgment": f"{pushback}/10",
@@ -5235,7 +5240,7 @@ async def profile_history(request: Request):
     by_career: dict[str, dict] = {}
     current_reviews = evals_col.find(
         {"simulation_id": _sim_id, "type": "end_of_day_review"},
-        {"_id": 0, "career": 1, "total_score": 1, "ts": 1, "level": 1},
+        {"_id": 0, "career": 1, "total_score": 1, "ts": 1, "level": 1, "rubric_version": 1},
     )
     for r in [*current_reviews, *review_history_col.find({"simulation_id": _sim_id})]:
         career = r.get("career") or "unknown"
@@ -5246,6 +5251,7 @@ async def profile_history(request: Request):
                 "id": f"sim_{uid}_{career}",
                 "career": career,
                 "score": score,
+                "rubric_version": r.get("rubric_version", 1),
                 "level": r.get("level") or "",
                 "date": (r.get("ts") or "")[:10],
             }
@@ -7034,7 +7040,7 @@ def simulation_review():
         key = {k: result[k] for k in ("simulation_id", "run_id", "type", "day")}
         evals_col.replace_one(key, dict(result), upsert=True)
         if result["day"] == 5:
-            summary = {k: result[k] for k in ("simulation_id", "career", "total_score", "ts", "level")}
+            summary = {k: result[k] for k in ("simulation_id", "career", "total_score", "ts", "level", "rubric_version")}
             review_history_col.replace_one({"_id": f"{sim_id()}:{result['run_id']}"}, summary, upsert=True)
         return result
 

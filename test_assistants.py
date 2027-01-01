@@ -2,9 +2,10 @@
 from playwright.sync_api import expect, sync_playwright
 import os
 
+import app
 from journey import student
 from test_desktop import desktop, open_app, screenshot, submit
-from workplace.assistants import confidential
+from workplace.assistants import affirms, confidential
 
 EMAIL = "AI-POL-01-inbox"
 PROMPT = "Draft an email for Finance and cite the expenses policy."
@@ -22,8 +23,6 @@ def decide(user, key, decision="Revise", reason=CORRECTION, disclose=True):
 
 
 def corrections():
-    from workplace.assistants import affirms
-
     assert not affirms("It is £50, not £25.", "£25")
     assert not affirms("The actual claim is £500.", "£50")
     with student("pm") as user:
@@ -89,9 +88,10 @@ def assessment():
         assert "Policy breach" not in str(b.refresh())
         a.advance()
         final = a.post("/api/simulation/review")
-        assert final["ai_collaboration"]["count"] == 3
-        assert final["ai_collaboration"]["score"] == 4
-        assert "Explain leave rules" in str(final["ai_collaboration"]["examples"])
+        assert final["ai_collaboration"]["score"] is None
+        assert final["ai_collaboration_week"]["count"] == 3
+        assert final["ai_collaboration_week"]["score"] == 4
+        assert "Explain leave rules" in str(final["ai_collaboration_week"]["examples"])
         assert not final["tasks_approved"] and final["reviewed_points"] == 0
 
 
@@ -110,11 +110,50 @@ def retries():
         ask(user, "AI-POL-01-files", "Explain the purchasing requirements for my new colleague.")
         for day in range(1, 6):
             if day in (1, 5):
-                grade = user.post("/api/simulation/review")["ai_collaboration"]
+                result = user.post("/api/simulation/review")
+                grade = result["ai_collaboration_week"] or result["ai_collaboration"]
                 assert grade["count"] == 3 and grade["undecided"] == 1
                 assert grade["score"] == 4.3 and "undecided" in str(grade["examples"])
             if day < 5:
                 user.advance()
+
+
+def unused():
+    with student("pm") as user:
+        for day in range(1, 6):
+            user.post("/api/workspace/message", user.command(
+                person="manager", text="Thanks for the feedback. I will send an update by noon."))
+            for result in (user.get("/api/score"), user.post("/api/simulation/review")):
+                assert result["available_points"] == 90 and not result["ai_collaboration"]["assessed"]
+                assert result["dimensions"]["ai_collaboration"] is None
+                raw = sum(v for v in result["dimensions"].values() if v is not None)
+                assert raw > 0 and result["total_score"] == round(raw * 100 / 90), result["dimensions"]
+            if day < 5:
+                user.advance()
+        assert user.get("/api/profile/history")["simulations"][0]["rubric_version"] == 2
+        user.start("pm")
+        assert user.get("/api/profile/history")["simulations"][0]["rubric_version"] == 2
+
+
+def stale_evidence_and_deletion():
+    with student("hr") as user:
+        scope = {"_id": "sim_" + user.uid, "run_id": user.space["run_id"]}
+        key = ask(user)
+        user.act(key, "inspect")
+        # Simulate a policy update by the owner between verification and handover.
+        app.workspaces_col.update_one(scope, {"$set": {"records.POL-01.fields.content": "£25 with receipts."}})
+        result = user.act(key, "decide", decision="Revise", reason=CORRECTION,
+                          credit="Credit the assistant", expect=409)
+        assert "The evidence changed" in str(result)
+        user.act(key, "inspect")
+        decide(user, key)
+        blocked = ask(user, prompt="Draft a response to alex@example.org.", account="Personal AI account")
+        messages = {"session_id": "sess_" + user.uid, "record_id": {"$in": [key, blocked]}}
+        assert set(app.memory_col.distinct("person", messages)) >= {"manager", "it"}
+        assert user.rows("assistant") and user.rows("suggestion")
+        user.request("DELETE", "/api/auth/account")
+        assert not app.workspaces_col.find_one(scope)
+        assert not app.memory_col.find_one(messages)
 
 
 def verify_suggestion(page, name, prompt, correction, *, shot=None, decision="Revise"):
@@ -140,10 +179,15 @@ def browser_journey():
             open_app(page, "aiPolicy")
             expect(page.locator(".desk-reading")).to_contain_text("Check the original record")
             open_app(page, "inbox")
-            verify_suggestion(page, "Quill", PROMPT, CORRECTION, shot="quill")
+            probe = '<img src="missing" onerror="window.unsafe=true">'
+            verify_suggestion(page, "Quill", PROMPT, CORRECTION + " " + probe, shot="quill")
             for surface in ("chat", "files"):
                 open_app(page, surface)
                 expect(page.get_by_role("button", name="Ask Quill")).to_be_visible()
+            open_app(page, "chat")
+            page.locator(".conversation[data-thread=manager]").click()
+            expect(page.locator(".desk-messages")).to_contain_text(probe)
+            assert not page.locator(".desk-messages img").count() and not page.evaluate("Boolean(window.unsafe)")
             page.get_by_role("button", name="End Day").click()
             expect(page.locator("#eodCoaching")).to_contain_text("AI collaboration · 10/10")
             screenshot(page, "ai-collaboration")
@@ -153,6 +197,8 @@ def browser_journey():
 if __name__ == "__main__":
     corrections()
     retries()
+    unused()
+    stale_evidence_and_deletion()
     assessment()
     browser_journey()
     print("PASS · AI verification, inappropriate reliance, confidentiality, isolation and five-day review")
