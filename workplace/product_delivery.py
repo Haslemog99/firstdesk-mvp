@@ -411,15 +411,17 @@ PAYMENT_TARGET = (
 # whereas "without placing the order" rules out the purchase action.
 VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
                    r"(?:being|getting) (?:hidden|covered|obscured|cut off))\b")
-# In "don't confirm a real payment", confirm executes a transaction.
-# Remove the safeguard before looking for either a test or a skipped test.
+TRANSACTION = (r"(?:(?:an?|any|the|my|your) )?(?:(?:real|actual|live) )?"
+               r"(?:payments?|charges?|orders?|purchases?)\b")
+# Only 'confirm' can also introduce a test ("confirm payment works").
+# A preposition or time qualifier ends its object, as in "at any point".
+TRANSACTION_END = (
+    r"(?=\s*(?:$|[^\w\s]|\n)|\s+(?:and|or|then|but|before|after|while|when|on|using|with|in|"
+    r"during|at|throughout|under|for|from|until|as|to|by|ever|again|today|now|[a-z]+ly)\b)")
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
-    r"(?:confirm(?:ing)?|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
-    r"(?:(?:an?|the|my|your) )?(?:(?:real|actual|live) )?(?:payments?|charges?|orders?|purchases?)\b"
-    # The transaction must be the complete object. A following noun or
-    # predicate ("payment controls are accessible") describes a test.
-    r"(?=$|[,;:.!?\n]| (?:and|or|then|but|before|after|while|when|on|using|with|in|during)\b)")
+    rf"(?:confirm(?:ing)? {TRANSACTION}{TRANSACTION_END}|"
+    rf"(?:mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) {TRANSACTION})")
 SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
     r"(?:(?:actual|real) )?"
