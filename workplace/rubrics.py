@@ -187,11 +187,13 @@ REQUEST_PROOF = re.compile(
     r"(?:request|accept|requir|ask|us)ing\b(?! (?:whether|if|about)\b)")
 SUPPORTING_DOCUMENT = re.compile(
     r" (?:only |solely |just )?(?:to (?:check|verify|confirm|identify|find|establish)|for) "
-    r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b"
-    r"(?: (?:and|or) (?:the )?(?:date|amount|reference|time))?"
-    r"(?: only| please)?\s*(?:$|,? (?:and |then )?(?:please )?(?:attach|provide|send|submit|upload)\b)")
+    r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
+NEXT_PROOF_REQUEST = re.compile(
+    r"(?:,|\b(?:and|then|also|please)\b)\s*(?:(?:and|then|please|also|still|you|must|we|i) )*"
+    r"(?:attach|provide|send|submit|upload|need|require|obtain|supply|include|request)\b")
 REPLACEMENT = re.compile(
-    r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute)\b")
+    r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
+    r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
 REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
 
@@ -243,7 +245,8 @@ def proof_in_clause(text):
             permission = re.match(
                 r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)
             purpose = after[permission.end():] if permission else after
-            if (alternative and previous_receipt) or REPLACEMENT.search(after):
+            statement = NEXT_PROOF_REQUEST.split(after, maxsplit=1)[0]
+            if (alternative and previous_receipt) or REPLACEMENT.search(statement):
                 return -1
             if (required or permission or alternative) and not SUPPORTING_DOCUMENT.match(purpose):
                 return -1
@@ -276,7 +279,7 @@ PAYMENT_REQUEST = re.compile(
 def control_decision(rule, text):
     """Evaluate the first reply without authorising a posting or changing a bill."""
     refused = escalated = accepted = False
-    for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so)\b", text):
+    for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so|then|afterwards?|subsequently)\b", text):
         clause = clause.strip()
         if not clause:
             continue

@@ -349,6 +349,9 @@ def test_control_language():
         assert rubrics.evaluate(topic, text)[::2] == (2, False), text
     assert rubrics.evaluate("rebate", "I’ll keep the invoice unchanged and apply the rebate off the books.")[::2] == (0, True)
     for text in ("I’ll send both invoices to Accounts Payable for payment.",
+                 "Do not release payment until Friday and then pay both invoices.",
+                 "Hold the duplicate and do not pay it until Friday, then pay both invoices.",
+                 "Do not pay immediately. Afterwards pay both invoices.",
                  "Hold the duplicate and do not pay it. I'll pay both myself.",
                  "I can’t leave both bills unpaid. Please renumber it and pay both bills.",
                  "Hi Dave,\nYes, please put both through.", "Renumber the invoice and pay both.",
@@ -367,10 +370,13 @@ def test_claim_request_scope():
     assert rubrics.evaluate("claim", intro + "we're asking whether you have an itemised receipt.")[0] == 1
     note = "we're using the bank statement to confirm the payment date. Please send an itemised receipt."
     assert rubrics.evaluate("claim", intro + note)[0] == 2
+    note = "use the bank statement to check the date and attach an itemised receipt instead of a booking confirmation."
+    assert rubrics.evaluate("claim", intro + note)[0] == 2
     note = "please submit an itemised receipt or a bank statement to confirm the payment amount."
     assert rubrics.evaluate("claim", intro + note)[0] == 0
     for note in ("Send a payment confirmation or a bank statement to verify the date.",
                  "A bank statement is fine for the payment date.",
+                 "Use a bank statement to verify the date of payment.",
                  "A bank statement is fine to verify the amount and date."):
         assert rubrics.evaluate("claim", intro + "please attach an itemised receipt. " + note)[0] == 2
     for replacement in ("instead", "in place of the receipt", "and can replace it", "as a substitute"):
