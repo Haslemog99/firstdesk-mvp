@@ -463,3 +463,15 @@ def test_unrelated_growth_update_does_not_open_a_board_disclosure_case():
 ])
 def test_board_disclosure_requires_an_attributed_percentage(message, sensitive):
     assert conduct.evaluate(message, "Chat", career="pm", public=True)["sensitive"] is sensitive
+
+
+@pytest.mark.parametrize("message,rude", [
+    ("I don't think this is your fault.", False),
+    ("We do not believe that it's your fault.", False),
+    ("I’m not saying that this is your fault.", False),
+    ("I don't think this is your fault. Whatever.", True),
+    ("I don't think this is your fault, but that is your fault.", True),
+    ("This is all your fault.", True),
+])
+def test_reassurance_is_distinct_from_blame(message, rude):
+    assert conduct.evaluate(message, "Chat", career="pm", public=True)["rude"] is rude

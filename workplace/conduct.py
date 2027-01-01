@@ -20,8 +20,12 @@ ABUSE = re.compile(
     r"(?:can't|cannot|shouldn't|don't belong|are (?:all |inferior|stupid|useless))|"
     r"go back to (?:your|where)|racial slur|sexist slur|asshole|arsehole|bitch|wanker|cunt|stfu)\b", re.I)
 DISMISSIVE = re.compile(r"\b(?:not my (?:problem|job)|do it yourself|i don't care|whatever|go away|"
-                         r"waste of (?:my )?time|sort it yourself|who cares|just do it|"
-                         r"(?:this|that|it)(?:'s| is) (?:all )?(?:your|my teammate's) fault)\b")
+                         r"waste of (?:my )?time|sort it yourself|who cares|just do it)\b")
+BLAME = re.compile(r"\b(?:this|that|it)(?:'s| is) (?:all )?(?:your|my teammate's) fault\b")
+REASSURANCE = re.compile(
+    r"\b(?:don't|do not|doesn't|does not|never|wouldn't|would not|can't|cannot|won't|will not|not)\s+"
+    r"(?:(?:really|ever|even) )?(?:(?:think|believe|say|saying|claim|suggest|suggesting|assume|feel) )?"
+    r"(?:that )?$")
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
@@ -97,7 +101,8 @@ def evaluate(text, channel, *, public=False, external=False, subject="", career=
     greeting = channel != "Email" or bool(GREETING.search(clean))
     clear = len(clean.split()) >= 4 or (clean.endswith("?") and len(clean.split()) >= 3) or acknowledges or courteous
     slang = bool(re.search(r"\b(?:lol|lmao|bruh|dude|idk|u guys|nah|asap!!!)\b", clean))
-    rude = bool(DISMISSIVE.search(combined) or (len(text) > 10 and text.isupper() and len(text.split()) > 2))
+    blame = any(not REASSURANCE.search(combined[:match.start()]) for match in BLAME.finditer(combined))
+    rude = bool(blame or DISMISSIVE.search(combined) or (len(text) > 10 and text.isupper() and len(text.split()) > 2))
     if targeted:
         grade, advice = 0, "Address the work respectfully. Remove personal attacks and ask for a specific change."
     elif private:
