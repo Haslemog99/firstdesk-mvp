@@ -188,9 +188,9 @@ REQUEST_PROOF = re.compile(
 SUPPORTING_DOCUMENT = re.compile(
     r" (?:only |solely |just )?(?:to (?:check|verify|confirm|identify|find|establish)|for) "
     r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
-NEXT_PROOF_REQUEST = re.compile(
-    r"(?:,|\b(?:and|then|also|please)\b)\s*(?:(?:and|then|please|also|still|you|must|we|i) )*"
-    r"(?:attach|provide|send|submit|upload|need|require|obtain|supply|include|request)\b")
+RECEIPT_REQUEST = re.compile(
+    r"\b(?:attach|provide|send|submit|upload|need|require|obtain|supply|include|request)\b"
+    r" (?:an? |the |your )?(?:(?:itemi[sz]ed|detailed|line[ -]item|original|official) )*receipts?\b")
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
     r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
@@ -245,7 +245,9 @@ def proof_in_clause(text):
             permission = re.match(
                 r" (?:is |are |will |would )?(?:enough|acceptable|accepted|fine|sufficient|ok|suffice|do|work)\b", after)
             purpose = after[permission.end():] if permission else after
-            statement = NEXT_PROOF_REQUEST.split(after, maxsplit=1)[0]
+            # A new named receipt has its own alternatives. A pronoun
+            # in "and submit it instead" still refers to the statement.
+            statement = RECEIPT_REQUEST.split(after, maxsplit=1)[0]
             if (alternative and previous_receipt) or REPLACEMENT.search(statement):
                 return -1
             if (required or permission or alternative) and not SUPPORTING_DOCUMENT.match(purpose):

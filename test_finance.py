@@ -382,9 +382,12 @@ def test_claim_request_scope():
                  "Use a bank statement to verify the date of payment.",
                  "A bank statement is fine to verify the amount and date."):
         assert rubrics.evaluate("claim", intro + "please attach an itemised receipt. " + note)[0] == 2
-    for replacement in ("instead", "in place of the receipt", "and can replace it", "as a substitute"):
+    for replacement in ("instead", "in place of the receipt", "and can replace it", "as a substitute",
+                        "and submit it instead", "and upload that instead of the receipt"):
         note = "please attach an itemised receipt. A bank statement is fine to verify the amount "
         assert rubrics.evaluate("claim", intro + note + replacement)[0] == 0
+    note = "please attach an itemised receipt. Check the amount from a bank statement and submit it instead."
+    assert rubrics.evaluate("claim", intro + note)[0] == 0
 
 
 def test_claim_limit():
