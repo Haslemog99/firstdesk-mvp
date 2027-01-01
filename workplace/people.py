@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from .engine import on
+from . import conduct
 
 # Response delays are in real seconds. The office day runs at 3–6x wall time.
 STYLES = {
@@ -48,7 +49,7 @@ def presence(w, role):
         return "Offline"
     if "12:30" <= w.clock < "13:15":
         return "Away"
-    for entry in w.rows("calendar"):
+    for entry in w.rows("calendar") + w.rows("hr_invite"):
         if (entry["day"] != w.day or entry["status"] == "Declined"
                 or w.name(role) not in entry["fields"].get("attendees", [])):
             continue
@@ -75,7 +76,7 @@ def remember(w, person, text, *, mood=None):
     if person not in STYLES:
         return
     memory = w.state["memories"].setdefault(person, [])
-    memory.append({"day": w.day, "time": w.clock, "text": text[:350]})
+    memory.append({"day": w.day, "time": w.clock, "text": conduct.quote(text) if conduct.unsafe(text) else text[:350]})
     del memory[:-24]
     if mood:
         w.people[person]["mood"] = mood
@@ -103,12 +104,14 @@ def context(w, role):
 
 def fallback(w, person, message, history):
     """A colleague can still point to real records during a provider outage."""
-    ref = next((k for k in w.records if k.lower() in message.lower()), None)
+    ref = next((k for k, r in w.records.items() if k.lower() in message.lower()
+                and r["fields"].get("permission") != "Private"), None)
     if ref and person in ("manager", "teammate", "it"):
         row = w.records[ref]
         return (f"{ref} is {row['status'].lower()}. {w.name(row['owner'])} owns it. "
                 f"The last update I can see is “{row['history'][-1]['summary']}”. What's blocking you?")
-    previous = next((text for role, text in reversed(history) if role == "human" and text != message), "")
+    previous = next((text for role, text in reversed(history) if role == "human" and text != message
+                     and not conduct.unsafe(text)), "")
     if previous and re.search(r"remember|last time|earlier|follow.up|previous|yesterday", message, re.I):
         return f"You mentioned “{previous[:110]}”. Has anything changed since then?"
     goal, detail = PRIORITIES[w.career]
@@ -133,6 +136,10 @@ def fallback(w, person, message, history):
 
 
 def start_day(w):
+    if w.state.get("conduct", {}).get("check_in_day") == w.day:
+        w.project("message", person="manager", role="ai", private=True,
+                  content="Following up on yesterday's conversation. How did your next update go? "
+                          "If there's still tension, let's plan the next conversation together.")
     if w.day == 1:
         w.mail("it", "Your laptop and sign-in · IT-101",
                "I've set up your work account. Open Service desk, check the device and confirm access "
@@ -150,6 +157,9 @@ def start_day(w):
 def monitor_deadlines(w, tasks):
     """One nudge per approaching deadline, excluding completed/reviewed work."""
     noted = w.state.setdefault("nudged", [])
+    last = w.state.get("last_reminder")
+    if last == [w.day, w.clock[:2]]:
+        return
     for task in tasks:
         due = str(task.get("deadline", ""))
         if task.get("follow_up") or task["id"] in noted or task.get("status") in ("done", "completed"):
@@ -165,6 +175,7 @@ def monitor_deadlines(w, tasks):
             else:
                 timing = f"is due at {due}"
             noted.append(task["id"])
+            w.state["last_reminder"] = [w.day, w.clock[:2]]
             remember(w, "manager", f"Chased {task['title']}", mood="Concerned")
             w.chat("manager", f"“{task['title']}” {timing}. What's outstanding? Send a new ETA or tell me who can unblock it.")
             break
@@ -228,12 +239,15 @@ def check_in(w, row, data):
 
 @on("manager.follow_up")
 def chase(w, row, data):
-    if row and not row.get("receipt") and row["status"] not in TERMINAL:
+    if (row and not row.get("receipt") and row["status"] not in TERMINAL
+            and not w.state.get("conduct", {}).get("trusted")):
         w.chat("manager", f"How's {row['id']} coming along? I can see it's {row['status'].lower()}. Tell me if we need to move the deadline.")
 
 
 @on("person.mentioned")
 def mentioned(w, row, data):
+    if conduct.unsafe(data["text"]):
+        return
     person = data["person"]
     w.emit("person.received", row, **data)
     w.later(delay(w, person), "person.acknowledge", row, actor=person,

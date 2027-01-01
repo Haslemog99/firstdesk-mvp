@@ -5,10 +5,10 @@ import {chat} from './chat.js';
 import {mail} from './mail.js';
 
 const office = [
-  {key: 'calendar', name: 'Calendar', icon: 'calendar', kinds: ['calendar', 'assignment']},
+  {key: 'calendar', name: 'Calendar', icon: 'calendar', kinds: ['calendar', 'assignment', 'hr_invite']},
   {key: 'files', name: 'Files', icon: 'learn', kinds: ['document']},
   {key: 'people', name: 'Directory', icon: 'people', kinds: ['directory']},
-  {key: 'self', name: 'My HR', icon: 'hr', kinds: ['profile', 'leave']},
+  {key: 'self', name: 'My HR', icon: 'hr', kinds: ['profile', 'leave', 'handbook', 'conduct_case']},
   {key: 'it', name: 'Service desk', icon: 'service', kinds: ['service', 'access']},
 ];
 
@@ -194,6 +194,9 @@ const desk = {
     add('activity', 'Activity', 'activity');
     nav.push(el('h2', '', 'Onboarding'));
     add('forms', 'New starter', 'hr', openHrPortal);
+    if (this.space.records.some(row => row.id === 'POL-03')) {
+      add('conduct', 'Code of conduct', 'learn', () => this.openRecord('POL-03'));
+    }
     add('training', 'Training', 'learn', () => openChecklist('training'));
     add('setup', 'IT setup', 'service', () => openChecklist('it_setup'));
     add('drive', 'Shared drive', 'records', openFiles);

@@ -121,7 +121,7 @@ def invite(w, row, title, guest, start, agenda):
     role = role_for(w, guest)
     require("09:00" <= start <= "16:30", "Choose a working-hours slot.")
     proposed = minutes_since_midnight(start)
-    for existing in w.rows("calendar"):
+    for existing in w.rows("calendar") + w.rows("hr_invite"):
         fields = existing["fields"]
         if existing["day"] != w.day or existing["status"] == "Declined":
             continue

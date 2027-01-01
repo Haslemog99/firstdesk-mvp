@@ -1,5 +1,5 @@
 """Direct conversations and mail use the same directory, clock and private memories."""
-from . import intents, people
+from . import conduct, intents, people
 from .engine import identifier
 from tool_dispatch import require
 
@@ -22,6 +22,12 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
     require(is_email or not (draft_id or attachment or cc), "Add a subject to send this email.")
     recipient = w.people[person]
     ref = identifier("MSG")
+    assessment = conduct.assess(
+        w, text, "Email" if is_email else "Chat", person=person, ref=ref, reply=reply, respond=False,
+        public=team or mailbox == "Team" or bool(cc), external="client" in (person, cc),
+        subject=subject if not reply else "",
+    ) or {}
+    safe_text = conduct.quote(text, assessment.get("sensitive", False))
     if is_email:
         if draft_id:
             require(w.state.get("drafts", {}).pop(draft_id, None), "Draft already sent or deleted.")
@@ -36,10 +42,17 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
                       thread_id=thread_id or ref, attachment=attachment, mailbox=mailbox,
                       cc=w.people[cc]["email"] if cc else "")
         if cc:
-            w.emit("person.received", person=cc, text=f"CC · {subject} · {text}")
+            w.emit("person.received", person=cc, text=f"CC · {safe_text}")
     else:
         w.project("message", person="team" if team else person, role="human", content=text, message_id=ref)
-    w.emit("person.received", person=person, text=text)
+    w.emit("person.received", person=person, text=safe_text)
+    if assessment.get("response"):
+        w.people[person]["mood"] = "Concerned"
+        safe_subject = "Your message" if conduct.unsafe(subject) or assessment["sensitive"] else subject
+        w.later(people.delay(w, person), "person.reply", actor=person, text=assessment["response"],
+                team=False, email=is_email, subject="Re: " + safe_subject, thread_id=thread_id or ref,
+                parent_id=ref, mailbox="Personal")
+        return {"id": ref}
     if people.presence(w, person) == "Out of office":
         response = "I'm out of the office today. Please send urgent decisions to your manager. I'll pick up the rest tomorrow."
         if is_email:
@@ -50,7 +63,10 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
         else:
             w.chat(person, response)
         return {"id": ref}
+    history = [(role, msg) for role, msg in history if not conduct.unsafe(msg) and not conduct.PERSONAL.search(msg)]
     fallback = people.fallback(w, person, text, history)
+    if conduct.unsafe(fallback):
+        fallback = conduct.CORRECTIONS[person]
     w.later(people.delay(w, person), "person.reply", actor=person, text=fallback, team=team,
             email=is_email, subject=subject if subject.lower().startswith("re:") else "Re: " + subject,
             thread_id=thread_id or ref, parent_id=ref, mailbox=mailbox)

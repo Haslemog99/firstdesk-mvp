@@ -117,6 +117,9 @@ class Store:
             insert("agent_memory", session_id=self.session_id, **data)
         elif kind == "channel":
             insert("slack_messages", system=True, **data)
+        elif kind == "standing":
+            self.db["reputation"].update_one(
+                {**scope, "session_id": self.session_id}, {"$set": data})
         elif kind == "sent":
             insert("sent_mail", **data)
         elif kind == "task":

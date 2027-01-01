@@ -84,6 +84,7 @@ def review(page, day):
         expect(page.locator("#deskMain h1")).to_have_text("Postroom")
     else:
         expect(page.locator("#eodNextDayBtn")).not_to_be_visible()
+        expect(page.locator("#eodCoaching")).to_contain_text("Professionalism")
 
 
 def office(page):
@@ -138,6 +139,28 @@ def office(page):
     screenshot(page, "manager-check-in")
     for day in range(3, 6):
         review(page, day)
+    expect(page.locator("#eodCoaching")).to_contain_text("greeting")
+    screenshot(page, "coaching")
+
+
+def hr_conversation(page):
+    open_app(page, "conduct")
+    expect(page.locator(".desk-reading")).to_contain_text("Colleague-visible profanity")
+    open_app(page, "chat")
+    page.locator(".conversation[data-thread=teammate]").click()
+    page.locator(".desk-compose textarea").fill("Damn, the report has the wrong date.")
+    page.locator(".desk-compose button").click()
+    expect(page.locator(".desk-messages")).to_contain_text("wrong date")
+    page.locator(".conversation[data-thread=hr]").click()
+    expect(page.locator(".desk-messages")).to_contain_text("written warning")
+    expect(page.locator("#tbrep")).to_contain_text("Note on File")
+    screenshot(page, "hr-conversation")
+    page.locator(".desk-messages .desk-record").filter(has_text="Private meeting").click()
+    page.get_by_role("button", name="Accept invitation", exact=True).click()
+    expect(page.locator(".desk-reading")).to_contain_text("Accepted")
+    page.locator(".desk-reading .desk-record").filter(has_text="Written warning").click()
+    submit(page, "Respond to HR", statement="I made a mistake and will keep future feedback factual.")
+    expect(page.locator(".desk-reading")).to_contain_text("Response recorded")
 
 
 if __name__ == "__main__":
@@ -145,5 +168,7 @@ if __name__ == "__main__":
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         with desktop(browser, "accountant") as page:
             office(page)
+        with desktop(browser, "cybersecurity") as page:
+            hr_conversation(page)
         browser.close()
     print("PASS · Chromium office journey from signup to day five")

@@ -120,6 +120,8 @@ class Workspace:
         row = self.get(record_id)
         require(row["version"] == version, "Someone updated this record. Refresh and try again.")
         message = dispatch_record(self, row, key, params)
+        from .conduct import record_communication
+        record_communication(self, row, key, params)
         # Even commands creating a related record leave evidence on the source.
         self.audit(row, key.replace("_", " ").capitalize())
         self.emit("work.recorded", row, action=key)
@@ -164,6 +166,11 @@ class Workspace:
         })
 
     def mail(self, sender, subject, body, **extra):
+        from .conduct import unsafe
+        if unsafe(subject):
+            subject = "Update on your work item"
+        if unsafe(body):
+            body = "Please open the linked record to check the details privately."
         person = self.people.get(sender, {})
         self.project("email", from_name=person.get("name", sender),
                      from_role=person.get("role", "Operations"),
@@ -172,6 +179,9 @@ class Workspace:
         self.emit("person.sent", None, person=sender, text=subject)
 
     def chat(self, sender, text, channel=None, **extra):
+        from .conduct import unsafe
+        if unsafe(text):
+            text = "Please check the original record privately and let me know how you plan to proceed."
         if channel:
             self.project("channel", author=self.name(sender), text=text, channel=channel, **extra)
         else:
@@ -188,7 +198,7 @@ class Workspace:
             return
         self.audit(row, "Evidence · " + summary)
         row["receipt"] = {"task_id": row["task_id"], "version": row["version"],
-                          "day": self.day, "at": self.ts, "summary": summary[:500]}
+                          "day": self.day, "time": self.clock, "at": self.ts, "summary": summary[:500]}
         self.log("evidence.ready", f"{row['id']} · {summary}", row)
         self.emit("evidence.ready", row)
 
@@ -240,12 +250,13 @@ def assign(w, row, data):
     w.log("work.assigned", f"{row['id']} added to Tasks · due {data['deadline']}", row)
     if data.get("daily"):
         row["daily"] = True
-    if not data.get("follow_up"):
+    if not data.get("follow_up") and not w.state.get("conduct", {}).get("trusted"):
         w.later(90, "manager.follow_up", row, actor="manager")
 
 
 @on("work.recorded")
 def record_work(w, row, data):
     row["last_work"] = {"version": row["version"], "action": data["action"], "at": w.ts}
-    w.log("work.recorded", f"{row['id']} · {data['action'].replace('_', ' ')} · {row['status']}", row)
+    if row["fields"].get("permission") != "Private":
+        w.log("work.recorded", f"{row['id']} · {data['action'].replace('_', ' ')} · {row['status']}", row)
     w.project("action", record_id=row["id"], tool=row["kind"], action=data["action"])

@@ -409,6 +409,13 @@ button{cursor:pointer}
 #simClock.urgent{background:#c42b1c!important;animation:simPulse 1.4s ease-in-out infinite}
 @keyframes simPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.6)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}
 .eod-dims{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:18px}
+.eod-coaching{background:#ecf6f4;color:#1e4240;border:1px solid #c1dedb;border-radius:12px;padding:16px 18px;margin-bottom:16px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.eod-coaching:empty{display:none}
+.eod-coaching h3{font-size:15px;margin:0}
+.eod-coaching blockquote{font-weight:600;margin:3px 0}
+.eod-coaching p{margin:5px 0}
+.eod-coaching .eod-source{font-size:12px;margin-top:12px;color:#395a58}
+.eod-coaching .eod-case{border-top:1px solid #b7d7d2;padding-top:9px;margin-top:12px}
 .eod-dim{background:rgba(248,250,252,0.7);border:0.5px solid rgba(0,0,0,0.06);border-radius:12px;padding:11px 14px}
 .eod-dim .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 .eod-dim .name{font-size:11px;color:#374151;font-weight:600;text-transform:uppercase;letter-spacing:0.05em}
@@ -1252,7 +1259,7 @@ button{cursor:pointer}
 <!-- CI status -->
 <div class="mo" id="cip"><div class="mod"><h3 id="ciTitle">CI status</h3><p id="ciSum" style="font-size:12px;color:#605e5c;margin:0 0 12px;line-height:1.5"></p><div id="ciRuns"></div><div class="mod-btns"><button class="ss" data-click="closeCiPanel">Close</button></div></div></div>
 <!-- End-of-day Modal -->
-<div class="mo" id="eod"><div class="eod-mod"><h2>End of Day</h2><div class="eod-sub" id="eodSub">Performance review</div><div class="eod-score"><div class="num" id="eodNum">0</div><div class="out">/ 100</div><span class="eod-grade" id="eodGrade" style="display:none"></span></div><div class="eod-level" id="eodLvl">In progress</div><div class="eod-meta" id="eodMeta"></div><div class="eod-dims" id="eodDims"></div><div class="eod-bd" id="eodBd"></div><div class="eod-notes" id="eodNotes" style="display:none"><h4>Manager Notes</h4><ul id="eodNotesList"></ul></div><div class="eod-actions"><button class="sec" data-click="ceod">Close</button><button class="sec" data-click="bh">Try Another Role</button><button class="pri" id="eodNextDayBtn" data-click="startNextDay" style="display:none">Continue to Day 2 →</button></div></div></div>
+<div class="mo" id="eod"><div class="eod-mod"><h2>End of Day</h2><div class="eod-sub" id="eodSub">Performance review</div><div class="eod-score"><div class="num" id="eodNum">0</div><div class="out">/ 100</div><span class="eod-grade" id="eodGrade" style="display:none"></span></div><div class="eod-level" id="eodLvl">In progress</div><div class="eod-meta" id="eodMeta"></div><section class="eod-coaching" id="eodCoaching" aria-label="Private feedback"></section><div class="eod-dims" id="eodDims"></div><div class="eod-bd" id="eodBd"></div><div class="eod-notes" id="eodNotes" style="display:none"><h4>Manager Notes</h4><ul id="eodNotesList"></ul></div><div class="eod-actions"><button class="sec" data-click="ceod">Close</button><button class="sec" data-click="bh">Try Another Role</button><button class="pri" id="eodNextDayBtn" data-click="startNextDay" style="display:none">Continue to Day 2 →</button></div></div></div>
 <!-- Loading Overlay -->
 <div class="lo" id="loader"><div class="lo-spin"></div><div class="lo-msg" id="loMsg">Setting up your workspace…</div><div class="lo-sub" id="loSub">Hiring your AI coworkers and seeding tools</div></div>
 <!-- Toast Container -->
@@ -1313,6 +1320,7 @@ button{cursor:pointer}
 <div class="tbr"><span class="tbs" id="simClock" title="Simulation time · real time remaining" style="display:none;background:linear-gradient(180deg,#6366f1,#4f46e5)">09:00 · 2h 00m</span><button class="mtg-pill" id="mtgPill" data-click="openMeeting">Standup 11:00</button><button class="day-pill" id="dayPill" data-click="ed" title="Open end-of-day review" style="display:none">Day 1/5</button><span class="tbs" id="tbrep" title="Workplace conduct standing">✓ Good Standing</span><span class="tbs" id="tbsc">0 pts</span><button class="tb" data-click="bh" style="background:rgba(255,255,255,0.05);color:#cbd5e1">← Back to Roles</button><button class="tb" data-click="ed" style="background:rgba(220,38,38,0.2);color:#fca5a5">End Day</button></div>
 </div>
 <script src="/desk/shell.js"></script>
+<script src="/desk/review.js"></script>
 <script src="/desk/generic.js"></script>
 <script src="/desk/tools.js"></script>
 <script src="/desk/bindings.js"></script>

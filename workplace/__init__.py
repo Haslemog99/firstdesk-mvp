@@ -1,5 +1,5 @@
 """The shared office, career workspaces and their integration with existing tools."""
-from . import intents, office, people
+from . import conduct, employee_relations, intents, office, people
 from .store import Store, simulation_lock
 
 __all__ = ["Store", "simulation_lock", "office", "people", "start_day", "legacy_event"]
@@ -7,6 +7,7 @@ __all__ = ["Store", "simulation_lock", "office", "people", "start_day", "legacy_
 
 def start_day(w, db, meetings):
     office.seed(w, meetings)
+    employee_relations.onboard(w)
     people.start_day(w)
     intents.start_day(w)
     w.log("day.started", f"Day {w.day} · {w.state['title']}")
@@ -14,6 +15,8 @@ def start_day(w, db, meetings):
 
 def legacy_event(w, topic, payload):
     """Route only public, server-observed facts. Never copy scoring keys into the event log."""
+    if topic == "slack_posted" and payload.get("id"):
+        conduct.assess(w, payload["text"], "Chat", ref=payload["id"], public=True)
     descriptions = {
         "alert_triaged": ("Alert", (payload.get("alert") or {}).get("id")),
         "task_completed": ("Submitted for review", (payload.get("task") or {}).get("id")),

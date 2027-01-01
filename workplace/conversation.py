@@ -9,6 +9,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field, ValidationError
 
+from .conduct import unsafe
 from .intents import Intent
 from .people import STYLES
 
@@ -77,7 +78,7 @@ def build(model):
             text = reply.text.strip()
             if reply.proposal:
                 proposal = reply.proposal.model_dump(exclude_none=True)
-        if re.search(r"<[^>]+>|firstdesk://|https?://|\b(tool_calls?|function_call)\b", text, re.I):
+        if unsafe(text) or re.search(r"<[^>]+>|firstdesk://|https?://|\b(tool_calls?|function_call)\b", text, re.I):
             log.info("persona.reply_rejected reason=unsafe_text count=1")
             return {"text": ""}
         return {"text": text[:2000], "proposal": proposal}

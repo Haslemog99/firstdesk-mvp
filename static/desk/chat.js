@@ -106,6 +106,7 @@ export function chat(desk) {
       input.value = '';
       desk.writing.delete(thread);
       await desk.refresh();
+      uc();
       await display();
       input.focus();
     } catch (error) {

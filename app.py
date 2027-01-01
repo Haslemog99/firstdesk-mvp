@@ -66,7 +66,7 @@ from tool_dispatch import (
 )
 from workplace_physics import WorkplacePhysicsEngine
 import workplace
-from workplace import comms, conversation, people, routes
+from workplace import comms, conduct, conversation, people, routes
 from workplace.validation import SafeStr, SafeOptStr
 from workplace.packs import _DAY_PACKS, _MEETINGS
 from workplace.guides import _LEVEL_HINTS, _STUDY_GUIDES, _TOOL_TOOLTIPS
@@ -3931,7 +3931,7 @@ def _compute_behavioral_fingerprint(s: dict, sim: str) -> dict:
     }
 
 def _compute_eod():
-    """FirstDesk Score — six-dimension employability scorecard (0-100).
+    """FirstDesk Score — seven-dimension employability scorecard (0-100).
     Backward-compat: still emits `total_score`, `level`, and the legacy summary
     counters so /api/profile/history and existing UI keep working."""
     s = sessions_col.find_one({"session_id": session_id()}) or {}
@@ -3953,7 +3953,7 @@ def _compute_eod():
     # Completion rate (10) + quality (10) + timeliness (5).
     n_tasks = max(1, len(ts))
     completion_rate = len(done) / n_tasks
-    workspace = workspaces_col.find_one({"_id": sim}, {"records": 1, "delivery_notes": 1}) or {}
+    workspace = workspaces_col.find_one({"_id": sim}, {"records": 1, "delivery_notes": 1, "conduct": 1}) or {}
     outcomes = [{"id": row["id"], "title": row["title"], **row["receipt"]}
                 for row in workspace.get("records", {}).values() if row.get("receipt")]
     reviewed = [t for t in done if t.get("review_status") in ("approved", "rejected")]
@@ -3966,7 +3966,7 @@ def _compute_eod():
     timeliness_rate = (len(on_time) / len(done)) if done else 0
     task_execution = round(completion_rate * 10 + quality_rate * 10 + timeliness_rate * 5, 1)
 
-    # ── 2. COMMUNICATION (20) ──────────────────────────────────────
+    # Communication (10) and professionalism (10) share the original 20 points.
     # Reply coverage + reply quality (heuristic from manager/HR feedback evals).
     reply_rate = (len(rp_emails) / len(ae)) if ae else 0
     # Heuristic per-reply quality from existing reply_quality / email_review evals
@@ -3978,7 +3978,8 @@ def _compute_eod():
         quality_avg = sum(per) / len(per)  # 0-5
     else:
         quality_avg = 3.5 if reply_rate > 0 else 0
-    communication = round((reply_rate * 0.5 + (quality_avg / 5.0) * 0.5) * 20, 1)
+    communication = round((reply_rate * 0.5 + (quality_avg / 5.0) * 0.5) * 10, 1)
+    coaching = conduct.review(workspace, day, clock["sim_time"])
 
     # ── 3. PRIORITISATION (20) ─────────────────────────────────────
     # Read high-priority before low (5) + start high before low (5) +
@@ -4084,6 +4085,7 @@ def _compute_eod():
     dimensions = {
         "task_execution": task_execution,
         "communication": communication,
+        "professionalism": coaching["score"],
         "prioritisation": prioritisation,
         "independence": independence,
         "pushback_judgment": pushback,
@@ -4099,7 +4101,7 @@ def _compute_eod():
         "simulation_id": sim, "type": "end_of_day_review", "career": career,
         "run_id": s.get("run_id") or s.get("started_at"), "day": day,
         "outcomes": outcomes, "reviewed_points": sum(t.get("awarded_points", 0) for t in approved),
-        # New 6-dim payload
+        "professionalism": coaching,
         "total_score": total, "grade": grade, "label": label,
         "dimensions": dimensions,
         "experience_level": s.get("experience_level"),
@@ -4115,7 +4117,8 @@ def _compute_eod():
         "alerts_correct": len([e for e in evals if e.get("type") == "alert_triage" and e.get("correct")]),
         "breakdown": {
             "task_execution":    f"{task_execution}/25 ({len(done)}/{len(ts)} done, quality {int(quality_rate*100)}%)",
-            "communication":     f"{communication}/20 ({len(rp_emails)}/{len(ae)} replied)",
+            "communication":     f"{communication}/10 ({len(rp_emails)}/{len(ae)} replied)",
+            "professionalism":    f"{coaching['count']} communications · {coaching['missed']} unflagged delays",
             "prioritisation":    f"{prioritisation}/20",
             "independence":      f"{independence}/15 (chases:{chase_count}, asks:{help_requests})",
             "pushback_judgment": f"{pushback}/10",
@@ -4507,9 +4510,6 @@ observer_llm = ChatFireworks(
 persona_graph = conversation.build(observer_llm)
 
 
-NEGATIVE_KEYS = ["rudeness", "dismissiveness", "unprofessional", "lying", "threats", "harassment"]
-POSITIVE_KEYS = ["helpful", "collaborative", "ownership"]
-
 def observe_tone(message: str) -> dict:
     """Only first-party, deterministic message cues change reputation."""
     cues = {
@@ -4531,6 +4531,10 @@ def observe_tone(message: str) -> dict:
 
 def _push_email(from_cfg, subject, body, priority="high", category="hr_escalation"):
     """Drop an email straight into the user's inbox from a named persona."""
+    if conduct.unsafe(subject):
+        subject = "Follow-up on your work"
+    if conduct.unsafe(body):
+        body = "Please review the original record privately before you send the next update."
     eid = f"e_{uuid.uuid4().hex[:6]}"
     emails_col.insert_one({
         "id": eid, "simulation_id": sim_id(),
@@ -4539,17 +4543,6 @@ def _push_email(from_cfg, subject, body, priority="high", category="hr_escalatio
         "time": datetime.utcnow().strftime("%H:%M"),
         "read": False, "replied": False,
         "priority": priority, "category": category, "requires_action": True,
-    })
-
-def _push_agent_comm(from_name, to_name, subject, body):
-    """Push an agent→agent email that the user is CC'd on."""
-    cid = f"ac_{uuid.uuid4().hex[:6]}"
-    agent_comms_col.insert_one({
-        "id": cid, "simulation_id": sim_id(),
-        "from_agent": from_name, "to_agent": to_name,
-        "subject": subject, "body": body,
-        "cc_user": True, "visible_to_user": True,
-        "timestamp": datetime.utcnow().strftime("%H:%M"),
     })
 
 def generate_followup(sender_cfg, company, subject, original_body, reply_text):
@@ -4563,76 +4556,6 @@ def generate_followup(sender_cfg, company, subject, original_body, reply_text):
     result = persona_graph.invoke(job, config=_ls_config("email_followup"))
     return result["text"] or "Thanks for the update. Could you confirm who owns the next step?"
 
-
-def check_escalations():
-    """Threshold-based escalation: peer complaint → manager warning → HR meeting → Director final warning."""
-    if not get_career():
-        return
-    rep = reputation_col.find_one({"session_id": session_id()})
-    if not rep:
-        return
-    cfg = CAREER_CONFIGS[get_career()]
-    rudeness = rep.get("rudeness", 0)
-    dismiss = rep.get("dismissiveness", 0)
-    unprof = rep.get("unprofessional", 0)
-    threats = rep.get("threats", 0)
-    harass = rep.get("harassment", 0)
-    lying = rep.get("lying", 0)
-    bad_total = rudeness + dismiss + unprof + threats * 2 + harass * 3 + lying
-
-    # Tier 1: teammate complains to manager (CC user) — at first sign of rudeness
-    if not rep.get("teammate_complained") and (rudeness >= 2 or dismiss >= 2):
-        _push_agent_comm(
-            cfg["teammate"]["name"], cfg["manager"]["name"],
-            "Quick chat about the new starter?",
-            f"Hey {cfg['manager']['name'].split()[0]},\n\nCan we grab 5 minutes? The new starter has been a bit short with me this morning — I tried to give some pointers and got brushed off pretty hard. I don't want to make a thing of it but it's left a sour taste. Probably just nerves but worth a heads-up.\n\nThanks,\n{cfg['teammate']['name'].split()[0]}",
-        )
-        reputation_col.update_one({"session_id": session_id()}, {"$set": {"teammate_complained": True, "status": "note_on_file"}})
-
-    # Tier 2: manager pulls user aside — accumulating issues
-    if not rep.get("manager_warned") and bad_total >= 4:
-        _push_email(
-            cfg["manager"],
-            "Quick word — please pop by my desk",
-            f"Hi,\n\nWhen you have a moment, can you swing by my desk? I've had a couple of comments back from the team this morning and I'd like us to get on the same page on how we communicate here. Nothing dramatic, but it's important we sort this early.\n\n{cfg['manager']['name']}",
-            priority="high", category="manager_warning",
-        )
-        reputation_col.update_one({"session_id": session_id()}, {"$set": {"manager_warned": True, "status": "manager_concern"}})
-
-    # Tier 3: HR books a meeting — multiple incidents OR any threats/harassment
-    if not rep.get("hr_meeting_scheduled") and (bad_total >= 7 or threats >= 1 or harass >= 1):
-        # Manager loops in HR (CC user)
-        _push_agent_comm(
-            cfg["manager"]["name"], cfg["hr"]["name"],
-            "Conduct concern — new starter (today)",
-            f"Hi {cfg['hr']['name'].split()[0]},\n\nFlagging a conduct issue with our new starter who joined today. Multiple team members have raised concerns about tone and professionalism in their first few hours. I'd like your support handling this — can we schedule something today?\n\n{cfg['manager']['name']}\n{cfg['manager']['role']}",
-        )
-        # HR emails the user directly
-        _push_email(
-            cfg["hr"],
-            "Meeting request — today, please confirm",
-            f"Hello,\n\nI'm {cfg['hr']['name']}, {cfg['hr']['role']} for {cfg['company']}. {cfg['manager']['name']} has asked me to schedule a brief meeting with you today regarding workplace conduct.\n\nThis is a confidential, fact-finding conversation — not a disciplinary at this stage. Please reply with your availability in the next 2 hours, or come to HR (3rd floor) at 14:30.\n\nUnder our Code of Conduct, all employees are expected to treat colleagues with respect from day one. I'd like to hear your perspective.\n\nKind regards,\n{cfg['hr']['name']}\n{cfg['hr']['role']}\n{cfg['hr']['email']}",
-            priority="high", category="hr_meeting",
-        )
-        reputation_col.update_one(
-            {"session_id": session_id()},
-            {"$inc": {"hr_warnings": 1}, "$set": {"hr_meeting_scheduled": True, "status": "hr_meeting"}},
-        )
-
-    # Tier 4: Skip-level Director — final written warning
-    if not rep.get("final_warning_issued") and (bad_total >= 12 or threats >= 2 or harass >= 2 or rep.get("hr_warnings", 0) >= 2):
-        _push_agent_comm(
-            cfg["hr"]["name"], cfg["director"]["name"],
-            "Escalation: conduct matter requires your involvement",
-            f"{cfg['director']['name']},\n\nFlagging a serious conduct matter for your awareness. Behaviour has continued after an HR conversation earlier today. I recommend a formal written warning. Note attached to file.\n\n{cfg['hr']['name']}\n{cfg['hr']['role']}",
-        )
-        _push_email(
-            cfg["director"],
-            "FORMAL: Written warning — conduct",
-            f"This email serves as a formal written warning under {cfg['company']}'s disciplinary policy.\n\nFollowing escalation from {cfg['hr']['name']} ({cfg['hr']['role']}) and {cfg['manager']['name']} ({cfg['manager']['role']}), repeated conduct issues have been recorded on your first day, including disrespectful communication with colleagues. This behaviour is not acceptable and falls below the standard expected.\n\nThis warning will remain on your file for 12 months. Any further incident will result in a final written warning or termination of probation.\n\nYou have the right to appeal in writing within 5 working days.\n\n{cfg['director']['name']}\n{cfg['director']['role']}\n{cfg['director']['email']}",
-            priority="high", category="final_warning",
-        )
-        reputation_col.update_one({"session_id": session_id()}, {"$set": {"final_warning_issued": True, "status": "final_warning"}})
 
 # ══════════════════════════════════════════
 # FASTAPI
@@ -5480,15 +5403,10 @@ async def _on_rule_error(request: Request, exc: ActionError):
     return _err("workspace_rule", str(exc), status=409)
 
 
-def _observe_message(text):
-    observe_tone(text)
-    check_escalations()
-
-
 def _queue_message(background, w, job, text):
     if job:  # A duplicate request has already queued its work.
         scope = JobScope.capture(w.state["run_id"])
-        scope.enqueue(background, sessions_col, _observe_message, text)
+        scope.enqueue(background, sessions_col, observe_tone, text)
         scope.enqueue(background, sessions_col, _personalise_reply, job, remote=True)
 
 
@@ -5506,7 +5424,8 @@ def _personalise_reply(job):
 
 
 def _conversation(person):
-    return [(m["role"], m["content"]) for m in comms.thread(memory_col, session_id(), person)]
+    return [(m["role"], m["content"]) for m in comms.thread(memory_col, session_id(), person)
+            if not m.get("private")]
 
 
 def _snapshot():
@@ -5733,7 +5652,11 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                                                 reply=True, mailbox=e.get("mailbox", "Personal")),
                             run_id=scope.generation)
         scope.enqueue(background, sessions_col, _personalise_reply, job, remote=True)
-    scope.enqueue(background, sessions_col, _observe_message, req.text)
+    else:
+        _, assessment = _workspace(lambda w: conduct.assess(
+            w, req.text, "Email", ref=req.email_id, reply=True, public=e.get("mailbox") == "Team",
+            external=e.get("category") in ("client", "external")), run_id=scope.generation)
+    scope.enqueue(background, sessions_col, observe_tone, req.text)
 
     def _post_reply_llm(msg_: str, e_: dict):
         sm_ = sim_id()
@@ -5754,7 +5677,7 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                                     category="followup")
             except Exception:
                 log.exception("reply.followup_failed")
-    if not person and FIREWORKS_KEY:
+    if not person and FIREWORKS_KEY and not (assessment or {}).get("response"):
         scope.enqueue(background, sessions_col, _post_reply_llm, req.text, dict(e), remote=True)
     return {"status": "sent", "email_id": req.email_id}
 
@@ -6333,6 +6256,9 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
             {"id": alert_id, "simulation_id": sim_id()},
             {"$set": {"analyst_notes": body.note}},
         )
+    if body.rationale or body.note:
+        _workspace(lambda w: conduct.assess(w, "\n".join(filter(None, [body.rationale, body.note])),
+                                             "Tool comment", ref=alert_id))
     sessions_col.update_one(
         {"session_id": session_id()},
         {"$addToSet": {"alerts_triaged": alert_id}},
@@ -6483,6 +6409,7 @@ async def api_siem_note(alert_id: str, body: SiemNoteReq):
                 "alert_id": alert_id, "points": 5,
             })
             bonus = 5
+    _workspace(lambda w: conduct.assess(w, body.note, "Tool comment", ref=alert_id))
     return {"ok": True, "bonus_points": bonus}
 
 @app.post("/api/siem/{alert_id}/contain")
@@ -6713,6 +6640,7 @@ async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
     pc = int(ev.get("points_correct") or 0)
     cur = _current_day()
     physics_key = None
+    _workspace(lambda w: conduct.assess(w, body.rationale, "Tool comment", ref=ev_id))
     ev["verdict_rationale"] = (body.rationale or "").strip()
     ev["verdict_criteria"] = list(body.criteria_checked or [])[:8]
     ev["verdict_day"] = cur
@@ -6872,6 +6800,7 @@ async def api_sage_journal(req: JournalReq):
         raise HTTPException(400, "Either Debit OR Credit must be > 0 (not both, not neither).")
     ref = (req.ref or f"ADJ-{uuid.uuid4().hex[:4].upper()}").strip()
     entry = {"date": req.date, "acc": req.acc, "desc": req.desc, "dr": req.dr, "cr": req.cr, "ref": ref, "posted_by": "you"}
+    _workspace(lambda w: conduct.assess(w, req.desc, "Tool comment", ref=ref, public=True))
     sheets_col.update_one({"simulation_id": sim_id()}, {"$push": {"general_ledger": entry}})
 
     # Validate against the seeded discrepancies (the "right answers")
@@ -6932,6 +6861,7 @@ async def api_jira_update(ticket_id: str, req: JiraUpdateReq):
         update_set["priority"] = req.priority
 
     if req.comment:
+        _workspace(lambda w: conduct.assess(w, req.comment, "Ticket", ref=ticket_id, person="teammate"))
         jira_col.update_one(
             {"id": ticket_id, "simulation_id": sim_id()},
             {"$push": {"comments": {"author": "you", "text": req.comment, "ts": datetime.utcnow().isoformat(), "live": True}}},
@@ -6988,6 +6918,8 @@ async def api_campaign_update(campaign_id: str, req: CampaignUpdateReq):
 
     update_set = {}
     if req.content is not None:
+        _workspace(lambda w: conduct.assess(w, req.content, "Tool comment", ref=campaign_id,
+                                             public=True, external=True))
         update_set["content"] = req.content
     if req.brand_colour:
         update_set["brand_colour"] = req.brand_colour
@@ -7055,6 +6987,8 @@ async def api_invoice_resolve(invoice_id: str, req: InvoiceResolveReq):
                   "resolved_at": datetime.utcnow().strftime("%H:%M")}},
     )
 
+    if req.note:
+        _workspace(lambda w: conduct.assess(w, req.note, "Tool comment", ref=invoice_id))
     correct = inv.get("correct_amount")
     if correct is not None and abs(req.resolved_amount - correct) < 0.01:
         _ack_correct("invoice", f"Invoice {invoice_id} resolved",
@@ -7515,9 +7449,13 @@ async def api_meeting_submit(meeting_id: str, body: MeetingSubmitReq):
          "$inc": {"score_adj": pts},
          "$push": {"performance_notes": {"note": f"{m['title']}: {reaction['note']}"}}})
 
-    _workspace(lambda w: w.emit("meeting.held", w.get(f"CAL-{meeting_id}"),
-                                decision=body.summary, action=body.action, owner=body.owner, due=body.due),
-               run_id=s.get("run_id") or s.get("started_at"), request_id=f"meeting:{meeting_id}")
+    def record_meeting(w):
+        conduct.assess(w, f"{body.summary}\n{body.action}", "Meeting", ref=meeting_id, public=True)
+        w.emit("meeting.held", w.get(f"CAL-{meeting_id}"), decision=body.summary,
+               action=body.action, owner=body.owner, due=body.due)
+
+    _workspace(record_meeting, run_id=s.get("run_id") or s.get("started_at"),
+               request_id=f"meeting:{meeting_id}")
 
     if m.get("task_id"):
         tasks_col.update_one({"id": m["task_id"], "simulation_id": sim_id()},
@@ -8001,12 +7939,13 @@ async def api_slack_post(req: SlackPostReq):
     })
     # Tone observer applies to Slack posts too
     observe_tone(req.text)
-    check_escalations()
     emit("slack_posted", {"channel": ch, "text": req.text, "id": row["id"], "parent_id": req.parent_id})
     return {"ok": True, "message": {k: v for k, v in row.items() if k != "_id"}}
 
 def _post_slack_system(channel: str, author: str, text: str) -> None:
     """Internal helper for cross-tool event handlers to broadcast in Slack."""
+    if conduct.unsafe(text):
+        text = "The record was updated. Check the details privately."
     if not channel.startswith("#"):
         channel = "#" + channel
     slack_col.insert_one({
@@ -8158,6 +8097,10 @@ async def api_tool_action(tool_id: str, req: ToolActionReq):
 
     result = tool_dispatch_action(t, req.action, req.params)
     res = result.to_dict()
+    if res["ok"]:
+        for field in ("comment", "message", "note", "feedback"):
+            if isinstance(req.params.get(field), str):
+                _workspace(lambda w: conduct.assess(w, req.params[field], "Tool comment", ref=tool_id))
 
     # Persist mutation regardless of whether it earned points — the user's
     # work-in-progress should survive page reloads even on neutral edits.
@@ -8427,6 +8370,8 @@ async def api_task_step(task_id: str, req: TaskStepReq, background: BackgroundTa
                   "tool_workflow.$.note": req.note or ""}},
     )
 
+    if req.note:
+        _workspace(lambda w: conduct.assess(w, req.note, "Tool comment", ref=task_id, public=True))
     # Cross-tool comms — every step posts to Slack so the team can see
     # the work moving across systems.
     chans = DEFAULT_SLACK_CHANNELS_BY_CAREER.get(get_career() or "accountant", ("#general",))
