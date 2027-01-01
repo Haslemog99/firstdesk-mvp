@@ -188,13 +188,14 @@ def pay_context(row, label):
     if label in ("tax", "use tax", "paye"):
         # An example applies to its subject. A different owner on
         # either side of a comparison is independent of that example.
-        subject = FICTIONAL_WORKER.sub("example", source)
-        if subject != source and not COMPARE.search(source):
+        ownership = re.sub(TRANSACTION.pattern + r"'s\b", "transaction", source)
+        subject = FICTIONAL_WORKER.sub("example", ownership)
+        if subject != ownership and not COMPARE.search(source):
             subject = re.sub(r"\btheir (?=(?:paye|(?:income )?tax)\b)", "", subject)
             if not (TAX_OWNER.search(subject) or TAX_PAYER.search(subject)
                     or re.search(r"\b(?:my|our|me|actual|real|payroll)\b", subject)):
                 return False
-        if PERSONAL_TAX.search(source) or TAX_OWNER.search(source):
+        if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
             return True
         if PAY_SOURCE.search(source) and (DEDUCTION.search(source) or not TAX_RULE.search(source)):
             return True

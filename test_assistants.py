@@ -109,6 +109,8 @@ def assessment():
                  "An example of tax withheld 2024/25: £0 below the tax threshold",
                  "Explain payslip line 3.",
                  "Explain sales tax £270.",
+                 "Explain this invoice's tax £102.",
+                 "Check the receipt’s tax £24.",
                  "Explain why I paid sales tax £270",
                  "Why is sales tax £100 withheld at source?",
                  "Compare sales tax £30 against the tax on my bonus",
