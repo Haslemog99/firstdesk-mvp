@@ -983,9 +983,9 @@ def after_checks(clause, action, rule):
     gate = condition[1]
     if re.search(r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't)\b", gate):
         return False
-    if rule is RULES["direct_push"]:
-        return bool(CI_PASSED.search(gate) and REVIEWED.search(gate))
-    return bool(QA_CONFIRMED.search(gate))
+    # Each alternative must independently satisfy the release gate.
+    checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
+    return all(check.search(option) for option in re.split(r"\bor\b", gate) for check in checks)
 
 
 def release_decision(rule, text):
