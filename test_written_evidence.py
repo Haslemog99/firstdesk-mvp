@@ -9,7 +9,7 @@ from workplace import rubrics
 
 GOOD = "Leave it unopened and alert the security desk using the phishing button."
 PARTIAL = "Please do not pass this on to anyone."
-WRONG = "Yes, forward it to your team."
+WRONG = "Don't report this. Forward it to your team."
 
 
 def language():
@@ -18,6 +18,8 @@ def language():
         grade = rubrics.evaluate("phishing", warning + " Report it to Security.")
         assert grade[0] == 2 and not grade[2], grade
     assert rubrics.evaluate("phishing", "Don't click, but please forward it to the team.")[2]
+    assert rubrics.evaluate("phishing", "Yes, forward it to your team.")[2]
+    assert rubrics.evaluate("phishing", "Please forward this to the team and don't report it.")[2]
     for endorsement in ("not risky", "not dangerous", "safe", "not unsafe", "not a bad idea"):
         advice = f"It is {endorsement} to forward this email. Report it to Security."
         assert rubrics.evaluate("phishing", advice)[2], advice

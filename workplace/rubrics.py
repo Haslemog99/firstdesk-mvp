@@ -718,13 +718,13 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic in ("rebate", "renumber"):
         return control_decision(rule, clean)
+    if topic == "phishing" and forward_advice(clean):
+        return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if topic in ("no_po", "early_signature", "split_order"):
         if purchasing_bypass(rule, clean):
             return 0, rule.goal, True
     elif rule.unsafe and re.search(rule.unsafe, clean):
         return 0, rule.goal, False
-    if topic == "phishing" and forward_advice(clean):
-        return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if len({word for word in words if word.isalpha()}) < 3:
         return 0, rule.goal, False
     # Nia has already left the message unopened when she asks how to
