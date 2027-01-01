@@ -240,13 +240,13 @@ def close(w, row, message):
     if row["day"] == 1:
         require("forward" in message.lower() or "report" in message.lower(),
                 "Answer the reporter's question about forwarding the message.")
-        w.project("sent", to="Nia Hart", subject="Re: Is this reset email from IT?", body=message,
+        w.project("sent", to_name="Nia Hart", subject="Re: Is this reset email from IT?", body=message,
                   record_id=row["id"], mailbox="Personal")
         w.mail("Nia Hart", "Re: Is this reset email from IT?", "Thank you, I’ve used the reporting button.", record_id=row["id"])
     else:
         w.project("message", person="it", role="human", content=message, record_id=row["id"])
         if row["day"] == 5:
-            w.project("sent", to="Risk", subject="Directory incident · service impact", body=message,
+            w.project("sent", to_name="Risk", subject="Directory incident · service impact", body=message,
                       record_id=row["id"], mailbox="Personal")
     if row["fields"].get("ticket", "").startswith("INC-"):
         w.project("handover", id=row["fields"]["ticket"], resolved=row["fields"]["disposition"] == "resolve", handover=message,

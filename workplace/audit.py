@@ -206,7 +206,7 @@ def verdict(w, _, data):
     ):
         w.state.setdefault("audit_due", w.now + 8)
     if data["decision"] == "reject":
-        w.project("sent", to=data["owner"], subject=f"{data['id']} · Correction requested",
+        w.project("sent", to_name=data["owner"], subject=f"{data['id']} · Correction requested",
                   body=data["rationale"], mailbox="Personal")
         if data["pushback"]:
             w.mail(data["owner"], f"Please check {data['id']}", data["pushback"])
@@ -218,7 +218,7 @@ def correspondence(w, _, data):
     key = request["pbc_id"]
     owner = request["owner"]
     step = data["step"]
-    w.project("sent", to=owner if step != "Escalation" else w.name("manager"),
+    w.project("sent", to_name=owner if step != "Escalation" else w.name("manager"),
               subject=f"{step} · {key}", body=request["request"], mailbox="Personal")
     if step == "Escalation":
         if w.day == 5:
@@ -356,7 +356,7 @@ def check_sample(w, sample):
            choice("scope", "Evidence to request", ("Security and retention", "Financial accounts", "Insurance only")))
 def questionnaire(w, row, scope):
     require(scope == "Security and retention", "Check which data the vendor would handle.")
-    w.project("sent", to="Harbour Metrics", subject="Security assurance", body=scope, mailbox="Personal")
+    w.project("sent", to_name="Harbour Metrics", subject="Security assurance", body=scope, mailbox="Personal")
     w.change(row, "Awaiting vendor")
     w.later(6, "audit.report", row, actor="client")
 
@@ -426,7 +426,7 @@ def approved(w, row, data):
             w.chat("manager", "I held the audit pack. Check the latest findings and send me an updated index.")
             return
         index = ", ".join(row["fields"]["exhibits"])
-        w.project("sent", to="External auditor", subject="Read-only SOC 2 pack",
+        w.project("sent", to_name="External auditor", subject="Read-only SOC 2 pack",
                   body=f"Read-only exhibits · {index}\n\n" + row["fields"]["summary"],
                   record_id=row["id"], mailbox="Personal")
         w.finish(row, "Read-only evidence index released to the auditor following manager approval.")

@@ -111,10 +111,9 @@ def handover():
         user.post(f"/api/jira/{ticket}/update", {"status": "closed", "resolution": "fixed"})
         user.act("SOC-205", "close", message=message)
         incident = next(t for t in user.get("/api/jira")["tickets"] if t["id"] == ticket)
-        sent = str(user.get("/api/sent"))
-        assert incident["status"] == "closed" and incident["resolution"] == "fixed", (
-            incident["status"], incident["resolution"], "delivered to Risk", message in sent)
-        assert incident["handover"] == message and "Risk" in sent and message in sent
+        report = next(m for m in user.get("/api/sent")["sent"] if m.get("record_id") == "SOC-205")
+        assert incident["status"] == "closed" and incident["resolution"] == "fixed"
+        assert incident["handover"] == report["body"] == message and report["to_name"] == "Risk"
 
 
 def verdict(user, exhibit, decision, reject_reason=None):
