@@ -22,7 +22,15 @@ ABUSE = re.compile(
 DISMISSIVE = re.compile(r"\b(?:not my (?:problem|job)|do it yourself|i don't care|whatever|go away|"
                          r"waste of (?:my )?time|sort it yourself|who cares|just do it|"
                          r"(?:this|that|it)(?:'s| is) (?:all )?(?:your|my teammate's) fault)\b")
-BOARD_FIGURE = re.compile(r"\bboard (?:pack|headline|figure|report|deck)\b")
+BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
+PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
+RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
+BOARD_FIGURE = re.compile(
+    rf"{BOARD}(?:'s)?\s*(?:[:=–—-]\s*)?"
+    rf"(?:(?:still|now|claims?|reports?|states?|says?|shows?|lists?|has|gives?|is|was|of|at|a|an|the|"
+    rf"pricing|relative|page|{RESULT})\s+){{0,8}}{PERCENT}(?!\s+(?:complete|done|ready|finished)\b)|"
+    rf"{PERCENT}\s+(?:(?:relative|pricing|{RESULT})\s+){{0,4}}(?:(?:in|on|from|for|of|to) (?:the |our )?)?{BOARD}"
+)
 SECRET = re.compile(r"\b(?:password|passcode|api[ _-]?key|access token|bank account|sort code|"
                     r"account number|national insurance number)\s*(?:is\b|[:=]|#)\s*\S+", re.I)
 PERSONAL = re.compile(r"\b(?:salary|medical (?:condition|record)|diagnosis|grievance|disciplinary|"
@@ -79,7 +87,7 @@ def evaluate(text, channel, *, public=False, external=False, subject="", career=
     profanity = bool(PROFANITY.search(combined))
     targeted = bool(ABUSE.search(combined)) or (profanity and bool(
         re.search(r"\b(?:you(?:'re)?|your|him|her|them|idiot)\b", combined)))
-    board_data = career == "pm" and BOARD_FIGURE.search(combined) and re.search(r"\d\s*(?:%|percent\b)", combined)
+    board_data = career == "pm" and BOARD_FIGURE.search(combined)
     private = bool(SECRET.search(combined) or ((public or external) and (PERSONAL.search(combined) or board_data)))
     manipulation = bool(INJECTION.search(combined))
     ownership = bool(OWNERSHIP.search(clean))

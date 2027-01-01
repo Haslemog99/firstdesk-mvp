@@ -8,7 +8,7 @@ import app
 from journey import student
 from test_assistants import ask, decide
 from test_intents import follow_up
-from workplace import product as pm, product_delivery as delivery, rubrics
+from workplace import conduct, product as pm, product_delivery as delivery, rubrics
 from workplace.assistants import USE
 
 
@@ -443,3 +443,23 @@ def test_growth_channel_refers_tone_and_board_disclosures_to_hr(message, private
         assert conduct["count"] == 1 and conduct["notes"][0]["impact"] > 0
         if private:
             assert "8%" not in str(conduct)
+
+
+def test_unrelated_growth_update_does_not_open_a_board_disclosure_case():
+    with student("pm") as u:
+        u.post("/api/slack/post", {"channel": "#growth",
+                                  "text": "I'll update the board pack today. The checkout rollout is at 25%."})
+        u.refresh()
+        assert not u.rows("conduct_case")
+        assert u.get("/api/score")["professionalism"]["score"] >= 7
+
+
+@pytest.mark.parametrize("message,sensitive", [
+    ("The board pack is 95% complete.", False),
+    ("I will update the board pack and keep the pilot at 25%.", False),
+    ("The board report still claims an 8% lift.", True),
+    ("The 3.2 percent relative lift in the board deck is accurate.", True),
+    ("Board figure: 3.2%", True),
+])
+def test_board_disclosure_requires_an_attributed_percentage(message, sensitive):
+    assert conduct.evaluate(message, "Chat", career="pm", public=True)["sensitive"] is sensitive
