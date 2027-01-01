@@ -115,15 +115,16 @@ TAX_PERIOD = re.compile(
 
 
 def after_period(field):
+    """Return the value column and whether the field already supplied its year."""
     period = TAX_PERIOD.match(field)
     if not period:
-        return field
+        return field, False
     tail = field[period.end():].lstrip(" \t")
     # As for a dated payslip, keep the entire range when the last number
     # carries units. A currency starting the next amount belongs to that amount.
     if re.match(PAY_UNITS, tail) and not MONEY.match(tail):
-        return field
-    return " " + tail
+        return field, False
+    return " " + tail, True
 
 
 def remove_date(match):
@@ -174,7 +175,7 @@ def pay_context(row, label):
     return None
 
 
-def private_line(label, before, after, amount, preceding):
+def private_line(label, before, after, amount, preceding, has_period):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
     # Resolve the local row first. Only unlabelled table rows inherit an
     # earlier heading. A future row cannot change a previous field's source.
@@ -201,7 +202,7 @@ def private_line(label, before, after, amount, preceding):
         # "Tax 2022" can label the year. A field such as "Tax amount
         # 2022" is explicit even when the next column is a report title.
         bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
-        if bare and label == "tax" and YEAR.fullmatch(amount["number"]):
+        if not has_period and bare and label == "tax" and YEAR.fullmatch(amount["number"]):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
@@ -228,8 +229,9 @@ def pay_disclosure(text):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
+            has_period = False
             if label.group() in FISCAL_LABELS or pattern == PAY_DOCUMENT:
-                after = after_period(after)
+                after, has_period = after_period(after)
             amount = VALUE.match(after)
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.
@@ -247,12 +249,12 @@ def pay_disclosure(text):
             if not amount and not preceding:
                 continue
             if pattern == LINE_ITEM:
-                if private_line(label.group(), before, after, amount, preceding):
+                if private_line(label.group(), before, after, amount, preceding, has_period):
                     return True
                 continue
             if preceding or amount["unit"]:
                 return True
-            period = YEAR.fullmatch(amount["number"])
+            period = not has_period and YEAR.fullmatch(amount["number"])
             if period and (pattern == PAY_DOCUMENT or re.match(r"[/–-]\d{2}\b| (?:tax )?year\b", after[amount.end():])):
                 continue
             return True
