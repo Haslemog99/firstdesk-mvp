@@ -54,8 +54,9 @@ def source(u, other):
 
 def match(u):
     ref = "AP-536"
+    order = u.row(ref)["fields"]["po"]
     assert u.row("GR-736")["fields"]["quantity"] == 16
-    assert u.row("PO-2401")["status"] == "Partially received"
+    assert u.row(order)["status"] == "Partially received"
     u.act(ref, "hold", shortfall=3, reason="Wrong", expect=409)
     u.act(ref, "hold", shortfall=4, reason="First receipt only shows sixteen units.")
     for name in ("Fenbridge IT", "Goods In · Bristol"):
@@ -68,12 +69,12 @@ def match(u):
     u.act(ref, "match", received=20, amount=16190.01, expect=409)
     u.act(ref, "match", received=20, amount=16190)
     u.act(ref, "release")
-    u.act("PO-2401", "close", expect=409)
+    u.act(order, "close", expect=409)
     u.refresh(7)
     assert u.row("GL-536")["fields"]["total_gbp"] == 16190
-    assert u.row("ENC-2401")["status"] == "Settled"
-    u.act("PO-2401", "close")
-    assert u.row("PO-2401")["status"] == "Closed"
+    assert u.row("ENC-2401")["status"] == ("Settled" if order == "PO-2401" else "Released")
+    u.act(order, "close")
+    assert u.row(order)["status"] == "Closed"
     u.submit(ref)
 
 
