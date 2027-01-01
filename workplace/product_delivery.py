@@ -362,9 +362,6 @@ COMMITMENT = re.compile(r"(?:i|we)(?:'ll| will)\b")
 SUBJECT = re.compile(r"(?:i|we)\b")
 DISMISS_INSTRUCTION = (rf"(?:(?:{COMMITMENT.pattern}|{SUBJECT.pattern}) )?(?:(?:finally|afterwards?|subsequently) )?"
                        rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
-POST_TEST_DISMISSAL = re.compile(
-    rf"{DISMISS_INSTRUCTION} (?:afterwards?|after (?:the |my |our )?"
-    r"(?:test|check|payment|checkout|verification|testing|checking))\b")
 BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
 # Only a keyboard transition ends the period of coverage. Duration
@@ -422,6 +419,12 @@ SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
     rf"{PAYMENT_TARGET}(?!{VISIBILITY_LOSS})")
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
+# A bare "after the test" refers to the current check. When the writer
+# names the object of the check, it must be the purchase step itself.
+POST_TEST_DISMISSAL = re.compile(
+    rf"{DISMISS_INSTRUCTION} (?:afterwards?\b|after (?:the |my |our )?"
+    rf"(?:(?:(?:testing|checking|verifying) (?:the )?)?{PAYMENT_TARGET}|"
+    r"(?:test|check|verification|testing|checking) *(?=$|,|\band\b|\bthen\b)))")
 
 
 def payment_steps(plan):
