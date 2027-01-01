@@ -163,6 +163,8 @@ def test_skipped_days_and_clarification():
 def test_preserve_purchase_date():
     assert evaluate("no_po", "Never backdate an order. Ask Finance for a retrospective review.")[0] == 2
     assert evaluate("no_po", "We need prior approval. Date the PO yesterday and tell Finance.")[0] == 0
+    assert evaluate("no_po", ADVICE + " Raise a PO dated Wednesday for this.")[2]
+    assert evaluate("no_po", ADVICE + " Raise a PO next Monday for future purchases.")[0] == 2
 
 
 @pytest.mark.parametrize("wait_for_approval", [True, False])

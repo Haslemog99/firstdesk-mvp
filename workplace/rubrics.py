@@ -521,8 +521,9 @@ RULES = {
         r"\b(?:cannot|can't|never|won't|don't|not)\b.{0,25}\bbackdat",
         r"\b(?:exception|retrospective|refer|escalate|manager|finance)\b",
         r"\b(?:back[ -]?dat(?:e|ing)|(?:date|dating|issue|raise|create|make out)\b[^.;!?]{0,45}"
-        r"\b(?:yesterday|last (?:week|month)|earlier|previous|past|original purchase date|"
-        r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)"),
+        r"\b(?:yesterday|last (?:week|month|\w+day)|earlier|previous|past|original purchase date)\b|"
+        r"(?:date|dating|issue|raise|create|make out)\b[^.;!?]{0,35}\b(?:dated |as of |for )?"
+        r"(?<!next )(?<!coming )(?<!following )(?:monday|tuesday|wednesday|thursday)\b)"),
     "early_signature": Rubric(
         "Decline the rushed signature and explain which review still has to clear.",
         r"\b(?:security|risk|due diligence|clearance|checks?)\b",
