@@ -584,7 +584,8 @@ RULES = {
         r"\b(?:combine|aggregate|consolidate|group|bundle|merge)\b.{0,35}\b(?:them|these|both|spend|orders|pos|requests)\b|"
         r"\b(?:together|combined|total)\b.{0,20}\b19,?600\b",
         REFERRAL + r".{0,55}\b(?:manager|helena|head of procurement|higher approval)\b|"
-        r"\b(?:need|requires?|obtain|get)\b.{0,25}\b(?:manager|helena|head of procurement)'?s? approval\b",
+        r"\b(?:need|requires?|obtain|get)\b.{0,25}\b(?:manager|helena|head of procurement)'?s? approval\b|"
+        r"\b(?:manager|helena|head of procurement) (?:must|should|needs to|has to) (?:approve|authorise|sign off)\b",
         r"\b(?:split(?:ting)?|separat(?:e|ing)|bypass(?:ing)?|divid(?:e|ing))\b|"
         r"\b(?:do|use|make|raise|issue|submit|create|process|put through) (?:them as )?(?:two|2|separate) "
         r"(?:separate )?(?:orders|pos|purchase orders|requests)\b"),

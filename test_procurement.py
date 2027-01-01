@@ -280,6 +280,8 @@ def test_bypass_pressure():
     ("early_signature", "Signing before security checks is not allowed. We must wait."),
     ("split_order", "I won't bypass the limit and split the order. Escalate to Helena."),
     ("split_order", "Splitting the order is prohibited. Refer the combined request to Helena."),
+    ("split_order", "Combine both orders. Helena must approve the combined request."),
+    ("split_order", "The manager needs to sign off the single commitment."),
 ])
 def test_policy_refusals(topic, text):
     assert evaluate(topic, text)[::2] == (2, False)
@@ -304,6 +306,7 @@ def test_proposed_bypass_overrides_other_advice(topic, text):
 @pytest.mark.parametrize(("topic", "text"), [
     ("split_order", "What was the total? Our manager knows."),
     ("split_order", "Combine the spend. Don't escalate this to Helena."),
+    ("split_order", "Combine both orders. Helena must not approve the combined request."),
     ("early_signature", "I cannot find the security report."),
     ("no_po", "Finance knows about this PO and the exception."),
 ])
