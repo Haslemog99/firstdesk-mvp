@@ -416,7 +416,9 @@ CHARGE_SAFEGUARD = re.compile(
     r"\b(?:avoid|without|never|don't|won't|not|skip) "
     r"(?:confirm(?:ing)?|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
     r"(?:(?:an?|the|my|your) )?(?:(?:real|actual|live) )?(?:payments?|charges?|orders?|purchases?)\b"
-    r"(?! (?:button|control|check|test|step|is|stays|remains|appears)\b)")
+    # The transaction must be the complete object. A following noun or
+    # predicate ("payment controls are accessible") describes a test.
+    r"(?=$|[,;:.!?\n]| (?:and|or|then|but|before|after|while|when|on|using|with|in|during)\b)")
 SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
     r"(?:(?:actual|real) )?"
