@@ -1,5 +1,12 @@
 """First-attempt scoring for structured decisions backed by workspace evidence."""
+from decimal import Decimal
+
 from tool_dispatch import ActionError
+
+
+def matches_percentage(reported, measured):
+    """Allow rounding to one decimal place. Publish the measured value."""
+    return abs(Decimal(str(reported)) - Decimal(str(measured))) <= Decimal("0.05")
 
 
 def check(w, row, step, passed, advice, *, evidence):

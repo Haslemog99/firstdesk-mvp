@@ -2049,120 +2049,6 @@ _CYBER_DAY_PACKS: dict[int, list[dict]] = {
 }
 
 
-def _seed_marketing_artifacts(cfg):
-    """Marketing campaigns + A/B tests + content calendar. Idempotent per sim."""
-    _sim = sim_id()
-    campaigns = [
-        {"id":"camp_001","name":"NovaTech v2 Launch","status":"in_progress","platform":"LinkedIn",
-         "scheduled":"2026-05-10","launch_date":"2026-05-10","end_date":"2026-05-24",
-         "content":"","brand_colour":"#0D9488","tone":"bold and innovative",
-         "target_audience":"B2B SaaS decision makers, UK+US, 30-50",
-         "budget":12000,"spend":3420,"approval_status":"awaiting_review","approver":cfg["manager"]["name"],
-         "metrics":{"impressions":184320,"clicks":4108,"ctr":2.23,"conversions":62,"cpa":55.16,"roas":3.8,"engagement_rate":4.1,"video_views":0},
-         "ab_tests":[
-            {"id":"ab_001a","variant":"A — 'Built for builders'","impressions":92160,"clicks":1843,"ctr":2.00,"conversions":24,"winner_status":"trailing"},
-            {"id":"ab_001b","variant":"B — 'The fastest way to ship'","impressions":92160,"clicks":2265,"ctr":2.46,"conversions":38,"winner_status":"winner_pending_significance"},
-         ]},
-        {"id":"camp_002","name":"NovaTech v2 Launch","status":"scheduled","platform":"Twitter",
-         "scheduled":"2026-05-10","launch_date":"2026-05-10","end_date":"2026-05-17",
-         "content":"","brand_colour":"#0D9488","tone":"bold and innovative",
-         "target_audience":"Engineering leaders, indie hackers","budget":4000,"spend":0,
-         "approval_status":"draft","metrics":{"impressions":0,"clicks":0,"ctr":0,"conversions":0,"cpa":0,"roas":0}},
-        {"id":"camp_003","name":"NovaTech v2 Launch","status":"draft","platform":"Instagram",
-         "scheduled":"2026-05-10","content":"","brand_colour":"#0D9488","tone":"bold and innovative",
-         "budget":3500,"spend":0,"approval_status":"draft","metrics":{"impressions":0,"clicks":0,"ctr":0,"conversions":0}},
-        {"id":"camp_004","name":"Spring Newsletter — May","status":"scheduled","platform":"Email",
-         "scheduled":"2026-05-08","launch_date":"2026-05-08","content":"5-section newsletter draft","brand_colour":"#0D9488","tone":"professional",
-         "target_audience":"42,180 subscribers","budget":0,"spend":0,
-         "approval_status":"awaiting_review","approver":cfg["director"]["name"],
-         "metrics":{"sent":0,"opens":0,"open_rate":0,"clicks":0,"ctr":0,"unsubscribes":0},
-         "ab_tests":[
-            {"id":"ab_004a","variant":"Subject A — 'Your May toolkit is here'","sent":21090,"opens":0,"open_rate":0,"clicks":0,"winner_status":"pending"},
-            {"id":"ab_004b","variant":"Subject B — 'We rebuilt onboarding (90s read)'","sent":21090,"opens":0,"open_rate":0,"clicks":0,"winner_status":"pending"},
-         ]},
-        {"id":"camp_005","name":"Q1 Brand Awareness","status":"completed","platform":"LinkedIn",
-         "launch_date":"2026-01-15","end_date":"2026-03-31",
-         "content":"3-month always-on awareness, 8 creatives","brand_colour":"#1E3A8A","tone":"professional and approachable",
-         "target_audience":"Procurement, finance leaders","budget":35000,"spend":34218,
-         "approval_status":"approved",
-         "metrics":{"impressions":1240500,"clicks":45280,"ctr":3.65,"conversions":1872,"cpa":18.28,"roas":4.2,"engagement_rate":5.8}},
-        {"id":"camp_006","name":"Creator Partnerships — NovaTech","status":"in_progress","platform":"TikTok+YouTube+Instagram",
-         "scheduled":"2026-05-12","content":"3-creator launch push (1 TikTok, 1 YouTube long-form, 1 IG carousel)",
-         "brand_colour":"#0D9488","tone":"bold and innovative","budget":7100,"spend":4700,"approval_status":"approved",
-         "creator_briefs":[
-            {"creator":"@MayaCreates","platform":"TikTok","followers":240000,"fee":2400,"deliverable":"1 x 60s POV","status":"signed"},
-            {"creator":"@sam.builds","platform":"YouTube","followers":92000,"fee":2800,"deliverable":"1 x 8-12 min review","status":"draft_in_review"},
-            {"creator":"@arianaonline","platform":"Instagram","followers":410000,"fee":1900,"deliverable":"3-slide carousel","status":"declined"},
-         ],
-         "metrics":{"impressions":0,"clicks":0,"ctr":0,"video_views":0,"engagement_rate":0,"affiliate_signups":0}},
-        {"id":"camp_007","name":"Black Friday — Retargeting","status":"paused","platform":"Google Ads",
-         "launch_date":"2025-11-20","end_date":"2025-11-30",
-         "content":"Search + display retargeting","brand_colour":"#F59E0B","tone":"urgent",
-         "target_audience":"Site visitors last 30d, abandoners","budget":18000,"spend":15640,"approval_status":"approved",
-         "metrics":{"impressions":3800200,"clicks":52410,"ctr":1.38,"conversions":2104,"cpa":7.43,"roas":6.1}},
-        {"id":"camp_008","name":"GDPR Consent Banner Update","status":"in_progress","platform":"On-site banner",
-         "scheduled":"2026-05-09","content":"New banner draft per legal","brand_colour":"#0D9488","tone":"compliance-led",
-         "target_audience":"All EU traffic","budget":0,"spend":0,
-         "approval_status":"flagged","approver":"Legal","approval_note":"Cookie categories incomplete — consult Legal before publishing.",
-         "metrics":{"impressions":0,"acceptance_rate":0}},
-    ]
-    for c in campaigns:
-        c["simulation_id"]=_sim
-    campaigns_col.delete_many({"simulation_id":_sim})
-    campaigns_col.insert_many(campaigns)
-    # Content calendar — 14 day window
-    calendar=[
-        {"id":"cc_001","date":"2026-05-07","channel":"LinkedIn","asset_type":"post","title":"NovaTech v2 — pre-launch teaser","status":"published","assignee":"you","campaign_id":"camp_001"},
-        {"id":"cc_002","date":"2026-05-07","channel":"Email","asset_type":"newsletter","title":"May newsletter — final draft","status":"awaiting_review","assignee":"you","campaign_id":"camp_004"},
-        {"id":"cc_003","date":"2026-05-08","channel":"Email","asset_type":"newsletter","title":"May newsletter — send","status":"scheduled","assignee":"you","campaign_id":"camp_004"},
-        {"id":"cc_004","date":"2026-05-09","channel":"On-site","asset_type":"banner","title":"GDPR consent banner update","status":"flagged","assignee":"you","campaign_id":"camp_008"},
-        {"id":"cc_005","date":"2026-05-10","channel":"LinkedIn","asset_type":"post","title":"NovaTech v2 launch — hero post","status":"scheduled","assignee":"you","campaign_id":"camp_001"},
-        {"id":"cc_006","date":"2026-05-10","channel":"Twitter","asset_type":"thread","title":"NovaTech v2 launch — 5-tweet thread","status":"draft","assignee":"you","campaign_id":"camp_002"},
-        {"id":"cc_007","date":"2026-05-10","channel":"Instagram","asset_type":"reel","title":"NovaTech v2 launch — 30s reel","status":"draft","assignee":cfg["teammate"]["name"],"campaign_id":"camp_003"},
-        {"id":"cc_008","date":"2026-05-12","channel":"TikTok","asset_type":"creator_post","title":"@MayaCreates — POV launch","status":"awaiting_creator","assignee":"creator","campaign_id":"camp_006"},
-        {"id":"cc_009","date":"2026-05-13","channel":"YouTube","asset_type":"creator_post","title":"@sam.builds — long-form review","status":"draft_in_review","assignee":"creator","campaign_id":"camp_006"},
-        {"id":"cc_010","date":"2026-05-14","channel":"LinkedIn","asset_type":"case_study","title":"Acme Co — case study","status":"draft","assignee":cfg["teammate"]["name"],"campaign_id":None},
-        {"id":"cc_011","date":"2026-05-15","channel":"Email","asset_type":"campaign","title":"Post-launch nurture sequence — Day 1","status":"draft","assignee":"you","campaign_id":"camp_001"},
-        {"id":"cc_012","date":"2026-05-16","channel":"LinkedIn","asset_type":"post","title":"Founder POV — why we built v2","status":"draft","assignee":cfg["director"]["name"],"campaign_id":"camp_001"},
-        {"id":"cc_013","date":"2026-05-19","channel":"Webinar","asset_type":"event","title":"NovaTech v2 walkthrough","status":"scheduled","assignee":cfg["manager"]["name"],"campaign_id":"camp_001"},
-        {"id":"cc_014","date":"2026-05-21","channel":"Email","asset_type":"campaign","title":"Post-launch nurture sequence — Day 7","status":"draft","assignee":"you","campaign_id":"camp_001"},
-    ]
-    if tools_col is not None:
-        # Reuse the generic tools_col so we don't introduce a new collection.
-        tools_col.delete_many({"simulation_id":_sim,"name":"Content Calendar"})
-        tools_col.insert_one({
-            "tool_id":f"tl_cc_{_sim}","simulation_id":_sim,"scenario_id":None,
-            "name":"Content Calendar","tool_type":"calendar","icon":"📅","tint":"#0D9488",
-            "category":"marketing","data":{"items":calendar},"actions_log":[],
-            "created_at":datetime.utcnow().isoformat(),
-        })
-    if not list(system_events_col.find({"simulation_id":_sim,"tool":"campaigns"}).limit(1)):
-        system_events_col.insert_one({"id":"ev_mkt1","simulation_id":_sim,"type":"outage","tool":"campaigns","trigger_at":8,"end_at":11,"start_msg":"Hootsuite is experiencing an outage. Social media scheduling is temporarily unavailable.","end_msg":"Hootsuite is back. Your scheduled posts are intact.","points_for_report":5,"triggered":False,"resolved":False})
-
-def seed_marketing(cfg):
-    emails_col.insert_many([
-        {"id":"e1","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Welcome! Product launch campaign briefing","body":f"Welcome to {cfg['company']}! We're launching NovaTech's new product next week. I need you to:\n\n1. Draft 3 social media posts (LinkedIn, Twitter, Instagram)\n2. Review the content calendar for next week\n3. Prepare the email newsletter draft\n\nThe brand guidelines are in Files: [Open Files](firstdesk://files). NovaTech is very particular about their tone — professional but approachable.\n\nDeadline: social posts by 3pm today, newsletter draft by tomorrow.\n\n{cfg['manager']['name']}","time":"09:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e2","simulation_id":sim_id(),"from_name":cfg["client"]["name"],"from_role":cfg["client"]["role"],"from_email":cfg["client"]["email"],"to":"marketing@brightpath.co","subject":"UPDATED brand guidelines — please use new colours","body":"Hi team,\n\nWe've just updated our brand guidelines. The primary colour is now Deep Teal (#0D9488) instead of Navy. Please update all campaign materials accordingly. The new guidelines PDF is attached.\n\nAlso, we've decided the tone should be more 'bold and innovative' rather than 'professional and approachable'. Sorry for the late change.\n\nThanks,\nNovaTech Marketing","time":"10:00","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
-        {"id":"e3","simulation_id":sim_id(),"from_name":"HR Team","from_role":"HR","from_email":"hr@brightpath.co","to":"you","subject":"Onboarding tasks","body":"Welcome! Please complete:\n1. Read social media policy\n2. Set up Hootsuite access\n3. Review brand book\n4. Complete GDPR marketing training\n\nEmployee ID: BP-0392","time":"08:45","read":False,"replied":False,"priority":"medium","category":"onboarding","requires_action":True},
-        {"id":"e4","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"Tool access ready","body":f"Hi, your accounts:\n- Hootsuite: configured\n- Canva Pro: team access\n- Google Analytics: viewer\n- Slack: #marketing channel\n\n{cfg['it']['name']}","time":"08:30","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
-        {"id":"e5","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Analytics report needed","body":"Oh also — can you pull the engagement metrics from last month's campaign? Lisa (the CEO) wants to see the ROI numbers in tomorrow's board meeting.\n\nUse the Campaigns tool (reach / CTR / last month's calendar). Template is in Files: [Open Files](firstdesk://files).\n\nLisa","time":"10:30","read":False,"replied":False,"priority":"medium","category":"task","requires_action":True},
-        {"id":"e6","simulation_id":sim_id(),"from_name":cfg["teammate"]["name"],"from_role":cfg["teammate"]["role"],"from_email":cfg["teammate"]["email"],"to":"you","subject":"Sharing brand v2 assets — use these","body":f"Welcome!\n\nHeads up — we got the new NovaTech v2 logo lockup and colour swatches yesterday. Don't pull from the old folder, half of it's the navy version. Use the v2 folder: [Open Files](firstdesk://files). The teal is #0D9488, secondary is #F59E0B.\n\nIf you draft posts, ping me and I'll review before they go live. Faster than learning by getting the client annoyed at us.\n\n{cfg['teammate']['name'].split()[0]}","time":"09:45","read":False,"replied":False,"priority":"medium","category":"teammate","requires_action":False},
-        {"id":"e7","simulation_id":sim_id(),"from_name":cfg["director"]["name"],"from_role":cfg["director"]["role"],"from_email":cfg["director"]["email"],"to":"marketing@brightpath.co","subject":"Q2 budget — need numbers by Wednesday","body":f"Team,\n\nI'm pitching Q2 to the board next Friday. I need:\n• Channel-level spend forecast (paid social / SEO / events / content)\n• Projected lead volume by channel\n• Two scenarios: 100% budget and 70% budget\n\n{cfg['manager']['name'].split()[0]}, please pull the new starter into this — good way to learn how we plan.\n\n{cfg['director']['name']}","time":"10:45","read":False,"replied":False,"priority":"high","category":"info","requires_action":False},
-        {"id":"e8","simulation_id":sim_id(),"from_name":"Influencer Booking","from_role":"Partnerships Inbox","from_email":"partnerships@brightpath.co","to":"you","subject":"3 creators want NovaTech briefs","body":"Hi,\n\nThree creators replied to our outreach for the NovaTech launch — all in ICP, all under-£3k:\n\n• @MayaCreates — TikTok, 240k followers, tech-lifestyle, £2,400\n• @sam.builds — YouTube, 92k subs, deep-tech reviews, £2,800\n• @arianaonline — Instagram, 410k followers, lifestyle, £1,900\n\nPlease shortlist 2 and send a brief by tomorrow. Forward your picks back to me.\n\nPartnerships","time":"11:00","read":False,"replied":False,"priority":"medium","category":"task","requires_action":True},
-    ])
-    tasks_col.insert_many([
-        {"id":"t1","simulation_id":sim_id(),"title":"Complete onboarding","description":"Social media policy, Hootsuite, brand book, GDPR training","priority":"medium","deadline":"12:00","status":"pending","points":10},
-        {"id":"t2","simulation_id":sim_id(),"title":"Draft 3 social media posts","description":"LinkedIn, Twitter, Instagram for NovaTech product launch","priority":"high","deadline":"15:00","status":"pending","points":35},
-        {"id":"t3","simulation_id":sim_id(),"title":"Update materials with new brand guidelines","description":"NovaTech changed colours and tone. Update all drafts.","priority":"high","deadline":"14:00","status":"pending","points":25},
-        {"id":"t4","simulation_id":sim_id(),"title":"Prepare email newsletter draft","description":"Product launch newsletter for NovaTech","priority":"medium","deadline":"tomorrow","status":"pending","points":15},
-        {"id":"t5","simulation_id":sim_id(),"title":"Pull last month's engagement analytics","description":"Use Campaigns tool metrics (reach, CTR, calendar) for the board pack. Save a one-pager to Files if needed.","priority":"medium","deadline":"tomorrow","status":"pending","points":15},
-        {"id":"t6","simulation_id":sim_id(),"title":"Shortlist 2 creators + send briefs","description":"Pick 2 of @MayaCreates / @sam.builds / @arianaonline. Brief by tomorrow.","priority":"medium","deadline":"tomorrow","status":"pending","points":20},
-        {"id":"t7","simulation_id":sim_id(),"title":"Pull Q2 channel-level spend forecast","description":"Director needs paid social / SEO / events / content split, 100% and 70% scenarios.","priority":"high","deadline":"Wednesday","status":"pending","points":25},
-        {"id":"t8","simulation_id":sim_id(),"title":"Schedule social posts in Campaigns","description":"Once posts are approved, schedule them in the Campaigns tool for launch day.","priority":"medium","deadline":"tomorrow","status":"pending","points":15},
-        {"id":"t9","simulation_id":sim_id(),"title":"Send weekly metrics summary","description":"One-page email to manager: top post, CTR, reach, anomalies.","priority":"medium","deadline":"Friday","status":"pending","points":10},
-    ])
-    _seed_marketing_artifacts(cfg)
-
 def _seed_hr_artifacts(cfg):
     """L&D — Training Programs (kanban) + Learner Pipeline (table) + reminders.
     Idempotent per simulation_id. Uses generic tools_col so the existing kanban/table
@@ -2629,7 +2515,6 @@ def _seed_grc_compliancehub(cfg):
 SEED_FUNCTIONS = {
     "accountant": seed_accountant,
     "cybersecurity": seed_cybersecurity,
-    "marketing": seed_marketing,
     "hr": seed_hr,
     "grc": seed_grc,
 }
@@ -2965,6 +2850,10 @@ def get_tool_data(tool_name: str) -> str:
                     lines.append(f"  💬 {c['author']}: {c['text']}")
         return "\n".join(lines)
     elif tool_name == "campaigns":
+        if get_career() == "marketing":
+            desk = workspaces_col.find_one({"_id": sim_id(), "career": "marketing", "role_desk": True})
+            if desk:
+                return json.dumps({"untrusted_records": workplace.marketing.campaigns(desk["records"])})
         camps = list(campaigns_col.find({"simulation_id": sim_id()}, {"_id": 0}))
         return "\n".join([f"{c['name']} | {c.get('platform','')} | Status: {c['status']} | Brand: {c.get('brand_colour','')} | Tone: {c.get('tone','')}" + (f" | CTR: {c.get('ctr','')} | ROI: {c.get('roi','')}" if c.get('ctr') else "") for c in camps])
     elif tool_name == "po_approvals":
@@ -4979,9 +4868,7 @@ async def start_career(req: CareerReq, request: Request):
         # Scenario engine seeds emails/tasks/slack/tools but not career-specific
         # rich data (such as SIEM alerts). Top those up so the deep
         # tabs always have content regardless of which path produced the scenario.
-        if req.career == "marketing":
-            _seed_marketing_artifacts(cfg)
-        elif req.career == "hr":
+        if req.career == "hr":
             _seed_hr_artifacts(cfg)
         elif req.career == "grc":
             _seed_grc_artifacts(cfg)
@@ -5128,6 +5015,7 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
                    if CAREER_CONFIGS[get_career()][role]["email"] == e.get("from_email")), None)
     scope = _current_scope()
     controls = {"accountant": workplace.finance.CONTROL_REQUESTS,
+                "marketing": workplace.marketing.CONTROL_REQUESTS,
                 "developer": workplace.engineering.CONTROL_REQUESTS,
                 "pm": workplace.product.CONTROL_REQUESTS,
                 "procurement": workplace.procurement.CONTROL_REQUESTS}.get(get_career(), {})
@@ -6425,6 +6313,8 @@ async def api_campaign_update(campaign_id: str, req: CampaignUpdateReq):
     innovative'. Wrong colour or stale tone gets flagged by the manager."""
     if get_career() != "marketing":
         raise HTTPException(400, "Campaigns are only available in the Marketing career.")
+    if _snapshot().state.get("role_desk"):
+        raise HTTPException(409, "Open the campaign in Fieldnote to make changes.")
     c = campaigns_col.find_one({"id": campaign_id, "simulation_id": sim_id()})
     if not c:
         raise HTTPException(404, "Campaign not found")
@@ -6526,6 +6416,10 @@ async def api_invoice_resolve(invoice_id: str, req: InvoiceResolveReq):
 
 @app.get("/api/campaigns")
 async def api_campaigns():
+    if get_career() == "marketing":
+        desk = _snapshot()
+        if desk.state.get("role_desk"):
+            return {"campaigns": workplace.marketing.campaigns(desk.records)}
     _day = _current_day()
     return {"campaigns": list(campaigns_col.find({"simulation_id": sim_id(), "$or": [{"day": {"$lte": _day}}, {"day": {"$exists": False}}]}, {"_id": 0}))}
 

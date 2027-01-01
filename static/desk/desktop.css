@@ -203,6 +203,32 @@
 .desk-table th { background: var(--canvas); font-weight: 550; }
 .desk-prototype { display: flex; gap: 12px; flex-wrap: wrap; padding: 0; list-style-position: inside; }
 .desk-prototype li { padding: 12px; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; }
+.campaign-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(18px, 4vw, 36px);
+  color: white;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #073f40 50%, #0d9488);
+}
+.campaign-hero.indigo { background: linear-gradient(115deg, #282252 50%, #4338ca); }
+.campaign-hero p { max-width: 16ch; font-size: 23px; font-weight: 600; line-height: 1.18; margin: 14px 0 0; }
+.campaign-device {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 5px solid #142434;
+  border-radius: 10px;
+  background: #edf7f5;
+  color: #11373a;
+  font-size: 11px;
+  font-weight: 600;
+}
+.campaign-device.wide { min-width: 37%; border-bottom: 9px solid #bacbd2; }
+.campaign-device span + span { padding: 3px 6px; background: white; border-radius: 3px; }
 .desk-funnel-step { display: grid; grid-template-columns: 35% 1fr 4em; gap: 12px; align-items: center; padding: 8px 0; }
 .desk-funnel-step meter { width: 100%; height: 20px; }
 .desk-funnel-step strong { text-align: right; font-variant-numeric: tabular-nums; }

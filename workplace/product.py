@@ -1,7 +1,7 @@
 """Trailmap discovery, experiment decisions and engineering handover."""
 from tool_dispatch import Input, choice, memo, operation, require
 from . import assistants, product_delivery
-from .decisions import check
+from .decisions import check, matches_percentage
 from .engine import on
 
 
@@ -76,7 +76,7 @@ def compare(w, row, metric):
 def recommend(w, row, lift, proposal):
     data = w.get("EXP-51")
     correct = (data["fields"]["metric"] == SIGNUPS
-               and product_delivery.matches_percentage(lift, data["fields"]["relative_lift_pct"])
+               and matches_percentage(lift, data["fields"]["relative_lift_pct"])
                and proposal == "Park and retest")
     advice = "Count each completion once. Check relative lift against the 5% threshold before updating the board."
     check(w, row, "Experiment decision", correct, advice, evidence="Your decision uses completed conversions.")
@@ -145,7 +145,7 @@ def design_review(w, row, activation, step, feedback):
     require(len(set(feedback.split())) >= 5, "Describe a change the designer could test.")
     funnel = w.get("FUN-53")["fields"]
     baseline = round(100 * funnel["first_workflow"] / funnel["signups"], 2)
-    correct = step == ONBOARDING and product_delivery.matches_percentage(activation, baseline)
+    correct = step == ONBOARDING and matches_percentage(activation, baseline)
     failure = check(w, row, "Activation research", correct,
                     "Compare the two trial reports and divide first workflows by all trial sign-ups.",
                     evidence="Your design feedback links the trial friction to the activation baseline.")

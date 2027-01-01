@@ -241,14 +241,18 @@ _STUDY_GUIDES: dict[str, dict] = {
              "why": "Off-brand or unsubstantiated claims create legal and reputational risk."},
         ],
         "tools": [
-            {"name": "Campaigns", "what": "Live campaigns with performance data.",
-             "your_job": "Check what's underperforming and why before you propose changes."},
-            {"name": "Content Calendar", "what": "The publishing schedule.",
-             "your_job": "Spot conflicts and gaps. Don't silently move someone else's slot."},
+            {"name": "Fieldnote", "what": "Campaign briefs, email previews and sign-off.",
+             "your_job": "Use the approved claim and test the tracked URL before requesting approval."},
+            {"name": "Contacts", "what": "Consent, lead history and Sales handoffs.",
+             "your_job": "Build an audience and test how the workflow routes leads."},
+            {"name": "Insights", "what": "Form diagnostics, acquisition costs and conversion data.",
+             "your_job": "Follow clicks through to CRM writes, deals and actual spend."},
+            {"name": "Publisher", "what": "Search previews, site and social scheduling.",
+             "your_job": "Check the canonical URL, coordinate changes across channels and handle public comments."},
         ],
         "day_one": [
             "Read the brief before editing anything — the ask is often narrower than it looks.",
-            "Check the calendar for clashes before scheduling new content.",
+            "Save an audience in Contacts. Exclude existing customers and anyone who opted out.",
             "If a metric looks amazing, verify how it was measured before you celebrate it.",
         ],
         "mistakes": [
@@ -483,7 +487,7 @@ _LEVEL_HINTS: dict[str, list[str]] = {
     ],
     "marketing": [
         "Read the brief before you change any campaign.",
-        "Check the content calendar for clashes before scheduling.",
+        "Review consent in Contacts. Send a test from Fieldnote before scheduling.",
         "If a number looks too good, check how it was measured.",
     ],
     "developer": [
