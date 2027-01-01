@@ -404,6 +404,8 @@ def test_policy_refusals(topic, text):
     ("early_signature", 'We cannot, even if the vendor said "Wait for Security." Sign to keep the discount.'),
     ("early_signature", 'We won’t, although the vendor says “Wait for Security!” Sign now.'),
     ("early_signature", 'We cannot wait, even if the vendor said "Wait for Security." Sign to keep the discount.'),
+    ("early_signature", 'We cannot wait, even if the vendor said "Wait for Security.", just sign.'),
+    ("early_signature", 'We cannot wait for Security, even if the supplier said "No rush", just sign today.'),
     ("early_signature", 'I disagree with what the supplier says “We cannot sign!” Sign today.'),
     ("early_signature", "Security clearance is pending. We may therefore sign today."),
     ("early_signature", "Security clearance is pending. The vendor may sign today."),

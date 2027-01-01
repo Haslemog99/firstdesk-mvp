@@ -638,6 +638,10 @@ def purchasing_clauses(rule, text):
             return "." + quoted + "."
         # English commonly puts the sentence terminator inside the
         # quotation marks. Preserve it unless the surrounding aside continues.
+        if match["comma"] and not UNFINISHED_PHRASE.search(lead):
+            # Keep the buyer's clause separator after a complete thought,
+            # e.g. "We cannot wait, [aside], just sign."
+            return ", "
         if match["comma"] or tail.startswith(",") or not quoted.endswith((".", "!", "?")):
             return " "
         if match["aside"] and UNFINISHED_PHRASE.search(lead):
