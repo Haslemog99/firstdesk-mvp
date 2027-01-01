@@ -598,10 +598,14 @@ def purchasing_clauses(rule, text):
     # A supplier aside can interrupt a prohibition or timing requirement.
     # Elide the aside without inventing a boundary in the buyer's sentence.
     def buyer_words(match):
-        if AGREE_BEFORE.search(text[:match.start()]) or AGREE_AFTER.match(text[match.end():]):
+        tail = text[match.end():].lstrip()
+        quoted = match["quote"][1:-1].strip()
+        if AGREE_BEFORE.search(text[:match.start()]) or AGREE_AFTER.match(tail):
             # Explicit endorsement makes the quoted instruction the buyer's own.
-            return "." + match["quote"][1:-1] + "."
-        return " "
+            return "." + quoted + "."
+        # English commonly puts the sentence terminator inside the
+        # quotation marks. Preserve it unless the surrounding aside continues.
+        return "." if quoted.endswith((".", "!", "?")) and not tail.startswith(",") else " "
 
     text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
     # An adverb inside a verb phrase does not start another instruction.
