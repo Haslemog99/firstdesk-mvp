@@ -965,7 +965,10 @@ CI_PASSED = re.compile(
     r"(?:ci(?: checks?)?|checks?) (?:(?:is|are|has|have) )?(?:green|pass(?:es|ed|ing)?|successful))\b")
 REVIEWED = re.compile(
     r"\b(?:(?:pr|pull request|review) (?:is |has been |was )?(?:approved|accepted|passed|signed off)|"
-    r"(?:pr|pull request|reviewer|independent|peer) approval|approved (?:pr|pull request)|"
+    # In “approval deadline” and “approval request”, approval modifies the
+    # thing being waited for. Neither implies that a reviewer signed off.
+    r"(?:pr|pull request|reviewer|independent|peer) approval"
+    r"(?![ -](?:deadlines?|due[ -]dates?|requests?|reminders?)\b)|approved (?:pr|pull request)|"
     r"(?:reviewer|peer) (?:approves|signs off)|(?:passing|successful) (?:peer )?review)\b")
 CHECK_GROUP = r"(?:(?:required|ci|qa|automated) )*(?:checks?|tests?|jobs?|builds?|stages?)"
 PARTIAL_GROUP = (rf"(?:some|most|a few|a subset|half) (?:of )?"
