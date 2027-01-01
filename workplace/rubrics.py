@@ -508,15 +508,17 @@ def control_decision(rule, text):
 # Prohibitions can govern a list, but a new decision starts its own clause.
 CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
-# A comma or standalone "then" can introduce the result of an if-clause.
-# A coordinated action ("and then notify Legal") or deadline belongs to
-# the same instruction. The result itself can start with any imperative.
+# Only a new directive supplies a result for an interrupted condition.
+# A trailing qualifier ("even without clearance") leaves the first
+# comma as the boundary between "if you cannot" and the fallback.
 RESULT_CLAUSE = re.compile(
     r"(?:, *|(?<!and )(?<!or )\bthen )"
-    r"(?!(?:and|or|by|at|on|in|before|after|during|within|no later|as soon|next|this|today|tomorrow)\b)"
-    r"(?=[a-z])")
+    r"(?=(?:i|we|you|they|please|let's|ask|seek|request|consult|contact|alert|call|tell|notify|"
+    r"inform|advise|send|report|escalate|refer|raise|flag|document|record|note|log|explain|"
+    r"wait|hold|pause|stop|postpone|delay|reschedule|decline|refuse|cancel|leave|keep|follow)\b)")
 MODAL_ADVERB = re.compile(
-    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)(,?) (?:therefore|however),? "
+    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
+    r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
     r"(?!(?:please|let's|i|we|you|they)\b)")
 PURCHASE_SENTENCE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
@@ -645,8 +647,8 @@ def purchasing_clauses(rule, text):
         if match[2] and CONDITION_START.search(text[:match.start()]) and DECLINE.fullmatch(match[1]):
             rest = re.split(r"[.;!?\n]", text[match.end():], maxsplit=1)[0]
             if not RESULT_CLAUSE.search(rest):
-                return match[0]
-        return match[1] + " "
+                return match[1] + ". "
+        return match[0] if match[0] == match[1] + ", " else match[1] + " "
 
     text = MODAL_ADVERB.sub(join_modal, text)
     for sentence in PURCHASE_SENTENCE.split(text):
