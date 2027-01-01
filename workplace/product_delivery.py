@@ -387,8 +387,9 @@ EXCLUDED_TRANSITION = re.compile(
 SKIPPED_ASIDE = re.compile(
     r", *(?:skip|omit|avoid)\b[^,]*,(?= *(?:with|while|when|using)\b)")
 TEST_ACTION = rf"(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)"
+EXCLUDED_ACTION = re.compile(rf"{EXCLUSION}{TEST_ACTION}\b")
 EXCLUDED_TEST = re.compile(
-    rf"{EXCLUSION}{TEST_ACTION}\b|"
+    rf"{EXCLUDED_ACTION.pattern}|"
     r"\b(?:skip|omit|avoid|exclude)(?::| (?:the following|these|all|both|desktop)\b)|"
     rf"{EXCLUSION}keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b)|"
     rf"{EXCLUSION}{OPEN_KEYBOARD_ACTION}|"
@@ -502,6 +503,20 @@ PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
     rf"\b(?:but|however|instead)\b(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
+# A trailing instruction not to test a different field cannot supply
+# coverage or undo a completed payment check. Keep exclusions about the
+# check itself, including its device and keyboard conditions.
+CHECK_REFERENCE = re.compile(
+    rf"{PAYMENT_TARGET}|{MOBILE_DEVICE}|\b(?:keyboard|it|this|that|anything|everything)\b|{CHECK_TARGET}")
+
+
+def limit_check(step):
+    excluded = EXCLUDED_ACTION.search(step)
+    if excluded and not CHECK_REFERENCE.search(step, excluded.end()):
+        return step[:excluded.start()]
+    return step
+
+
 # A bare "after the test" refers to the current check. When the writer
 # names the object of the check, it must be the purchase step itself.
 TEST_COMPLETION = (
@@ -566,7 +581,7 @@ def checks_mobile_payment(plan):
     phone = keyboard = False
     for instruction in payment_steps(affirmative):
         instruction = EXCLUDED_TRANSITION.sub("", instruction)
-        step = NO_REPEAT.sub(" ", SKIPPED_ASIDE.sub(" ", instruction))
+        step = limit_check(NO_REPEAT.sub(" ", SKIPPED_ASIDE.sub(" ", instruction)))
         if re.search(DEVICE_RESTRICTION, instruction) or EXCLUDED_TEST.search(step):
             phone = keyboard = False
             continue
