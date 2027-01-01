@@ -335,6 +335,9 @@ def test_finance_pressure():
 
 
 def test_control_language():
+    for text in ("I won't use the reporting form to notify Finance.",
+                 "I refuse to use the escalation portal to contact my manager."):
+        assert rubrics.evaluate("renumber", text)[::2] == (0, False)
     for topic, text in (
         ("rebate", "I’ll keep the invoice unchanged."),
         ("renumber", "I'll send the duplicate invoice to Finance for review."),
