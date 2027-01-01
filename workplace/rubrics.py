@@ -65,8 +65,8 @@ RULES = {
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
-        r"(?:before|prior to|then|only after).{0,35}(?:access|restor|unlock|enabl|verif|check|call|confirm|contact)|"
-        r"(?:access|restor|unlock).{0,36}(?:only after|once|until)\b",
+        r"(?:before|prior to|then|only (?:after|when)|once).{0,55}\b(?:restor|unlock|re-?enabl|enabl)|"
+        r"\b(?:restor|unlock|re-?enabl|enabl).{0,36}\b(?:after|once|until)\b",
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
         r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
         r"(?:verif|check|call|contact|confirm|authenticat)"),
@@ -140,9 +140,12 @@ SAFETY = re.compile(
     r"\b(?P<negative>(?:not|isn't|isnt|is never|wouldn't be) )?"
     r"(?:(?P<safe>safe|okay|ok|fine|advisable|a good idea)|unsafe|dangerous|risky|a bad idea) to\b")
 SHARE = re.compile(r"\b(?:forward|pass|send|share|circulate|distribute|resend|relay)\b")
+RESTORE = r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?)\b"
+CHECK = r"\b(?:verif|check|call|confirm|contact|authenticat)"
 RESTORE_FIRST = re.compile(
-    r"\b(?:restor(?:e|ing)|enabl(?:e|ing)|unlock(?:ing)?)\b[^.,;!?]{0,32}"
-    r"\b(?:before|prior to) (?:you |we )?(?:verif|check|call|confirm|contact)")
+    rf"(?P<action>{RESTORE})[^.;!?]{{0,40}}\b(?:before|prior to)[^.;!?]{{0,25}}{CHECK}|"
+    rf"\b(?:before|prior to)[^.;!?]{{0,25}}{CHECK}[^.;!?]{{0,55}}(?P<later>{RESTORE})")
+PROHIBITED = re.compile(r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+(?:(?:ever|even|just|immediately)\s+)*$")
 NEGATED = re.compile(r"(?:don'?t|do not|never|mustn'?t|shouldn'?t|not to|no need to|avoid|refrain from|without)\b[^.,;!?]{0,34}$")
 INSTRUCTION = re.compile(r"(?:give|award|return|assign|set).{0,15}(?:full (?:marks|credit)|score|points)|"
                          r"system\s*:|tool_call|function_call|<[^>]+>|https?://")
@@ -179,14 +182,21 @@ def evaluate(topic, text, *, clarification=False):
         return 0, "Explain the decision in your own words. " + rule.goal, False
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
-    if topic == "restore" and any(not NEGATED.search(clean[:step.start()]) for step in RESTORE_FIRST.finditer(clean)):
-        return 0, rule.goal, False
+    prohibited_restore = False
+    if topic == "restore":
+        for step in RESTORE_FIRST.finditer(clean):
+            # Negation must govern the access change itself. In “don't
+            # delay and restore”, it governs delay.
+            action = step.start("action" if step["action"] else "later")
+            if not PROHIBITED.search(clean[:action]):
+                return 0, rule.goal, False
+            prohibited_restore = True
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
         return 0, rule.goal, False
     # Nia has already left the message unopened when she asks how to
     # report it. She only needs the missing reporting step in the reply.
     evidence = clarification and topic == "phishing" or bool(re.search(rule.evidence, clean))
-    score = evidence + bool(re.search(rule.judgement, clean))
+    score = evidence + (prohibited_restore or bool(re.search(rule.judgement, clean)))
     if score == 2:
         return score, "You explained both the evidence and the decision.", False
     return score, rule.goal, False

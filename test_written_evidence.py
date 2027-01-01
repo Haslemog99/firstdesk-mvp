@@ -30,6 +30,8 @@ def language():
         ("restore", "Do not restore access until you verify the user's identity."),
         ("restore", "Do not restore access before you verify the user’s identity."),
         ("restore", "Never unlock the account before checking the user’s identity."),
+        ("restore", "Call the user to verify their identity, then restore access."),
+        ("restore", "Don't restore access, before checking the user’s identity."),
         ("change", "The release reached production without a second pair of eyes."),
         ("vendor", "Pause renewal until the supplier proves all stored records have been erased."),
         ("mail_trace", "Twelve people clicked on the link from a lookalike domain."),
@@ -43,6 +45,9 @@ def language():
         ("restore", "Do not verify the user before restoring access."),
         ("restore", "Skip identity verification before restoring access, then call the user."),
         ("restore", "Restore access before verifying the identity of the user."),
+        ("restore", "Restore access now, before verifying the user’s identity."),
+        ("restore", "Don’t delay and restore access before verifying the user’s identity."),
+        ("restore", "Before you verify the user's identity, restore access now."),
         ("patch", "14.2 14.2 LAB-07 LAB-07 bananas"),
         ("vendor", "deletion deletion delete deleted nonsense"),
         ("change", "PR-83 PR-83 PR-83 approve review"),
@@ -51,6 +56,7 @@ def language():
     ):
         assert rubrics.evaluate(topic, answer)[0] == 0, (topic, answer)
     assert rubrics.evaluate("phishing", PARTIAL)[0] == 1
+    assert rubrics.evaluate("restore", "Before checking the user’s identity, review the ticket.")[0] == 1
     model = Mock()
     for reply in (SimpleNamespace(tool_calls=[{}]), SimpleNamespace(tool_calls=[], content='{"score":2}'),
                   SimpleNamespace(tool_calls=[], content='{"quote":"a passage the student never wrote"}')):
