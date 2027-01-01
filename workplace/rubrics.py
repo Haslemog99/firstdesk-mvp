@@ -972,7 +972,7 @@ def export_decision(rule, text):
             for action in re.finditer(rule.unsafe, step):
                 if re.search(rule.evidence, action.group()) and not re.search(
                         r"\b(?:date|delivery)\b", action.group()) and not re.search(
-                        rf"\b(?:and|or) {SHARED_DATE}", step[action.end():]):
+                        rf"\b(?:and|or) {SHARED_DATE}", step[action.start():]):
                     continue
                 prefix = step[:action.start()]
                 declined = bool(PRODUCT_REFUSAL.search(prefix) or (previous and not prefix)
