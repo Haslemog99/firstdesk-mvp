@@ -156,6 +156,12 @@ class Store:
                 "expected_artifacts": ["workspace_record:" + data["record_id"]],
             }
             insert("tasks", **{**defaults, **data})
+        elif kind == "task_deadline":
+            self.db["tasks"].update_one(
+                {**scope, "run_id": run_id, "id": data["id"], "record_id": data["record_id"],
+                 "daily": True, "status": "pending"},
+                {"$set": {"deadline": data["deadline"]}},
+            )
         elif kind == "follow_up":
             self.db["tasks"].update_one(
                 {**scope, "run_id": run_id, "id": data["id"], "follow_up": True},

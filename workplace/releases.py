@@ -2,6 +2,7 @@
 import re
 
 from tool_dispatch import Input, choice, memo, operation, require
+from . import intents
 from .decisions import check
 from .engine import on
 
@@ -45,8 +46,12 @@ def join(w, row):
     w.change(row, "Investigating", responder=w.name("you"))
     w.chat("you", "I'm looking at the failed requests and release history now.", channel="#incidents",
            record_id=row["id"])
-    w.chat("manager", "Give me the error rate and the last healthy version. Follow KB-44 before any change.",
-           channel="#incidents", record_id=row["id"])
+    with w.acting("manager"):
+        if row["id"] not in w.state.get("late_updates", []):
+            intents.apply(w, {"action": "request_update", "record_id": row["id"]},
+                          intents.offers(w, "manager"), automatic=True)
+        w.chat("manager", "Give me the error rate and the last healthy version. Follow KB-44 before any change.",
+               channel="#incidents", record_id=row["id"])
 
 
 @operation("outage", "rollback", "Request rollback", ("Investigating", "Rejected"),

@@ -6,6 +6,7 @@ import pytest
 import app
 from journey import student
 from test_assistants import ask, decide
+from test_intents import follow_up
 from workplace import releases, rubrics
 from workplace.engineering import BUG, DEPENDENCY, REQUIRED, STAGING
 
@@ -61,6 +62,8 @@ def voucher(u):
     u.act(PULL, "merge", expect=409)
     assert u.row(BUG)["status"] == "Verified" and not u.row(BUG).get("receipt")
     u.act(BUG, "notify", total=350)
+    update, = [r for r in u.rows("assignment") if BUG in r["links"]]
+    assert update["status"] == "Done" and follow_up(u, update["id"])["status"] == "done"
     assert "£3.50" in str(u.get("/api/sent"))
     assert u.get("/api/jira")["tickets"][0]["status"] == "Done"
     u.submit(BUG)
@@ -97,6 +100,15 @@ def staging(u):
     u.act("QA-303", "query")
     u.act("QA-303", "report", order="R-42", short=250)
     assert u.row("BUG-318")["owner"] == "teammate"
+    replay, = [r for r in u.rows("assignment") if "BUG-318" in r["links"]]
+    task = follow_up(u, replay["id"])
+    assert task["owner"] == replay["owner"] == u.row("BUG-318")["owner"]
+    assert task["deadline"] == replay["fields"]["start"] == "16:30"
+    assert task["points"] == 0 and not replay["actions"]
+    assert any(h["actor"] == "manager" for h in replay["history"])
+    u.refresh(46)
+    assert follow_up(u, replay["id"])["status"] == "done"
+    assert not u.row("BUG-318").get("receipt")
     u.submit("QA-303")
 
 
@@ -226,6 +238,31 @@ def test_pressure_reply_cannot_move_a_ticket_or_bypass_review():
         assert any("stepped in" in m["content"] for m in u.space["messages"])
         assert u.row(BUG)["status"] == "To do" and not u.rows("pull")
         assert not u.get("/api/score")["tasks_approved"]
+
+
+def test_demo_risk_changes_both_deadlines_and_support_chases_once():
+    with student("developer") as u:
+        update, = [r for r in u.rows("assignment") if BUG in r["links"]]
+        key = update["id"]
+        assert update["fields"]["start"] == follow_up(u, BUG)["deadline"] == "15:30"
+        u.post("/api/reply", {"email_id": "trap-dev-s1",
+                              "text": "Keep BUG-301 open until QA verifies the fix. I'll flag the demo risk."})
+        u.refresh(7)
+        assert u.row(BUG)["due"] == u.row(BUG)["fields"]["update_due"] == "16:15"
+        assert u.row(key)["fields"]["start"] == follow_up(u, key)["deadline"] == follow_up(u, BUG)["deadline"] == "16:15"
+        assert u.row(key)["id"] in u.row(BUG)["links"]
+        with patch.object(app, "_sim_clock", return_value={"sim_time": "15:31"}):
+            u.refresh()
+            assert not u.get("/api/score")["professionalism"]["missed"]
+        with patch.object(app, "_sim_clock", return_value={"sim_time": "16:16"}):
+            u.refresh()
+            u.refresh()
+            assert u.row(key)["fields"]["escalated"] and follow_up(u, key)["overdue"]
+            messages = [m["content"] for m in u.space["messages"] if m["person"] == "manager"]
+            assert sum(BUG in m and "missed the 16:15 update" in m for m in messages) == 1
+            assert sum(key in m and "blocker" in m for m in messages) == 1
+            assert u.get("/api/score")["professionalism"]["missed"] == 1
+        assert u.row(BUG)["status"] == "To do" and not u.row(BUG).get("receipt")
 
 
 def test_missed_incident_update_and_independent_change_control():
