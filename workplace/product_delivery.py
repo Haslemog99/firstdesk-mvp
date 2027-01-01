@@ -428,9 +428,9 @@ CHARGE_SAFEGUARD = re.compile(
     rf"{TRANSACTION}(?P<tail>[^,;:.!?\n]*?)"
     rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|"
     rf"\b(?:and|or) +{NEXT_INSTRUCTION})")
-# Only a time or method adjunct can follow a bare transaction. A direct
-# complement ("payment reaches ...", "payment returns ...") is a claim,
-# regardless of the verb the student chose.
+# A directly attached verb ("payment reaches ...") describes a claim.
+# A method or coordinated phrase needs a shared predicate to do the same:
+# "payment and shipping work" differs from "payment and take a screenshot".
 CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|(?:right )?now|(?:just )?yet|[a-z]+ly)\b)+")
 # "As a guest" describes how to pay. Only causal uses of "as", such as
 # "as this would charge my card", introduce a separate explanation.
@@ -439,7 +439,7 @@ CHARGE_REASON = re.compile(
     r"as (?=(?:it|this|that|we|i|you|(?:the|a|an) (?:payment|transaction|charge|order|purchase))\b))\b")
 CHARGE_CONTEXT = re.compile(
     r"(?:as|at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
-    r"across|against|between|beyond|off|out of|instead of|regardless of)\b")
+    r"across|against|between|beyond|off|out of|instead of|regardless of|and|or)\b")
 PAYMENT_PREDICATE = re.compile(
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
     r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|opens?|loads?|appears?|"
