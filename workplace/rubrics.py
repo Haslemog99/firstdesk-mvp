@@ -991,6 +991,10 @@ REVIEWER = rf"(?:[A-Z][a-z'-]+(?: [A-Z][a-z'-]+)?|(?i:{REVIEWER_ROLE}))"
 REVIEWER_OPTIONS = re.compile(
     rf"\b(?i:(approval from|approved by|signed off by) (?:either )?){REVIEWER} or {REVIEWER}(?=$|[.,;!?]| and )"
 )
+DEFER = r"(?:defer|delay|postpone|put off)"
+RELEASE_HOLD = re.compile(
+    rf"\b{DEFER} (?:(?:(?:the|this|our|a) )?(?:production )?"
+    r"(?:release|deployment|deploy|rollout|launch|shipping|it) )?until\b")
 
 
 def after_checks(clause, action, rule):
@@ -1011,17 +1015,15 @@ def after_checks(clause, action, rule):
     if rule is RULES["direct_push"] and re.fullmatch(
             r"both (?:are |have been )?(?:complete|completed|done|met|satisfied|successful|passed)", gate):
         lead = re.sub(r"\b(?:before|and)\s*$", "", before).rstrip(" ,")
-        # Only discard a lead-in like “delay the release until”. A deadline
-        # after a check must preserve both the check and any deferral of it.
-        prefix, until, remainder = lead.partition(" until ")
-        if until and not (CI_PASSED.search(prefix) or REVIEWED.search(prefix)):
-            lead = remainder
         parts = re.split(r"\s*(?:,\s*(?:and\b)?|\band\b)\s*", lead)
         pair = parts[-2:]
         if len(pair) != 2 or not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in pair):
             return False
         gate = " and ".join(pair)
-        if re.search(r"\b(?:defer|delay|postpone|put off|afterwards?)\b", gate):
+        # Remove only the release hold. Keep the surrounding requirements
+        # and any deferral that takes a check as its object.
+        gate = RELEASE_HOLD.sub("", gate)
+        if re.search(rf"\b(?:{DEFER}|afterwards?)\b", gate):
             return False
     if UNMET_CHECK.search(gate):
         return False
