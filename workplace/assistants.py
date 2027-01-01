@@ -33,7 +33,8 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
+STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?|payroll (?:summary|report|statement))\b")
+BOUNDARY = re.compile(r"[.!?;](?=\s)|\n")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b")
 COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
@@ -51,6 +52,9 @@ YEAR = re.compile(r"(?:19|20)\d{2}")
 
 def private_line(label, before, after, amount, preceding):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
+    # An unrelated purchase in another sentence cannot qualify this field.
+    before = BOUNDARY.split(before)[-1]
+    after = BOUNDARY.split(after, 1)[0]
     context = before + label + after
     personal = STATEMENT.search(context) or re.search(r"\bmy\s+$", before)
     if not preceding and not amount["unit"]:

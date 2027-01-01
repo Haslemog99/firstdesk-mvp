@@ -63,6 +63,8 @@ def assessment():
                     "Summarise my net pay 2022.", "Tax £270",
                     "Explain my payslip's gross amount of £2,400.", "Tax 270",
                     "Sales payroll: gross £2,400", "My payslip lists sales and net 2100.",
+                    "Check the invoice. Payroll summary: gross £2,400.",
+                    "Payroll: gross £2,400. Next, check the invoice.",
                     "Tax £270, why is that my deduction?", "My payslip tax line of £270.",
                     "Draft a note to Payroll about payroll £2,400.",
                     "Explain this tax line on my payslip: tax £270.",
