@@ -78,7 +78,7 @@ ACTUAL_TAX = re.compile(
     r"this (?:week|month|quarter)|yesterday)\b")
 REPORTED_TAX = re.compile(
     r"\b(?:payroll|employer|pension provider) (?:has |had )?"
-    r"(?:shows?|showed|reports?|reported|recorded|confirmed|took|deducted|withheld)\b|"
+    r"(?:shows|showed|reports|reported|recorded|confirmed|took|deducted|withheld)\b|"
     r"\b(?:taken|deducted|withheld|reported|recorded|confirmed) by "
     r"(?:(?:the|an|my|our|your|their|his|her) )?(?:employer|payroll|pension provider)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
@@ -213,7 +213,9 @@ def pay_context(row, label):
             if not (TAX_OWNER.search(subject) or TAX_PAYER.search(subject)
                     or re.search(r"\b(?:my|our|me|actual|real|payroll)\b", subject)):
                 return False
-        if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership) or REPORTED_TAX.search(source):
+        if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
+            return True
+        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source)):
             return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
