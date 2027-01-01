@@ -78,9 +78,9 @@ PAY_SOURCE = re.compile(
     rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')? {PAY_COMPONENT}|"
     r"(?:employees?|workers?|staff)(?![\w']| (?:[\w-]+ ){1,3}(?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b))\b"
     r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales|handbooks?|manuals?|guides?|polic(?:y|ies))\b)")
-ACTUAL_TAX = re.compile(
-    r"\b(?:actual|confirmed|recorded|last (?:week|month|quarter|year)|"
-    r"this (?:week|month|quarter)|yesterday)\b")
+TAX_RESULT = re.compile(r"\b(?:actual|confirmed|recorded)\b")
+RELATIVE_DATE = re.compile(r"\b(?:last (?:week|month|quarter|year)|this (?:week|month|quarter)|yesterday)\b")
+ACTUAL_TAX = re.compile(TAX_RESULT.pattern + "|" + RELATIVE_DATE.pattern)
 REPORTED_TAX = re.compile(
     r"\bdid (?:(?:my|the|our|your|their|his|her) )?(?:payroll|employer|pension provider) "
     r"(?:report|show|record|confirm|deduct|withhold|take)\b|"
@@ -410,18 +410,20 @@ def instruction_marker(after, amount, continuation, heading):
     document = BLANK_STATEMENT.sub("", heading)
     if STATEMENT.search(document) or PAYROLL_EXTRACT.search(document) or REPORTED_TAX.search(document):
         return False
-    # A date can describe the training session. A blank form has no
-    # figures of its own, but a separate pay statement still takes priority.
-    if BLANK_STATEMENT.search(heading) and not PERSONAL_TAX.search(heading):
-        return True
-    if ACTUAL_TAX.search(heading.rsplit("\n", 1)[-1]):
+    # Ignore dates describing the exercise itself. A result heading can
+    # occupy a separate line between that introduction and the field.
+    if TAX_RESULT.search(heading):
         return False
+    for part in re.split(r"[\n.;:!?]", heading):
+        if RELATIVE_DATE.search(part) and not (BLANK_STATEMENT.search(part) or TRAINING_SOURCE.search(part)):
+            return False
     if TAX_RULE.search(heading) and TAX_EXAMPLE.search(heading):
         return True
-    if PERSONAL_TAX.search(heading) or TAX_OWNER.search(heading):
+    subject = " ".join(heading.split())
+    if PERSONAL_TAX.search(subject) or TAX_OWNER.search(subject):
         return False
-    return bool(TRAINING_SOURCE.search(heading) or TAX_EXAMPLE.search(heading) or COUNT_UNITS.search(heading)
-                or marker[1] or question["audience"])
+    return bool(BLANK_STATEMENT.search(heading) or TRAINING_SOURCE.search(heading)
+                or TAX_EXAMPLE.search(heading) or COUNT_UNITS.search(heading) or marker[1] or question["audience"])
 
 
 def pay_disclosure(text):

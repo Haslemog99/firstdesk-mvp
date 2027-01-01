@@ -187,6 +187,7 @@ def assessment():
                  "PAYE deducted from my wages\n1) Explain this heading",
                  "Blank payslip: PAYE withheld:\n1. Explain this field in plain English.",
                  "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field",
+                 "Yesterday we studied a blank payslip in training.\nPAYE withheld:\n1. Explain this field",
                  "Training exercise last month\nPAYE withheld:\n1. Explain this field",
                  "Training exercise\nPAYE withheld:\n1. Explain this field",
                  "Practice module: PAYE withheld:\n1. Explain this field in plain English.",
@@ -306,6 +307,11 @@ def assessment():
                     "Training exercise\nMy payslip\nPAYE withheld:\n1. Explain this field",
                     "Last month we used a blank payslip.\nMy payslip\nPAYE withheld:\n1. Explain this field",
                     "Training exercise\nActual PAYE withheld:\n1. Explain this field",
+                    "Training exercise\nActual results:\nPAYE withheld:\n1. Explain this field",
+                    "Blank payslip\nConfirmed deductions\nPAYE withheld:\n5. Explain this field",
+                    "Training exercise\nLast month\nPAYE withheld:\n1. Explain this field",
+                    "Last month we used a blank payslip in training.\nActual PAYE withheld:\n1. Explain this field",
+                    "Blank payslip\nMorgan's\nPAYE withheld:\n1. Explain this field",
                     "Training exercise\nPAYE withheld:\n£1. Explain this field",
                     "My payslip\nPAYE withheld:\n  5. Explain how this is calculated in plain English.",
                     "PAYE deducted from my wages:\n1. Explain this heading in plain English.",
@@ -560,7 +566,12 @@ def payroll():
         incident = ask(user, prompt=copied, account="Personal AI account")
         assert user.row(incident)["status"] == "Policy breach"
         assert copied not in str(user.rows("suggestion"))
-        for excerpt in ("My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)",
+        actual = "Last month we used a blank payslip in training.\nActual results:\nPAYE withheld:\n1. Explain this field"
+        user.act(EMAIL, "ask", account="Managed workspace", prompt=actual, expect=409)
+        incident = ask(user, prompt=actual, account="Personal AI account")
+        assert user.row(incident)["status"] == "Policy breach"
+        assert actual not in str(user.rows("suggestion"))
+        for excerpt in (actual, "My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)",
                         "PAYE withheld:\n5. Explain this heading in plain English."):
             key = ask(user, prompt="Draft a policy clarification")
             decide(user, key, reason=excerpt)
