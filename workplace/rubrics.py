@@ -33,7 +33,15 @@ REPORT_BUTTON = rf"(?:press|hit|us(?:e|ing))\b[^.,;!?]{{0,25}}\b{REPORT_CHANNEL}
 # lunch” cannot satisfy a requirement to check identity before access.
 ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
           r"(?:grant(?:ing)?|reinstat(?:e|ing)|return(?:ing)?|giv(?:e|ing)) (?:\w+ ){0,3}access)\b")
-VERIFY = r"\b(?:verif|check|call|confirm|contact|authenticat)"
+# Anchor the step to the object being verified. A ticket check must
+# never stand in for a separate identity check in a later clause.
+VERIFY = (
+    r"\b(?:(?:verif\w*|check\w*|call\w*|confirm\w*|contact\w*|authenticat\w*) "
+    r"(?:(?!(?:ticket|request|log|case|and|or|then|after|before|status|incident|report)\b)[\w'-]+ ){0,6}"
+    r"(?:identity|identities|caller|user|employee|person|directory|number|phone|contact|requester)\b"
+    r"(?!['s ]*(?:ticket|case|report|request|log)\b)|"
+    r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
+    r"(?:verif\w*|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|can|may|should|only)\s+){0,6}")
 BEFORE = r"\b(?:before|prior to) " + LEAD
@@ -41,26 +49,27 @@ AFTER = r"\b(?:after|once|until|when|only if) " + LEAD
 PROHIBITED = re.compile(
     r"\b(?:not|never|don'?t|mustn'?t|shouldn'?t|avoid|refrain from)\s+"
     r"(?:(?:ever|even|just|immediately)\s+)*(?:[^.,;!?]{1,36}\bor )?$")
-# Only attach a trailing condition to the access change if the words
-# in between describe its object. “Update the ticket after checking”
-# places a condition on the paperwork, not on access.
-ACCESS_OBJECT = (r"^(?: (?:the|their|this|his|her|user's|user|to|for|account|access|login|"
-                 r"sign-in|mfa|vpn|only|again|now|immediately|first)){0,8},? ")
+# A coordinated list of changes shares the same prerequisite. Keep
+# descriptions of the account, but stop at a new instruction.
+ACCESS_OBJECT = (r"(?: (?!and\b|or\b|but\b|then\b|before\b|after\b|once\b|until\b|when\b|"
+                 r"update\b|close\b|note\b|check\b|verif\w*\b)[\w'-]+){0,10}")
+ACCESS_GROUP = re.compile(ACCESS + rf"(?:{ACCESS_OBJECT},? (?:and|or) {ACCESS})*" + ACCESS_OBJECT)
 
 
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
     found = False
-    for step in re.finditer(ACCESS, text):
+    for step in ACCESS_GROUP.finditer(text):
         before, after = text[:step.start()], text[step.end():]
+        after = after.lstrip(" ,")
         prohibited = PROHIBITED.search(before)
         if (re.search(AFTER + r"$", before) and re.search(VERIFY, before)
                 or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
-                or re.match(ACCESS_OBJECT + BEFORE + VERIFY, after)):
+                or re.match(BEFORE + VERIFY, after)):
             if not prohibited:
                 return -1
-        elif not (re.search(BEFORE + r"$", before)
-                  or re.match(ACCESS_OBJECT + AFTER + VERIFY, after)
+        elif not (re.search(BEFORE + r"$", before) and re.search(VERIFY, text)
+                  or re.match(AFTER + VERIFY, after)
                   or re.search(AFTER + VERIFY + r"[^.;!?]{0,80}$", before)
                   or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
                                + LEAD + r"$", before)):
@@ -112,8 +121,7 @@ RULES = {
         rf"us(?:e|ing) (?:the )?{REPORT_DESK} (?:portal )?to (?:{REPORT_ACTION}))"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
-        r"(?:call|contact|verif|check|confirm|authenticat).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back|"
-        r"(?:identity|user).{0,25}(?:verif|check|confirm|authenticat)",
+        VERIFY,
         "",  # Order is checked per instruction by restoration_order.
         r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
         r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
