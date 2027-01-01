@@ -34,9 +34,21 @@ def evidence_across_windows(page):
     page.locator(".conversation[data-thread=manager]").click()
     draft = page.locator("[data-app=chat] textarea")
     draft.fill("I'm reviewing the BAA gap before I escalate it.")
+    channel = page.locator('.conversation[data-thread="#security-incidents"]')
+    expect(channel).to_have_count(0)
+    page.evaluate("""() => api.post('/api/slack/post', {
+        channel: '#security-incidents', text: 'Please check the new incident.'
+    })""")
+    page.locator("#startKey").press("Enter")
+    page.locator("#deskRefresh").click()
+    expect(channel).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(draft).to_have_value("I'm reviewing the BAA gap before I escalate it.")
     with page.expect_response("**/api/slack?recent=true"):
         draft.press("Enter")
     expect(page.locator(".is-front .desk-messages")).to_contain_text("reviewing the BAA")
+    channel.click()
+    expect(page.locator(".is-front .desk-messages")).to_contain_text("Please check the new incident")
     open_app(page, "tasks")
     expect(evidence).to_have_value("DOC-01")
     tasks.locator("[data-id=t3]").click()

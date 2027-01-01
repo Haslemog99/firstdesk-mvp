@@ -51,7 +51,18 @@ export function chat(desk) {
     const member = desk.space.people[key];
     sidebar.append(choose(key, member.name, member.presence + ' · ' + member.role));
   }
-  sidebar.append(el('h3', '', 'Channels'), ...desk.channels.map(key => choose(key, key)));
+  const channels = el('div');
+  sidebar.append(el('h3', '', 'Channels'), channels);
+
+  function updateChannels() {
+    const existing = new Map([...channels.children].map(node => [node.dataset.thread, node]));
+    for (const [index, key] of desk.channels.entries()) {
+      const node = existing.get(key) || choose(key, key);
+      if (channels.children[index] !== node) channels.insertBefore(node, channels.children[index] || null);
+      existing.delete(key);
+    }
+    for (const node of existing.values()) node.remove();
+  }
 
   function setParent(message) {
     parent = message?.id || null;
@@ -64,6 +75,7 @@ export function chat(desk) {
   }
 
   async function display() {
+    updateChannels();
     const items = channel ?
       (await api.get('/api/slack/' + encodeURIComponent(thread.slice(1)), {silent: true})).messages :
       desk.space.messages.filter(m => (m.person || 'team') === thread);
