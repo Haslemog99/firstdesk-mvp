@@ -308,9 +308,13 @@ SUPPORTING_DOCUMENT = re.compile(
     r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
 MISSING_RECEIPT = re.compile(
     r"\b(?:if|when|unless|where|in case)\b[^.;!?]{0,60}"
-    r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to)\b"
-    r"[^.;!?]{0,42}\breceipts?\b|\breceipts?\b (?:is |are |was |were |has been )?"
-    r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b)")
+    r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to) "
+    r"(?:(?:find|provide|send|obtain|supply|produce|locate|get|attach|have|upload) )?"
+    r"(?:(?:an?|the|your|original|official|required|valid|paper|digital|itemi[sz]ed|detailed) )*"
+    r"(?:(?!(?:on|from|in|of|with|for|at|and|or|date|time|reference|amount|when|if|while)\b)[\w-]+ ){0,2}receipts?\b|"
+    r"\breceipts?\b (?:is |are |was |were |has been )?"
+    r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b"
+    r"(?! (?:the |a |its )?(?:payment |transaction |purchase )?(?:date|time|reference|amount)\b))")
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
     r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
@@ -424,6 +428,12 @@ PAYMENT_REQUEST = re.compile(
     r"\b(?:for (?:immediate |prompt |urgent )?(?:payment|settlement)|to (?:pay|settle|process payment)|"
     r"to be (?:paid|settled)|and (?:then )?(?:pay|settle|process|release)\b)\b")
 TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|immediately|pending|at first)\b")
+DECLINED_TRANSACTION = re.compile(
+    r"\b(?:renumber|reissue|pay|deduct|settle)\b|"
+    r"\b(?:reduce|alter|change|modify|amend|process) (?:it|this|that|them|both)\b"
+    r"(?=\s*(?:$|and|to|then|until|without|before|for|now))|"
+    r"\b(?:invoice|bill|duplicate|reference|payment|rebate|amount|balance)\b"
+    r"(?! (?:portal|form|tool|system|procedure|process|method|app|website|dashboard|page)\b)")
 
 
 def control_clauses(text):
@@ -460,9 +470,7 @@ def control_decision(rule, text):
         refused_referral = False
         if referral and decline and decline.end() <= referral.start():
             object_text = clause[decline.end():referral.start()]
-            refused_referral = not re.search(
-                r"\b(?:invoice|bill|duplicate|reference|payment|rebate|renumber|reissue|pay|deduct|reduce)\b",
-                object_text)
+            refused_referral = not DECLINED_TRANSACTION.search(object_text)
         if decline and not refused_referral and not re.match(
                 r" (?:leave|keep) (?:both|the) .*unpaid\b", clause[decline.end():]):
             refused = True
