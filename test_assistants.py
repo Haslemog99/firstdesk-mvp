@@ -225,6 +225,9 @@ def assessment():
                     "My payslip shows a £100 income tax credit.",
                     "Explain an example of my £500 income tax credit.",
                     "Explain an example of a £500 income tax credit from my payslip.",
+                    "Explain an example of a £500 income tax credit recorded by the employer.",
+                    "The employer reported an example of a £500 income tax credit.",
+                    "Explain an example of a £500 income tax credit that the employer recorded.",
                     "Compare actual gross £2400 with and without a hypothetical tax credit.",
                     "Compare net £1800 with a hypothetical tax allowance.",
                     "Compare actual £500 income tax credit with a hypothetical credit.",
@@ -454,6 +457,11 @@ def payroll():
             draft = user.row(ask(user, prompt=prompt))
             assert draft["status"] == "Draft" and prompt not in str(draft)
         assert not user.rows("conduct_case")
+        recorded = "Explain an example of a £500 income tax credit recorded by the employer."
+        incident = ask(user, prompt=recorded, account="Personal AI account")
+        assert user.row(incident)["status"] == "Policy breach"
+        assert user.rows("conduct_case") and recorded not in str(user.refresh())
+        assert any(m["person"] == "it" and "personal assistant" in m["content"] for m in user.space["messages"])
         user.advance()
         for excerpt in ("Tax £270", "net pay 2022", "salary is about £35,000", "sales payroll: gross £2,400"):
             prompt = "Explain my " + excerpt
