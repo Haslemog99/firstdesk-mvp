@@ -426,6 +426,9 @@ CHARGE_SAFEGUARD = re.compile(
 # complement ("payment reaches ...", "payment returns ...") is a claim,
 # regardless of the verb the student chose.
 CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|now|[a-z]+ly)\b)+")
+CHARGE_REASON = re.compile(
+    r"\b(?:because|since|otherwise|lest|if|unless|in case|given that|due to|so|to avoid|to prevent|"
+    r"as (?=it|this|that|the |a |we |i |you ))\b")
 CHARGE_CONTEXT = re.compile(
     r"(?:at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
     r"across|against|between|beyond|off|out of|instead of|regardless of)\b")
@@ -437,7 +440,9 @@ PAYMENT_PREDICATE = re.compile(
 
 def remove_charge_safeguard(match):
     if match["confirm"]:
-        tail = CHARGE_MODIFIERS.sub("", match["tail"]).strip()
+        # A consequence of authorising the charge is not a claim to verify.
+        qualifier = CHARGE_REASON.split(match["tail"], maxsplit=1)[0]
+        tail = CHARGE_MODIFIERS.sub("", qualifier).strip()
         if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(tail)):
             return match[0]
     # A wallet name containing "Pay" is part of the safeguard, not a second check.
