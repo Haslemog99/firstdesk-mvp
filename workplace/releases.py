@@ -158,17 +158,33 @@ def postmortem(w):
             "Propose a preventive change with a QA owner. Get sign-off and publish the runbook update.", "15:30")
 
 
+RECOVERY = r"\b(?:roll(?:ed|ing)? ?back|revert\w*|restor\w*|recover\w*)\b"
+DEPLOYMENT = r"\b(?:upgrad\w*|deploy\w*|updat\w*|roll(?:ed|ing)? ?out)\b"
+
+
 def timeline_matches(summary, release):
     """Check named revisions against the deployment record, including duty-team recoveries."""
     failed, recovered = release["revision"], release["active"]
     text = summary.casefold()
-    if not re.search(r"\b(?:roll(?:ed|ing)? ?back|revert\w*|restor\w*|recover\w*)\b", text):
+    if not re.search(RECOVERY, text):
         return False
-    for mention in re.finditer(r"(?<![\d.])\d+\.\d+\.\d+\b", text):
+    # The same from/to pair has opposite meanings on deployment and rollback.
+    deploying = False
+    for mention in re.finditer(rf"(?P<deploy>{DEPLOYMENT})|(?P<recover>{RECOVERY})|(?<![\d.])\d+\.\d+\.\d+\b", text):
+        if mention.lastgroup:
+            deploying = mention.lastgroup == "deploy"
+            continue
         before, after = text[:mention.start()], text[mention.end():]
-        target = re.search(r"\b(?:to|onto|restored|healthy|stable)\s+(?:version |release )?v?$", before)
+        direction = re.search(r"\b(from|to|onto)\s+(?:version |release )?v?$", before)
+        if direction:
+            origin, destination = (recovered, failed) if deploying else (failed, recovered)
+            if mention.group() != (origin if direction[1] == "from" else destination):
+                return False
+            # In "upgrade from X failed", the subject of "failed" is the upgrade.
+            continue
+        target = re.search(r"\b(?:restored|healthy|stable)\s+(?:version |release )?v?$", before)
         restored = re.match(r"\s+(?:restored|recovered|was healthy|fixed)\b", after)
-        source = re.search(r"\b(?:from|deployed|failed|rolled back|reverted)\s+(?:version |release )?v?$", before)
+        source = re.search(r"\b(?:deployed|failed|rolled back|reverted)\s+(?:version |release )?v?$", before)
         failed_build = re.match(r"\s+(?:broke|failed|caused|triggered|introduced)\b", after)
         version = mention.group()
         if version not in (failed, recovered):

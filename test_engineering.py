@@ -235,6 +235,19 @@ def test_revision_requires_fresh_checks():
         assert u.get("/api/score")["written_accuracy"]["earned"] == 0
 
 
+@pytest.mark.parametrize("timeline,valid", [
+    ("Upgrading from 2.7.4 to 2.8.0 broke guest orders. Rolling back restored service.", True),
+    ("We deployed from 2.7.4 to 2.8.0, then reverted from 2.8.0 to 2.7.4.", True),
+    ("Upgrade to v2.8.0 from v2.7.4 failed. Rollback to v2.7.4 fixed it.", True),
+    ("We upgraded from 2.8.0 to 2.7.4 and then rolled back.", False),
+    ("Deployment from 2.7.4 to 2.8.0 failed. We rolled back to 2.8.0.", False),
+    ("We rolled back from 2.7.4 to 2.8.0.", False),
+])
+def test_deployment_and_rollback_use_opposite_directions(timeline, valid):
+    release = {"revision": releases.LIVE, "active": releases.STABLE}
+    assert releases.timeline_matches(timeline, release) is valid
+
+
 def test_incident_timeline_must_agree_with_release_and_rollback():
     with student("developer") as u:
         for _ in range(4):
