@@ -85,8 +85,9 @@ ESTIMATE = r"(?:estimated|expected|projected|hypothetical|forecast|predicted|pla
 # has two different subjects, so the first label still identifies a result.
 COMPARISON = r" (?:versus|vs\.?|and|or|compared (?:with|to)) "
 METRIC = r"[\w-]+(?: [\w-]+)*?"
+TAKE_HOME = re.compile(r"\btake[ -]home(?: (?:pay|income|earnings|wages))?\b")
 TRAINING_COMPARISON = re.compile(
-    rf"\bactual(?={COMPARISON}{ESTIMATE})|\b{ESTIMATE}{COMPARISON}actual\b"
+    rf"\b(?:actual{COMPARISON}{ESTIMATE}|{ESTIMATE}{COMPARISON}actual\b)(?: (?P<shared>{TAKE_HOME.pattern}))?"
     rf"|\bactual (?P<metric>{METRIC}){COMPARISON}{ESTIMATE} (?P=metric)\b"
     rf"|\b{ESTIMATE} (?P<estimate>{METRIC}){COMPARISON}actual (?P=estimate)\b")
 TRAINING_TOPIC = re.compile(rf"{TRAINING_SOURCE.pattern} (?:on|about|covering|explaining|comparing) actual\b")
@@ -402,6 +403,13 @@ FIELD_INSTRUCTION = re.compile(
     r"(?P<audience> for (?:a |an )?(?:students?|beginners?|new starters?|trainees?))?[.?!]?")
 
 
+def comparison_subject(match):
+    # Within a comparison “take-home” is a metric. Retain “my pay”,
+    # named owners and confirmed results for the disclosure checks.
+    subject = match["shared"] or match["metric"] or match["estimate"] or ""
+    return TAKE_HOME.sub("pay", subject)
+
+
 def instruction_marker(after, amount, continuation, heading):
     """Keep whole values followed by sentence punctuation in copied payslips."""
     number = amount["number"]
@@ -438,8 +446,7 @@ def instruction_marker(after, amount, continuation, heading):
             # A comparison within the topic can itself name amounts. Keep
             # unqualified "actual results" and separate results lines.
             part = TRAINING_AUDIENCE.sub(r"\1", part)
-            # Retain the shared subject so an owner or confirmed result is still visible.
-            part = TRAINING_COMPARISON.sub(r"\g<metric>\g<estimate>", part)
+            part = TRAINING_COMPARISON.sub(comparison_subject, part)
             if not RESULT_HEADING.search(part):
                 part = TRAINING_TOPIC.sub("", part)
         if TAX_RESULT.search(part):

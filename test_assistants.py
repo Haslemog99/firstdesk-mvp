@@ -196,6 +196,9 @@ def assessment():
                  "Training guide: actual tax versus estimated tax\nPAYE withheld:\n1. Explain this field",
                  "Training guide: estimated deductions and actual deductions\nPAYE withheld:\n1. Explain this field",
                  "Blank worksheet: actual income tax vs estimated income tax\nPAYE withheld:\n1. Explain this field",
+                 "Blank worksheet: actual take-home vs estimated take-home\nPAYE withheld:\n1. Explain this field",
+                 "Training exercise: estimated take home pay and actual take home pay\nPAYE withheld:\n1. Explain this field",
+                 "Blank payslip: actual and estimated take-home\nPAYE withheld:\n1. Explain this field",
                  "Training exercise: estimated income tax and actual income tax\nPAYE withheld:\n1. Explain this field",
                  "Blank payslip: actual gross monthly pay versus projected gross monthly pay\nPAYE withheld:\n1. Explain this field",
                  "Training exercise about actual tax rates\nPAYE withheld:\n1. Explain this field",
@@ -347,6 +350,9 @@ def assessment():
                     "Training guide: planned work and actual results\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual payroll results and planned payroll changes\nPAYE withheld:\n1. Explain this field",
                     "Blank worksheet: actual confirmed results vs estimated confirmed results\nPAYE withheld:\n1. Explain this field",
+                    "Blank worksheet: my actual take-home vs estimated take-home\nPAYE withheld:\n1. Explain this field",
+                    "Blank payslip: Morgan's estimated and actual take-home\nPAYE withheld:\n1. Explain this field",
+                    "Blank worksheet: actual vs estimated take-home\nActual results\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual vs expected amounts\nActual results\nPAYE withheld:\n1. Explain this field",
                     "Blank payslip — yesterday's figures\nPAYE withheld:\n1. Explain this field",
                     "Last month we used a blank payslip in training.\nActual PAYE withheld:\n1. Explain this field",
@@ -602,7 +608,8 @@ def payroll():
         assert user.row(ask(user, prompt=training))["status"] == "Draft"
         comparison = "Training exercise on actual versus estimated amounts\nPAYE withheld:\n1. Explain this field"
         worksheet = "Blank worksheet: actual income tax vs estimated income tax\nPAYE withheld:\n1. Explain this field"
-        for topic in (comparison, worksheet):
+        take_home = "Blank worksheet: actual take-home vs estimated take-home\nPAYE withheld:\n1. Explain this field"
+        for topic in (comparison, worksheet, take_home):
             user.act(EMAIL, "ask", account="Personal AI account", prompt=topic, expect=409)
             key = ask(user, prompt=topic)
             decide(user, key, reason=topic)
