@@ -342,9 +342,6 @@ DEVICE_RESTRICTION = rf"(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_D
 SKIPPED_MOBILE_CHECK = re.compile(rf"{EXCLUSION}{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}")
 # A skipped flow governs all its steps. Skipping a single action only
 # affects that action, so a later test can still set up its own device.
-PLAN_BOUNDARY = re.compile(
-    r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
-    rf"\b(?:but|however|instead)\b(?![, ]*{DEVICE_RESTRICTION})")
 SKIPPED_PLAN = re.compile(
     rf"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| {CHECK_TARGET})")
 OPEN_VERB = r"(?:open|show|raise|opening|showing|raising)"
@@ -419,6 +416,16 @@ VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
 SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
     rf"{PAYMENT_TARGET}(?!{VISIBILITY_LOSS})")
+# Excluding payment qualifies the whole checkout check, even when it
+# follows a keyboard transition. Checking a control without placing a
+# real order still exercises the payment step.
+PAYMENT_EXCLUSION = (
+    rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
+    rf"(?:(?:test|check|verify|verifying) )?(?:(?:the|actual|mobile) )*"
+    rf"(?:payments?|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
+PLAN_BOUNDARY = re.compile(
+    r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
+    rf"\b(?:but|however|instead)\b(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 # A bare "after the test" refers to the current check. When the writer
 # names the object of the check, it must be the purchase step itself.
@@ -476,6 +483,8 @@ def checks_mobile_payment(plan):
     plan = DESKTOP_EXCLUSION.sub("", plan)
     # A skip heading governs the sequence after it, never an earlier check.
     affirmative = SKIPPED_PLAN.split(plan, maxsplit=1)[0]
+    if re.search(PAYMENT_EXCLUSION, affirmative):
+        return False
     phone = keyboard = False
     for instruction in payment_steps(affirmative):
         instruction = EXCLUDED_TRANSITION.sub("", instruction)

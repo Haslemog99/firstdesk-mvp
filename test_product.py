@@ -323,6 +323,12 @@ def launch(u):
     ("Test mobile checkout until I open the keyboard.", False),
     ("On mobile test payment until I open the keyboard then verify payment.", True),
     ("On mobile open the keyboard then test payment until the keyboard closes.", True),
+    ("Test mobile checkout with the keyboard open until I skip payment and the keyboard closes.", False),
+    ("Test mobile checkout with the keyboard open until the keyboard closes without testing payment.", False),
+    ("Test mobile checkout with the keyboard open until the keyboard closes, skipping payment.", False),
+    ("Test mobile checkout with the keyboard open until the keyboard closes but skip payment.", False),
+    ("Test mobile checkout until the keyboard closes, skipping payment. "
+     "On mobile test the Pay button with the keyboard open.", True),
     ("On mobile open the keyboard then verify payment after I wait until it closes.", False),
     ("On mobile open the keyboard then test payment once it is gone.", False),
     ("On mobile open the keyboard then test payment without dismissing it.", True),
