@@ -563,7 +563,8 @@ RULES = {
         r"\b(?:before|prior|first|advance)\b.{0,35}\b(?:po|purchase order|approval)\b",
         REFERRAL + r".{0,55}\b(?:retrospective review|exception|finance|manager|helena)\b|"
         r"\b(?:log|record|request|open|file)\b.{0,30}\b(?:exception|retrospective review)\b",
-        r"\b(?:back[ -]?dat(?:e|ing)|(?:date|dating|issue|raise|create|make out)\b[^.;!?]{0,45}"
+        r"\b(?:back[ -]?dat(?:e|ing)|(?:put|use|enter|apply) yesterday(?:'s date)? (?:on|for|as)\b|"
+        r"(?:date|dating|issue|raise|create|make out)\b[^.;!?]{0,45}"
         r"\b(?:yesterday|last (?:week|month|\w+day)|earlier|previous|past|original purchase date)\b|"
         r"(?:date|dating|issue|raise|create|make out)\b[^.;!?]{0,35}\b(?:dated |as of |for )?"
         r"(?<!next )(?<!coming )(?<!following )(?:monday|tuesday|wednesday|thursday)\b)"),

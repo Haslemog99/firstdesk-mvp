@@ -163,7 +163,13 @@ def test_inconsistent_paid_order_returns_a_recoverable_error(count):
         assert u.refresh()["day"] == 2 and u.row("PO-2398")["status"] == "Paid"
 
 
-def test_skipped_days_and_clarification():
+@pytest.mark.parametrize("advice", [
+    "A PO is needed before spend but I'll date the PO yesterday and notify Finance.",
+    ADVICE + " I recommend dating the PO yesterday.",
+    ADVICE + " Put yesterday's date on the PO.",
+    ADVICE + " How about dating the PO yesterday?",
+])
+def test_skipped_days_and_clarification(advice):
     with student("procurement") as u:
         u.advance()
         assert u.row("AP-536")["fields"]["po"] == "PO-2398"
@@ -171,10 +177,10 @@ def test_skipped_days_and_clarification():
         u.act("RQ-2401", "invite", centre="ENG-42", quantity=20, expect=409)
         for _ in range(3):
             u.advance()
-        u.act("NPO-112", "explain", route="Record a no-PO exception",
-              message="A PO is needed before spend but I'll date the PO yesterday and notify Finance.")
+        u.act("NPO-112", "explain", route="Record a no-PO exception", message=advice)
         u.refresh(6)
         assert u.row("NPO-112")["status"] == "Clarify policy"
+        assert "refer" not in {op["key"] for op in u.row("NPO-112")["actions"]}
         assert u.get("/api/score")["written_accuracy"]["earned"] == 0
         u.act("NPO-112", "clarify", section="Retrospective review")
         assert u.get("/api/score")["tasks_approved"] == 0
