@@ -394,6 +394,12 @@ def launch(u):
     ("Test mobile checkout with the keyboard open but don't confirm that payment through Apple Pay works.", False),
     ("Test mobile checkout with the keyboard open without confirming a payment by card succeeds.", False),
     ("On mobile with the keyboard open check shipping without confirming a real payment through Apple Pay.", False),
+    ("Check shipping on mobile with the keyboard open without confirming payment except via Apple Pay.", False),
+    ("Check shipping on mobile with the keyboard open but don't make a payment except using Google Pay.", False),
+    ("Check Pay on mobile with the keyboard open without confirming payment except via Apple Pay.", True),
+    ("Check mobile checkout with the keyboard open without confirming payment except via Apple Pay works.", False),
+    ("Check Pay on mobile with the keyboard open without confirming payment except on mobile.", False),
+    ("Check Pay on mobile without confirming payment except with the keyboard open.", False),
     ("On a phone, check Pay with the keyboard open but don't confirm a payment through the wallet.", True),
     ("Check Pay on mobile without confirming a real payment with the keyboard open.", True),
     ("On mobile with the keyboard open test checkout but don't confirm payment through Apple Pay "

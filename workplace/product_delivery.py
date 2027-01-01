@@ -422,11 +422,14 @@ INSTRUCTION_PREFIX = r"(?:(?:i|we)(?:'ll| will)? |(?:just|also|instead|[a-z]+ly)
 NEXT_INSTRUCTION = (
     rf"{INSTRUCTION_PREFIX}(?:{TEST_ACTION}\b|{EXCLUSION_VERB}|{OPEN_KEYBOARD_ACTION}|{DISMISS_INSTRUCTION}|"
     rf"on (?:a |the )?{MOBILE_DEVICE})")
+# An exception naming a method still qualifies the transaction, even if
+# the wallet's name ends in "Pay". An excluded check starts a new action.
+METHOD_EXCEPTION = rf"except (?:via|using|through|by|with) (?!(?:an? |the )?(?:{MOBILE_DEVICE}|keyboard\b))"
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     r"(?:(?P<confirm>confirm(?:ing)?)|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
     rf"{TRANSACTION}(?P<tail>[^,;:.!?\n]*?)"
-    rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|{EXCLUSION_VERB}|"
+    rf"(?=$|[,;:.!?\n]|\b(?:then|but|before|after|while|when|until|keyboard)\b|(?!{METHOD_EXCEPTION}){EXCLUSION_VERB}|"
     rf"\b(?:and|or) +{NEXT_INSTRUCTION})")
 # A directly attached verb ("payment reaches ...") describes a claim.
 # A method or coordinated phrase needs a shared predicate to do the same:
@@ -442,6 +445,7 @@ CHARGE_REASON = re.compile(
     rf"as (?=(?:it|this|that|we|i|you|(?:the|a|an) (?:payment|transaction|charge|order|purchase))\b|"
     rf"{CHARGE_CONSEQUENCE}))\b")
 CHARGE_CONTEXT = re.compile(
+    rf"{METHOD_EXCEPTION}|"
     r"(?:as|at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
     r"across|against|between|beyond|off|out of|instead of|regardless of|and|or)\b")
 PAYMENT_PREDICATE = re.compile(
