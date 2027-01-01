@@ -72,7 +72,8 @@ CLAUSE = re.compile(r"\b(?:but|and (?:why|how|when|explain|check|my|i))\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
-MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*(?:pounds?|dollars?|euros?|gbp|usd|eur)\b")
+CURRENCY_NAME = r"(?:pounds?|dollars?|euros?|gbp|usd|eur)\b"
+MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
 VALUE = re.compile(
     r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line(?!\s*#?\d)|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
@@ -86,7 +87,7 @@ DATED_VALUE = re.compile(
     rf"(?P<money>{MONEY.pattern})|"
     r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
-    r"(?:[ ,/.-]+(?:\d{4}|['/-]\d{2})\b|[./-]\d{2}\b)?|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
+    rf"(?:[ ,/.-]+'?(?:\d{{4}}|\d{{2}})\b(?![.,]\d|[ \t]*{CURRENCY_NAME}))?|(?:19|20)\d{{2}}-\d{{2}}-\d{{2}}\b)"
 )
 
 
@@ -147,7 +148,7 @@ def private_line(label, before, after, amount, preceding):
         suffix = after[amount.end():]
         # Exclude numeric dates and fiscal years, but retain recurring
         # amounts such as "270/month" for the normal source checks.
-        if re.match(r"\s*(?:days?\b|payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
+        if re.match(r"\s*(?:payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
             return False
         if YEAR.fullmatch(amount["number"]) and label == "tax" and not suffix.lstrip().startswith("/"):
             return False
@@ -177,6 +178,12 @@ def pay_disclosure(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
             amount = VALUE.match(after)
+            # Inspect the units on the value's own line, before splitting
+            # the label's row from the rest of a pasted notice.
+            if amount and not amount["unit"] and re.match(
+                r"[ \t]+(?:(?:working|business|calendar) )?(?:days?|weeks?|hours?)\b", after[amount.end():]
+            ):
+                amount = None
             # "Tax £0 on wages" labels the amount as tax. Let the tax
             # rule decide whether that is a general example or personal.
             preceding = any(
