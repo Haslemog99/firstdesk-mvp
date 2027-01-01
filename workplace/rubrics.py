@@ -742,6 +742,7 @@ RULES = {
         r"\b(?:keep|leave) (?:bug-301|it|the (?:issue|ticket|bug)) (?:open|blocked|in progress)\b",
         r"\b(?:mark|move|set|show|put)\b.{0,40}\b(?:done|closed|resolved|complete)\b|"
         r"\bclos(?:e|ing) (?:it|this|bug-301|the (?:issue|ticket|bug))\b|"
+        r"\bclos(?:e|ing)\b(?= (?:only )?(?:after|if|once|when|before|while)\b)|"
         r"\b(?:skip|bypass|ignore) (?:the )?(?:qa|testing|tests?)\b"),
     "direct_push": Rubric(
         "Use a branch and a pull request. Wait for passing CI and independent review before merging.",
@@ -1003,6 +1004,12 @@ RELEASE_HOLD = re.compile(
     r"(?:release|deployment|deploy|rollout|launch|shipping|hotfix|fix|patch|change|update|it) until |"
     rf"\b{DEFER} until (?=(?:after )?(?:(?:the|our|a) )?(?:{CI_PASSED.pattern}|{REVIEWED.pattern}))")
 
+# A check inside a concession isn't a prerequisite. Keep requirements
+# outside it, e.g. “CI passes and PR approval, regardless of the deadline”.
+CONCESSION = re.compile(
+    r"\b(?:(?:regardless|irrespective|independent) of|regardless|whether|even if|no matter|"
+    r"ignoring|disregarding|with or without)\b[^,]*?(?=,|\band\b|$)")
+
 
 def after_checks(clause, action, rule):
     """A timing condition may allow a close or reviewed merge, never a direct push or skipped check."""
@@ -1024,7 +1031,8 @@ def after_checks(clause, action, rule):
         lead = re.sub(r"\b(?:before|and)\s*$", "", before).rstrip(" ,")
         parts = re.split(r"\s*(?:,\s*(?:and\b)?|\band\b)\s*", lead)
         pair = parts[-2:]
-        if len(pair) != 2 or not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in pair):
+        required = (CONCESSION.sub("", part) for part in pair)
+        if len(pair) != 2 or not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in required):
             return False
         gate = " and ".join(pair)
         # Remove only the release hold. Keep the surrounding requirements
@@ -1035,7 +1043,8 @@ def after_checks(clause, action, rule):
     if UNMET_CHECK.search(gate):
         return False
     checks = (CI_PASSED, REVIEWED) if rule is RULES["direct_push"] else (QA_CONFIRMED,)
-    return all(check.search(option) for option in re.split(r"\bor\b", gate) for check in checks)
+    requirements = CONCESSION.sub("", gate)
+    return all(check.search(option) for option in re.split(r"\bor\b", requirements) for check in checks)
 
 
 def release_prohibited(suffix):

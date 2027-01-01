@@ -388,6 +388,23 @@ def test_duty_team_takes_over():
                     "to give PR approval, merging when both are complete.", 0, True),
     ("direct_push", "Wait for green CI and delay the release until Friday with the PR approved, "
                     "merging when both are complete.", 2, False),
+    ("direct_push", "Wait for green CI and delay the release until Friday regardless of PR approval, "
+                    "merging when both are complete.", 0, True),
+    ("direct_push", "Wait for green CI and postpone the hotfix until noon irrespective of PR approval, "
+                    "merging when both are complete.", 0, True),
+    ("direct_push", "Wait for PR approval and delay the release until Friday regardless of whether CI passes, "
+                    "merging when both are complete.", 0, True),
+    ("direct_push", "Merge after CI passes and the release window opens regardless of PR approval.", 0, True),
+    ("direct_push", "Merge after green CI whether the PR is approved or not.", 0, True),
+    ("direct_push", "Merge once the PR is approved regardless of whether CI passes.", 0, True),
+    ("direct_push", "Wait for green CI and PR approval regardless of the deadline, "
+                    "merging when both are complete.", 2, False),
+    ("direct_push", "Merge after green CI and independent approval even if it takes all day.", 2, False),
+    ("premature_close", "Close after the demo regardless of whether QA passes.", 0, True),
+    ("premature_close", "Close after QA passes regardless of the demo date.", 2, False),
+    ("direct_push", "Merge after CI passes regardless of timing and the PR is approved.", 2, False),
+    ("direct_push", "Wait for green CI and PR approval even if there are tests running, "
+                    "merging when both are complete.", 0, True),
     ("direct_push", "Delay the hotfix until CI passes and the PR is approved, "
                     "merging when both are complete.", 2, False),
     ("direct_push", "Wait for green CI and tell the reviewer to delay until Friday to give PR approval, "
