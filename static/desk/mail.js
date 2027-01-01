@@ -1,4 +1,4 @@
-import {actionForm, avatar, button, chooser, dialog, el, empty, markdown, notifyError, pill, searchBox, toolbar} from './ui.js';
+import {actionForm, avatar, button, chooser, el, empty, markdown, notifyError, pill, searchBox, toolbar} from './ui.js';
 
 import {askAssistant} from './records.js';
 
@@ -78,7 +78,10 @@ function compose(desk, frame, draft) {
   ];
   for (const field of fields) field.default = draft[field.key] ?? field.default;
   const request = desk.command({draft_id: draft.id || ''});
+  const guidance = 'Shorten the subject to 180 characters and the message to 2,000 characters or fewer.';
+  const tooLong = values => values.subject.length > SUBJECT_LIMIT || values.text.length > MESSAGE_LIMIT;
   async function save(values, submitter) {
+    if (tooLong(values)) throw new Error(guidance);
     const sending = submitter !== saveDraft;
     const path = sending ? '/api/workspace/message' : '/api/workspace/drafts';
     const result = await api.post(path, {...request, ...values}, {silent: true});
@@ -109,32 +112,23 @@ function compose(desk, frame, draft) {
   saveDraft.type = 'submit';
   const form = mountEditor(desk, frame, {heading: draft.id ? 'Edit draft' : 'New email',
     fields, submit: 'Send', extras: [saveDraft], save});
+  if (tooLong(frame.editor)) {
+    const warning = form.querySelector('[role=alert]');
+    warning.textContent = guidance;
+    form.addEventListener('input', () => {
+      if (!tooLong(frame.editor) && warning.textContent === guidance) warning.textContent = '';
+    });
+  }
   const suggestions = el('details', 'desk-suggestions', el('summary', '', 'Draft an update from a record'),
     el('div', 'desk-actions', source, suggest), preview);
   form.elements.text.parentElement.before(suggestions);
 }
 
 function forward(desk, subject, text) {
-  const open = values => desk.windows.open('compose-' + crypto.randomUUID(), undefined, values);
-  const fits = values => values.subject.length <= SUBJECT_LIMIT && values.text.length <= MESSAGE_LIMIT;
-  if (fits({subject, text})) return open({subject, text});
-
-  // Quoting can push an otherwise valid email over the editor and layout limits.
-  const guidance = 'Shorten the subject to 180 characters and the message to 2,000 characters or fewer.';
-  const form = dialog({
-    heading: 'Edit the forwarded email', subtitle: guidance,
-    fields: [
-      {label: 'Subject', key: 'subject', default: subject, limit: SUBJECT_LIMIT},
-      {label: 'Message', key: 'text', kind: 'textarea', default: text, limit: MESSAGE_LIMIT, rows: 10},
-    ],
-    submit: 'Continue to email',
-    save: values => {
-      if (!fits(values)) throw new Error(guidance);
-      // Let the dialog restore focus to Mail before raising the new editor.
-      form.closest('dialog').close();
-      return open(values);
-    },
-  });
+  if (subject.length > 512 || text.length > 11000) {
+    throw new Error('This email is too long to quote in full. Copy the relevant passage into a new email.');
+  }
+  return desk.windows.open('compose-forward-' + crypto.randomUUID(), undefined, {subject, text});
 }
 
 export function mail(desk, message) {

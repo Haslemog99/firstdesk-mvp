@@ -14,8 +14,10 @@ from .validation import SafeStr
 
 class MailEditor(BaseModel, extra="forbid", strict=True):
     """Recover unfinished inputs only. Sending still requires a validated mail action."""
-    text: str = Field(max_length=2000)
-    subject: str = Field("", max_length=180)
+    # A forward may quote a legacy reply (10,000 characters) plus its attribution.
+    # OfficeMessage still enforces the shorter limits for sending and saving drafts.
+    text: str = Field(max_length=11000)
+    subject: str = Field("", max_length=512)
     mailbox: Literal["Personal", "Team", ""] = ""
     person: str = Field("", pattern="^(manager|teammate|it|hr|client|director)?$")
     cc: str = Field("", pattern="^(manager|teammate|it|hr|client|director)?$")
@@ -42,6 +44,9 @@ class Window(BaseModel, extra="forbid", strict=True):
     def check_editor(self):
         if self.editor is not None and not self.key.startswith(("compose-", "draft-", "reply-")):
             raise ValueError("Only mail editors can restore unfinished messages.")
+        if self.editor and not self.key.startswith("compose-forward-"):
+            if len(self.editor.text) > 2000 or len(self.editor.subject) > 180:
+                raise ValueError("Only forwarded quotes can exceed the message limits.")
         if self.chat_draft is not None and not self.key.startswith(("direct-", "channel-")):
             raise ValueError("Only conversations can restore chat drafts.")
         return self

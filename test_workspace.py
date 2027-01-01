@@ -98,9 +98,15 @@ def window_layout():
         assert b.post(restore)["window_layout"] is None
         b.post(endpoint, layout, 409)
         b.post(endpoint, {**layout, "session_id": "sess_" + a.uid}, 422)
+        forward = {**draft, "key": "compose-forward-123"}
+        for path in ("/api/workspace/drafts", "/api/workspace/message"):
+            a.post(path, a.command(person="manager", text="a" * 2001, subject="Fwd: Hello"), 422)
+            a.post(path, a.command(person="manager", text="Quote", subject="a" * 181), 422)
         for invalid in ({"key": "<script>"}, {"mode": "invalid"}, {"width": 0}, {"content": "draft"},
                         {"editor": draft["editor"]}, {"chat_draft": chat["chat_draft"]},
                         {**draft, "editor": {"text": "a" * 2001}},
+                        {**forward, "editor": {"text": "a" * 11001}},
+                        {**forward, "editor": {"text": "", "subject": "a" * 513}},
                         {**draft, "editor": {"text": "", "run_id": b.space["run_id"]}}):
             a.post(endpoint, {**layout, "windows": [{**frame, **invalid}]}, 422)
         assert a.post(restore)["window_layout"] == frames
