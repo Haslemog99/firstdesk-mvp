@@ -959,23 +959,32 @@ QA_CONFIRMED = re.compile(
     r"(?:that )?(?:it|bug-301|(?:the |this )?(?:fix|patch|change|bug|issue)) "
     r"(?:works|passes|is (?:working|fixed|resolved)|has been (?:fixed|resolved)))\b|"
     r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
+CI_PASSED = re.compile(
+    r"\b(?:(?:green|passing|successful) (?:ci|checks?)|"
+    r"(?:ci(?: checks?)?|checks?) (?:(?:is|are|has|have) )?(?:green|passes|passed|pass|successful))\b")
+REVIEWED = re.compile(
+    r"\b(?:(?:pr|pull request|review) (?:is |has been |was )?(?:approved|accepted|passed|signed off)|"
+    r"(?:pr|pull request|reviewer|independent|peer) approval|approved (?:pr|pull request)|"
+    r"(?:reviewer|peer) (?:approves|signs off)|(?:passing|successful) (?:peer )?review)\b")
 
 
 def after_checks(clause, action, rule):
     """A timing condition may allow a close or reviewed merge, never a direct push or skipped check."""
-    if not action.group().startswith(("close", "closing", "mark", "move", "set", "merge")):
+    if not action.group().startswith(("close", "closing", "mark", "move", "set", "merg")):
         return False
     before, after = clause[:action.start()], clause[action.end():]
-    condition = re.match(r"\s*(?:only )?(?:after|when|once)\s+(.+)", after)
+    condition = re.match(r"\s*(?:only )?(?:after|when|once|if|requires?|needs?|must wait for)\s+(.+)", after)
     if not condition:
         condition = re.search(r"\b(?:after|once|when)\s+([^,]+),?\s*(?:(?:i|we)(?:'ll| will) )?$", before)
+    if not condition:
+        condition = re.search(r"(.+?)\s+before\s+$", before)
     if not condition:
         return False
     gate = condition[1]
     if re.search(r"\b(?:fail\w*|skip\w*|pending|without|not|before|later|bypass\w*|start\w*|broken|\w+n't)\b", gate):
         return False
     if rule is RULES["direct_push"]:
-        return bool(re.search(r"\b(?:ci|checks?)\b", gate) and re.search(r"\b(?:review\w*|approv\w*)\b", gate))
+        return bool(CI_PASSED.search(gate) and REVIEWED.search(gate))
     return bool(QA_CONFIRMED.search(gate))
 
 
