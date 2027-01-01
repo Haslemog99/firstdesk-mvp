@@ -81,18 +81,45 @@ def restoration_order(text):
     return int(found)
 
 
+CLAIM_PROOF = re.compile(
+    r"\b(?:(?P<detail>itemi[sz]ed|detailed|line[ -]item) (?:\w+ ){0,2})?"
+    r"(?P<type>receipts?|(?:bank|card|credit card) statements?)\b")
+REQUEST_PROOF = re.compile(
+    r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request|accept|use)\w*\b")
+REJECT_PROOF = re.compile(
+    r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
+
+
+def claim_instruction(text):
+    """Bind requests and exclusions to the proof they actually describe."""
+    requested = False
+    previous = 0
+    for proof in CLAIM_PROOF.finditer(text):
+        before = re.split(r"[,.;!?]|\b(?:but|however)\b", text[previous:proof.start()])[-1]
+        after = text[proof.end():]
+        previous = proof.end()
+        rejected = REJECT_PROOF.search(before) or re.match(
+            r" (?:is |are |will )?(?:not|never|insufficient|unacceptable|isn't|aren't|won't)\b", after)
+        required = REQUEST_PROOF.search(before) or re.match(
+            r" (?:is |are |will |would )?(?:required|needed|mandatory|enough|acceptable|accepted|"
+            r"fine|sufficient|ok|suffice|do|work)\b", after)
+        if proof["type"].startswith("receipt"):
+            if rejected:
+                return -1
+            requested |= bool(proof["detail"] and required)
+        elif not rejected and (required or re.search(r"\bor\b", before)):
+            return -1
+    return int(requested)
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
     "claim": Rubric(
         "Explain the receipt threshold and ask for an itemised receipt.",
         r"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?(?:25(?:\.00)?\b(?![.,]\d)|twenty.five)|"
         r"\b(?:25|twenty.five).{0,15}(?:limit|threshold|rule)",
-        r"\b(?:attach|supply|upload|provide|send|need|require|add|submit|obtain|include|request)\w*"
-        r"\b[^.;!?\n]{0,32}\b(?:itemi[sz]ed|detailed|line[ -]item) (?:\w+ ){0,2}receipts?\b|"
-        r"\b(?:itemi[sz]ed|detailed) receipts? (?:is |are )?(?:required|needed|mandatory)\b",
-        r"\b(?:will|can|shall|please|go ahead and) (?:approve|reimburse|pay).{0,20}without|"
-        r"\b(?:no need to|do not|don't|never|avoid) (?:attach|send|provide|upload|submit|request)\w* "
-        r"(?:(?:an?|the|your|any|itemi[sz]ed|detailed|original) ){0,4}receipts?\b"),
+        "",  # The requested and excluded documents must be checked together.
+        r"\b(?:will|can|shall|please|go ahead and) (?:approve|reimburse|pay).{0,20}without"),
     "variance": Rubric(
         "Quantify the change from forecast and explain the extra consumption.",
         r"\b140\b.{0,18}(?:more|increase|over|above|higher|adverse)|(?:increase|up|over|extra|exceed|above).{0,20}140\b",
@@ -262,6 +289,10 @@ def evaluate(topic, text, *, clarification=False):
     # report it. She only needs the missing reporting step in the reply.
     evidence = clarification and topic == "phishing" or bool(re.search(rule.evidence, clean))
     judgement = bool(re.search(rule.judgement, clean))
+    if topic == "claim":
+        judgement = claim_instruction(clean)
+        if judgement < 0:
+            return 0, rule.goal, False
     if topic == "restore":
         judgement = restoration_order(clean)
         if judgement < 0:

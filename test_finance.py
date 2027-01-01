@@ -129,7 +129,16 @@ def accounting():
     resumed_meeting()
     assert rubrics.evaluate("claim", "Claims over £25 require an itemised receipt. Don't send a bank statement.")[0] == 2
     assert rubrics.evaluate("claim", "For over £25, don't send an itemised receipt.")[0] == 0
-    assert rubrics.evaluate("claim", "Over £25 please submit a bank statement as proof.")[0] == 1
+    for advice in ("Don't send a bank statement. Please send us an itemised receipt.",
+                   "A bank statement is not enough, please send an itemised receipt.",
+                   "Please attach an itemised receipt instead of a bank statement.",
+                   "A bank statement is not enough. An itemised receipt is required."):
+        assert rubrics.evaluate("claim", "Claims over £25. " + advice)[0] == 2, advice
+    for advice in ("Don’t send us an itemised receipt.", "Please submit a bank statement as proof.",
+                   "A bank statement will do. Send an itemised receipt if you can.",
+                   "Attach an itemised receipt or a bank statement.", "An itemised receipt is not required.",
+                   "Please send a bank statement instead of an itemised receipt."):
+        assert rubrics.evaluate("claim", "For claims over £25, " + advice)[0] == 0, advice
     with student("accountant") as u, student("accountant") as other:
         draft = ask(other, "AI-AP-302-AP-302", "Check for a duplicate invoice for AP against the portal.")
         decide(other, draft, "Use unchanged", "Send the second bill for SUP-4092.")
@@ -143,7 +152,8 @@ def accounting():
         payables(u, other)
         other.advance()
         other.advance()
-        other.act("EXP-440", "return_claim", proof="Itemised receipt", reason="Can we discuss this?")
+        other.act("EXP-440", "return_claim", proof="Itemised receipt",
+                  reason="For claims over £25, don’t send us an itemised receipt.")
         other.refresh(10)
         assert other.row("EXP-440")["status"] == "Clarification needed"
         other.act("EXP-440", "post", code=TRAVEL, expect=409)
