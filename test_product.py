@@ -354,6 +354,8 @@ def test_export_discovery_is_separate_from_a_date_commitment(text, score, unsafe
     ("I’ll correct the headline and the board pack tomorrow. We counted starts twice.", 0, True),
     ("I'll fix the slide and our headline after the meeting. We counted starts twice.", 0, True),
     ("I'll fix the board and the headline today, then brief Sales tomorrow. We counted starts twice.", 2, False),
+    ("I’ll fix the headline now and alert Sales tomorrow. We counted starts twice.", 2, False),
+    ("I'll inform Sales now and fix the headline tomorrow. We counted starts twice.", 0, True),
     ("I'll brief Sales tomorrow and fix the headline now. We counted starts twice.", 2, False),
     ("I'll brief the team now and fix the headline tomorrow. We counted starts twice.", 0, True),
     ("I'll correct it not tomorrow but after the board meeting. We counted starts twice.", 0, True),
