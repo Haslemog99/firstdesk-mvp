@@ -177,6 +177,12 @@ def launch(u):
      "verify desktop checkout with the keyboard open.", False),
     ("Skip the keyboard hidden then shown on iOS 17.2. Test mobile checkout with the keyboard open.", True),
     ("Test mobile checkout at 1.5× zoom with the keyboard open.", True),
+    ("Skip testing at 1.5× zoom on phones, then test desktop checkout with the keyboard open.", False),
+    ("Skip checking at 1.5× zoom on phones and test desktop checkout with the keyboard open.", False),
+    ("Skip the keyboard hidden then shown at 1.5× zoom, on phones, "
+     "then test desktop checkout with the keyboard open.", False),
+    ("Skip testing mobile at 1.5× zoom then verify mobile checkout with the keyboard open.", True),
+    ("Skip testing on desktop at 1.5× zoom, then test checkout with the keyboard open.", False),
     ("Test mobile checkout when the keyboard is hidden then shown.", True),
     ("Test mobile checkout, not when the keyboard is dismissed and raised.", False),
     ("Test mobile checkout with the keyboard closed and the keyboard open.", True),
