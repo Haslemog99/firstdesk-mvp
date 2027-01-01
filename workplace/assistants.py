@@ -84,9 +84,11 @@ MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul
 # "Per the handbook" cites a source. Only a rate with a pay interval
 # qualifies a bare number as an amount instead of a calendar year.
 PAY_INTERVAL = (
-    r"(?:(?:/|(?:per|each|a|an) )[ \t]*(?:(?:calendar|working|business) )?"
-    r"(?:hour|day|week|fortnight|month|quarter|year|annum|pay[ -]?(?:period|cycle|check|cheque)|shift|hr|wk|mo|yr)"
-    r"|hourly|daily|weekly|fortnightly|monthly|quarterly|annually|yearly|p[awm])\b"
+    r"(?:(?:/|(?:per|each|every|a|an) )[ \t]*(?:(?:\d+|two|three|four)[ -]+)?"
+    r"(?:(?:calendar|working|business|tax) )?"
+    r"(?:hour|day|week|fortnight|month|quarter|year|annum|pay[ -]?(?:period|cycle|run|day|check|cheque)|shift|hr|wk|mo|yr)s?"
+    r"|(?:hourly|daily|weekly|fortnightly|monthly|quarterly|annually|yearly|p[awm])"
+    r"(?! (?:summary|report|statement|notice|breakdown|schedule|review|update|heading|extract)\b))\b"
 )
 # Tokenise currency first. A following month (or the verb "may") cannot
 # turn a monetary value into a calendar day. Keep row boundaries intact.
@@ -96,7 +98,10 @@ DATED_VALUE = re.compile(
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
     # A spaced dash separates columns. A recurrence unit belongs to
     # a monetary amount, even if that amount also looks like a year.
-    r"(?:(?:,? +|[./-])'?(?:\d{4}|\d{2})\b"
+    # In a compact date the final separator explicitly introduces the
+    # year. Only a whitespace-separated value might start a pay column.
+    r"(?:[./-]'?(?:\d{4}|\d{2})\b(?![.,]\d)"
+    r"|,? +'?(?:\d{4}|\d{2})\b"
     rf"(?![.,]\d|[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})))?"
     r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
