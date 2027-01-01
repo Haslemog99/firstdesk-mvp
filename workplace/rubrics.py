@@ -122,6 +122,8 @@ UNANSWERED_SUPPORT = re.compile(
     rf"\b{TICKET_NOUN} (?:is |was |has been |still |remains? |went |goes )*unanswered\b|"
     rf"\b(?:never answered|no (?:answer|response|reply) to) (?:the |my |our |this )?{TICKET_NOUN}|"
     rf"\bno (?:answer|response|reply) from {DESK}\b")
+REQUESTED_CHECK = re.compile(
+    rf"\b(?:ask(?:ed|ing)?|told|instructed|requested) {DESK} (?:to |that they ){VERIFY}")
 OUTAGE = re.compile(
     r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
     r" (?:is |was |remains |has |has been |currently |still )*(?:unavailable|unreachable|failed)\b")
@@ -198,6 +200,12 @@ def resolve_identity(match):
 
 def restoration_text(text):
     """Exclude a prohibited channel from the evidence and the ordering check."""
+    # A request to IT is distinct from a completed check by the student.
+    # Retire only the requested check when support hasn't replied.
+    for request in reversed(list(REQUESTED_CHECK.finditer(text))):
+        outcome = re.split(r"[.;!?]", text[request.end():], 1)[0]
+        if UNANSWERED_SUPPORT.search(outcome):
+            text = text[:request.start()] + "unverified" + text[request.end():]
     # A failed call in an earlier sentence cannot be the evidence for
     # a later instruction. Keep any independent retry in that instruction.
     text = re.sub(VERIFY + r",? (?:went |was |remains? )?(?:unanswered|no answer)\b(?! to\b)", "no answer", text)
