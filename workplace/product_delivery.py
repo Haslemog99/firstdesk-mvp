@@ -329,7 +329,8 @@ MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|s
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed|gone|disappeared)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
-EXCLUSION = (r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
+EXCLUSION_VERB = r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
+EXCLUSION = (EXCLUSION_VERB +
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
 CHECK_TARGET = (r"(?:(?:this|that|the|these|those|same|all|both|entire|whole|following) )*"
                 r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b")
@@ -413,7 +414,7 @@ VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
 # In "don't confirm a real payment", confirm executes a transaction.
 # Remove the safeguard before looking for either a test or a skipped test.
 CHARGE_SAFEGUARD = re.compile(
-    r"\b(?:avoid|without|never|don't|won't|not|skip) "
+    rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     r"(?:confirm(?:ing)?|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
     r"(?:(?:an?|the|my|your) )?(?:(?:real|actual|live) )?(?:payments?|charges?|orders?|purchases?)\b"
     # The transaction must be the complete object. A following noun or
