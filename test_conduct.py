@@ -84,6 +84,7 @@ def channels():
         assert final["total_score"] == round(points * 100 / 90)
 
 
+@patch.dict(app._chat_rate, clear=True)  # TestClient shares one IP across the independent scenarios.
 def private_hr():
     with student("developer") as user, patch.object(app, "FIREWORKS_KEY", True), patch.object(
         app.persona_graph, "invoke", return_value={"text": "Please see the leave handbook."}
@@ -91,9 +92,16 @@ def private_hr():
         detail = "I need to discuss my private circumstances with HR."
         user.post("/api/workspace/message", user.command(person="hr", text=detail))
         user.post("/api/workspace/message", user.command(person="hr", text=detail, subject="Meeting"))
+        for person, cc in (("hr", "manager"), ("manager", "hr")):
+            user.post("/api/workspace/message", user.command(person=person, cc=cc, subject="Personal circumstances",
+                      text=f"Hi both,\n\n{detail}\n\nThanks,\nChris"))
         model.assert_not_called()
         assert any(m["person"] == "hr" and m["role"] == "ai" and "between us" in m["content"]
                    for m in user.refresh(120)["messages"])
+        copied = next(m for m in user.get("/api/inbox")["emails"] if m.get("hr_thread")
+                      and m["from_name"] == user.space["people"]["manager"]["name"])
+        user.post("/api/reply", {"email_id": copied["id"], "text": detail})
+        model.assert_not_called()
         user.post("/api/chat", {"message": "Could HR confirm the leave process?"})
         model.assert_called_once()
         user.post("/api/workspace/message", user.command(person="hr", subject="Team leave process",
@@ -103,6 +111,10 @@ def private_hr():
         assert detail not in str(model.call_args_list)
         user.post("/api/workspace/message", user.command(person="hr", text=detail, mailbox="Team"))
         assert model.call_count == 2
+        user.post("/api/workspace/message", user.command(person="manager", text="Can I confirm the deadline?"))
+        assert model.call_count == 3
+        assert detail not in str(model.call_args_list)
+        assert "Personal circumstances" not in str(model.call_args_list)
 
 
 def hr_path():

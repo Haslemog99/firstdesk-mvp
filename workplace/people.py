@@ -272,7 +272,7 @@ def send_reply(w, row, data):
         w.emit("assignment.proposed", None, proposal=data["proposal"], offered=data["offered"])
     if data.get("email"):
         w.mail(w.actor, data["subject"], data["text"], thread_id=data["thread_id"],
-               mailbox=data.get("mailbox", "Personal"))
+               mailbox=data.get("mailbox", "Personal"), hr_thread=data.get("hr_thread", False))
     elif data.get("team"):
         w.project("message", person="team", speaker=w.actor, role="ai", content=data["text"],
                   parent_id=data["parent_id"])
