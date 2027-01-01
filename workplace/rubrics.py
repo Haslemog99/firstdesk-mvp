@@ -81,10 +81,11 @@ def restoration_text(text):
     text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
                   r"when (?:they|we|you) (?:can|may|should) (?=" + ACCESS + ")", "", text)
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
-    # Only resolve "it" against an immediately preceding identity subject.
-    # An earlier mention of identity theft says nothing about a badge or a ticket.
+    # Resolve "it" only in the adjacent clause. An intervening document
+    # or other check is a different subject, as is a report of identity theft.
     text = re.sub(
-        rf"(\bidentity(?: {CHANNEL})?[,;:.!? -]+(?:instead,? )?)"
+        r"(\bidentity\b(?:(?!\b(?:theft|fraud|badge|pass|id|card|report|ticket|request|case|"
+        r"document|number|device|phone number|email|log)\b)[^.;!?])*?[;:.!?, -]+(?:instead,? )?)"
         r"(verify|check|confirm|authenticate)(?: it)? in person\b", r"\1\2 identity", text)
     text = CHANNEL_BAN.sub("", text)
     # Distinguish a completed or mandatory check from a waiver before
