@@ -68,7 +68,8 @@ CHANNEL_BAN = re.compile(
     r"(?: (?:the|a|user's|employee's|caller's|their|identity|user|employee|caller)\b)*")
 IDENTITY_CHECK = r"(?:in[ -]person )?identity (?:check|verification)\b"
 CHECK_REQUIRED = re.compile(
-    rf"\b(?P<article>no |an? |the )?{IDENTITY_CHECK} "
+    r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
+    rf"{IDENTITY_CHECK} "
     r"(?:is |was |has been |must be |needs to be |has to be |should be )"
     r"(?P<negative>not |no longer |never )?(?:successfully )?"
     r"(?:(?P<obligation>required|necessary|mandatory|needed)|complete|completed|done|performed|confirmed)\b")
@@ -133,15 +134,14 @@ def restoration_order(text):
         prohibited = PROHIBITED.search(before)
         # Describing a trusted contact can be long. Use the sentence
         # boundary, not a character window, to bind the two actions.
-        clause = re.split(r"[.;!?]|\b(?:but|however|instead|yet)\b", before)[-1]
+        boundary = r"[.;!?]|\b(?:but|however|instead|yet|keep|hold|document|record|log|note|update|write)\b"
+        clause = re.split(boundary, before)[-1]
+        instruction = re.split(boundary, text[start:], maxsplit=1)[0]
         if not prohibited and re.search(
-                r"\b(?:while|with|despite)\b[^.;!?]*\b(?:verification|check|identity)\b"
-                r"[^.;!?]*\b(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b",
-                text[start:].split(".")[0]):
+                r"\b(?:while|with|despite|after|once|if|when)\b.*\b(?:verification|check|identity)\b"
+                r".*\b(?:pending|incomplete|outstanding|unfinished|unverified|not complete)\b",
+                instruction):
             return -1
-        # A preceding timing phrase already governing a separate action
-        # (e.g. keep the account locked) cannot order the release as well.
-        clause = re.split(r"\b(?:keep|hold|document|record|log|note|update|write)\b", clause)[-1]
         if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
                 or re.search(BEFORE + VERIFY, clause)
                 or re.match(BEFORE + VERIFY, after)):
