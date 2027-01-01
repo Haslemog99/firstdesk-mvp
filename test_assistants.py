@@ -62,6 +62,8 @@ def assessment():
                  "Use tax £15 on this purchase",
                  "I paid use tax £25",
                  "Use tax £25 withheld on a supplier invoice",
+                 "Use tax £25 withheld by a retailer",
+                 "The merchant deducted use tax £12 at checkout",
                  "My use tax £25",
                  "Compare use tax £25 to the tax on my bonus",
                  "Why did I pay use tax £27?",

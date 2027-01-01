@@ -60,7 +60,9 @@ TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
 COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|to)\b")
 COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
-TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
+TRANSACTION = re.compile(
+    r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?|"
+    r"retailers?|merchants?|vendors?|sellers?|shops?|stores?|checkout|marketplaces?)\b")
 TAX_PAYER = re.compile(
     r"\b(?:my tax|(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged))\b")
 CLAUSE = re.compile(r"\b(?:but|and (?:why|how|when|explain|check|my|i))\b")
@@ -80,7 +82,7 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label in ("tax", "use tax") and PERSONAL_TAX.search(source):
+    if label in ("tax", "use tax") and (PERSONAL_TAX.search(source) or re.search(r"\bemployer\b", source)):
         return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
