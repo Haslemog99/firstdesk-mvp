@@ -408,11 +408,15 @@ def instruction_marker(after, amount, continuation, heading):
     if not question or len(number) > 1:
         return False
     document = BLANK_STATEMENT.sub("", heading)
-    if STATEMENT.search(document) or PAYROLL_EXTRACT.search(document):
+    if (STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
+            or REPORTED_TAX.search(document) or ACTUAL_TAX.search(document)):
         return False
-    if BLANK_STATEMENT.search(heading) or TAX_EXAMPLE.search(heading) or COUNT_UNITS.search(heading):
+    if BLANK_STATEMENT.search(heading) or (TAX_RULE.search(heading) and TAX_EXAMPLE.search(heading)):
         return True
-    return not PERSONAL_TAX.search(heading) and bool(marker[1] or question["audience"])
+    if PERSONAL_TAX.search(heading) or TAX_OWNER.search(heading):
+        return False
+    return bool(TRAINING_SOURCE.search(heading) or TAX_EXAMPLE.search(heading) or COUNT_UNITS.search(heading)
+                or marker[1] or question["audience"])
 
 
 def pay_disclosure(text):

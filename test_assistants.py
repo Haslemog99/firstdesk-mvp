@@ -186,6 +186,8 @@ def assessment():
                  "Tax withheld on your wages below the personal allowance:\n1. Explain this heading",
                  "PAYE deducted from my wages\n1) Explain this heading",
                  "Blank payslip: PAYE withheld:\n1. Explain this field in plain English.",
+                 "Training exercise\nPAYE withheld:\n1. Explain this field",
+                 "Practice module: PAYE withheld:\n1. Explain this field in plain English.",
                  "PAYE withheld:\n1. Please explain this heading in simple terms for a new starter.",
                  "PAYE withheld:\n  2. Describe how this is calculated\n  3. Give a worked example.",
                  "PAYE withheld:\n1. How does the tax code\naffect deductions?\n2. Which team can explain them?",
@@ -298,6 +300,9 @@ def assessment():
                     "PAYE deducted:\n25. Why was this taken?\nNext section\n26. How do tax codes work?",
                     "PAYE withheld:\n25. Explain how this is calculated",
                     "PAYE withheld:\n8. Explain this field in plain English.",
+                    "Training exercise\nMy PAYE withheld:\n1. Explain this field",
+                    "Training exercise\nMy payslip\nPAYE withheld:\n1. Explain this field",
+                    "Training exercise\nPAYE withheld:\n£1. Explain this field",
                     "My payslip\nPAYE withheld:\n  5. Explain how this is calculated in plain English.",
                     "PAYE deducted from my wages:\n1. Explain this heading in plain English.",
                     "PAYE withheld:\n10. Explain this heading.",
@@ -541,6 +546,8 @@ def payroll():
             assert user.row(key)["fields"]["handover"] == "[detail withheld]"
             assert example not in str(user.space["messages"])
         user.advance()
+        exercise = "Training exercise:\nPAYE withheld:\n1. Explain this field"
+        assert user.row(ask(user, prompt=exercise))["status"] == "Draft"
         copied = "My payslip\nPAYE withheld:\n5. Explain how this is calculated in plain English."
         user.act(EMAIL, "ask", account="Managed workspace", prompt=copied, expect=409)
         incident = ask(user, prompt=copied, account="Personal AI account")
