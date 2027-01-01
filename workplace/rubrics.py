@@ -246,7 +246,8 @@ REQUEST_PROOF = re.compile(
     r"\b(?:am|are|is|i'm|we're|i've been|we've been) (?:now |also )?"
     r"(?:request|accept|requir|ask|us)ing\b(?! (?:whether|if|about)\b)")
 SUPPORTING_DOCUMENT = re.compile(
-    r" (?:only |solely |just )?(?:to (?:check|verify|confirm|identify|find|establish)|for) "
+    r",? (?:only |solely |just )?(?:for|(?:to|so (?:that )?(?:i|we|you|they|finance) (?:can|could|may)) "
+    r"(?:check|verify|confirm|identify|find|establish)) "
     r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
