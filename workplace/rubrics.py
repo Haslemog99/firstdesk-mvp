@@ -990,8 +990,7 @@ BOARD_DELAY = re.compile(r"\b(?:after (?:the )?(?:board|meeting|call|thursday)|l
 # Only noun compounds share the correction's deadline. Verbs such as
 # “send” and “share” can take those same details as their own object.
 BOARD_BRIEF = (r"(?:notify|inform|tell|share|send|present|discuss|follow up|meet|report to|let \w+ know|"
-               r"alert|brief|call|review|ping|"
-               r"(?:contact|email|message)"
+               r"review|(?:alert|brief|call|ping|contact|email|message)"
                r"(?! (?:details|info|information|addresses?|numbers?|names?|fields?|list|links?|copy|"
                r"format|formatting|text|layout|template|content|subject|wording|title)\b))")
 # A second object shares the correction's deadline. Only split at a new
