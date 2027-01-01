@@ -275,6 +275,8 @@ def assessment():
                     "PAYE 2024 paid in two instalments of £1012",
                     "PAYE 2022 in 2 installments of 1011",
                     "PAYE 2022 paid in two equal instalments, 1011 and 1011",
+                    "PAYE 2022 paid in two equal instalments: 1011",
+                    "PAYE 2022 paid in instalments (1011)",
                     "PAYE 2022 was paid in instalments: £1000 and £1022",
                     "My payslip tax 2022 on wages",
                     "Tax withheld £65 on income from a pension below the personal allowance",

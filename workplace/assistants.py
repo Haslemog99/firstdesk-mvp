@@ -119,7 +119,8 @@ VALUE = re.compile(
 YEAR = re.compile(r"(?:19|20)\d{2}")
 INSTALMENTS = re.compile(
     rf"\binstal{{1,2}}ments?\b[\s,:=(–—-]*"
-    rf"(?:(?:of|at)\s*{CURRENCY}?\s*{NUMBER}|{MONEY.pattern}|{NUMBER}\s*(?:,|and|\+)\s*{CURRENCY}?\s*{NUMBER})|"
+    rf"(?:(?:of|at)\s*{CURRENCY}?\s*{NUMBER}|{MONEY.pattern}|"
+    rf"{NUMBER}(?=\s*(?:$|[),.;\]]|and\b|\+|each\b)))|"
     rf"{CURRENCY}?\s*{NUMBER}\s+(?:each|per instal{{1,2}}ment)\b")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
