@@ -33,17 +33,31 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
+STATEMENT = re.compile(r"\b(?:payslip|pay slip|pay statement|pay stub)\b")
 PAY_DOCUMENT = re.compile(r"\b(?:payroll|payslip|pay slip|pay statement|pay stub|national insurance(?: contributions?)?)\b")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
-NUMBER = r"\d+(?:[.,]\d+)*"
+NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*(?:pounds?|dollars?|euros?|gbp|usd|eur)\b")
 VALUE = re.compile(
-    r"\s*(?:[:=#–-]\s*)?(?:(?:is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
+    r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
-    rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})(?![\d%])")
+    rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
+
+
+def private_line(label, before, after, amount, preceding):
+    """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
+    context = before + label + after
+    personal = STATEMENT.search(context) or re.search(r"\bmy\s+$", before)
+    if not personal and ACCOUNTING.search(context):
+        return False
+    if preceding or amount["unit"]:
+        return True
+    if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", after[amount.end():]):
+        return False
+    return bool(personal or label in ("tax", "paye", "deductions") and not YEAR.fullmatch(amount["number"]))
 
 
 def pay_disclosure(text):
@@ -57,10 +71,9 @@ def pay_disclosure(text):
             if not amount and not preceding:
                 continue
             if pattern == LINE_ITEM:
-                context = before + label.group() + after
-                personal = PAY_DOCUMENT.search(context) or re.search(r"\bmy\s+$", before)
-                if not personal and (ACCOUNTING.search(context) or not (preceding or amount["unit"])):
-                    continue
+                if private_line(label.group(), before, after, amount, preceding):
+                    return True
+                continue
             if preceding or amount["unit"]:
                 return True
             period = YEAR.fullmatch(amount["number"])
