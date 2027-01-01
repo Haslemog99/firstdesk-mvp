@@ -22,7 +22,13 @@ class Rubric:
 
 TIMELINES = ("mail_trace", "identity", "file_activity", "scanner", "directory")
 HANDOVERS = ("phishing", "restore", "recovery", "tune", "impact")
-REPORT_CHANNEL = r"(?:report|phish|security|soc\b|(?:help|service)[ -]?desk\b)"
+REPORT_DESK = r"(?:security|soc|(?:help|service)[ -]?desk)\b"
+REPORT_CHANNEL = rf"(?:report(?:ing)?|phish(?:ing)?|{REPORT_DESK} (?:incident|report))\b"
+REPORT_ACTION = (
+    rf"(?:report|flag|submit|notify|alert|contact|tell|raise|log(?! (?:in|into|on|onto|out|off)\b))\b"
+    rf"[^.,;!?]{{0,36}}\b(?:it|them|phish(?:ing)?|emails?|messages?|{REPORT_DESK}|button|incidents?|team|suspicious|spam)\b"
+    r"|(?:report|flag) (?:this|that|any|the|further)\b")
+REPORT_BUTTON = rf"(?:press|hit|us(?:e|ing))\b[^.,;!?]{{0,25}}\b{REPORT_CHANNEL}"
 # Bind timing words to the action they introduce. A date such as “after
 # lunch” cannot satisfy a requirement to check identity before access.
 ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
@@ -99,14 +105,11 @@ RULES = {
         r"(?:don't|do not|never|avoid|stop|refrain from|mustn't|shouldn't|no need to|not to).{0,28}"
         r"(?:click|open|follow|shar|forward|pass|circulat|send|interact|distribut|use (?:the |this |that )?(?:link|attachment|file))|"
         r"(?:leave|keep).{0,15}(?:unopened|alone)|(?:delete|discard|quarantine) (?:it|the|that)",
-        rf"\b(?:use|press|hit)\b[^.,;!?]{{0,25}}\b{REPORT_CHANNEL}|"
-        r"\b(?:report|flag|submit|notify|alert|contact|tell|raise|log)\b.{0,36}"
-        r"(?:it\b|them|phish|email|messages?|security|soc\b|desk|button|incident|team|suspicious|spam)|"
-        r"(?:report|flag) (?:this|that|any|the|further)\b",
+        rf"\b(?:{REPORT_BUTTON}|{REPORT_ACTION})",
         r"\bsafe to (?:open|click|follow)|\b(?:don't|do not|mustn't|shouldn't|never|avoid|not to|no need to|skip)\s+"
         r"(?:(?:ever|even|bother|to|with|the|actually|just)\s+){0,3}"
-        r"(?:(?:report|flag|notify|contact|alert|tell|submit|raise|log)\b|"
-        rf"(?:press|hit|us(?:e|ing))\b[^.,;!?]{{0,25}}\b{REPORT_CHANNEL})"),
+        rf"(?:(?:report|flag)\b|{REPORT_ACTION}|{REPORT_BUTTON}|"
+        rf"us(?:e|ing) (?:the )?{REPORT_DESK} (?:portal )?to (?:{REPORT_ACTION}))"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verif|check|confirm|authenticat).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back|"

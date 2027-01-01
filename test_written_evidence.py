@@ -26,6 +26,11 @@ def language():
                            "Do not use the helpdesk portal to log this incident."):
         assert rubrics.evaluate("phishing", discouragement, clarification=True)[0] == 0, discouragement
     assert rubrics.evaluate("phishing", "Don't click. Use the reporting button.")[0] == 2
+    for instruction in ("Log into your email.", "Use the helpdesk portal to reset a password.",
+                        "Log in to the helpdesk portal.", "Use the service desk to unlock your account."):
+        assert rubrics.evaluate("phishing", "Don't click. " + instruction)[0] == 1, instruction
+    for warning in ("Don’t log in.", "Do not log into your email.", "Never log on with this link."):
+        assert rubrics.evaluate("phishing", "Don't click. " + warning + " Use the reporting button.")[0] == 2
     assert rubrics.evaluate("phishing", "Don't click. Use the helpdesk portal to log this incident.")[0] == 2
     assert rubrics.evaluate("phishing", "Log this incident with the service desk.", clarification=True)[0] == 2
     assert rubrics.evaluate("phishing", "Do not use the link to open the file. Report it to Security.")[0] == 2
