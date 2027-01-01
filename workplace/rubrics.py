@@ -71,9 +71,19 @@ CHANNEL_BAN = re.compile(
 def restoration_text(text):
     """Exclude a prohibited channel from the evidence and the ordering check."""
     text = re.sub(rf",\s*({CHANNEL}|in person),\s*", r" \1 ", text)
-    text, restrictions = CHANNEL_BAN.subn("", text)
-    if restrictions:
-        text = re.sub(r"\b(verify|check|confirm) it in person\b", r"\1 identity in person", text)
+    # Resolve an omitted object before dropping the channel restriction.
+    # "Check the ticket. Verify it in person" isn't an identity check.
+    antecedent = re.compile(r"\b(?:identity|ticket|request|device|case|report|log|number)\b")
+
+    def in_person(match):
+        nouns = antecedent.findall(text[:match.start()])
+        if nouns and nouns[-1] == "identity":
+            return match[1] + " identity"
+        return match[0]
+
+    text = re.sub(r"\b(verify|check|confirm|authenticate)(?: it)? in person\b", in_person, text)
+    text = CHANNEL_BAN.sub("", text)
+    text = re.sub(r"\bin[ -]person identity (?:check|verification)\b", "identity verified", text)
     return re.sub(rf"\s+(?:{CHANNEL}|in person)\b", "", text)
 
 
