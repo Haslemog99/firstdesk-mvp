@@ -22,6 +22,9 @@ def audit_screen(page, selector):
 
 
 def payables(page):
+    page.locator("#deskNav [data-page=calendar]").press("Enter")
+    page.locator(".desk-row").filter(has_text="BACS release update · AP-302").press("Enter")
+    check(page, "11:30")
     page.locator("#deskNav [data-page=bills]").press("Enter")
     expect(page.locator("#deskMain")).to_be_focused()
     page.locator('.desk-row[data-id="AP-302"]').press("Space")

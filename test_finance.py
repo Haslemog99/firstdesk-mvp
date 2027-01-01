@@ -1,9 +1,11 @@
 """Accounting controls through the public API, including denied and replayed writes."""
 from unittest.mock import patch
 
+import app
 from app import db
 from journey import student
 from test_assistants import ask, decide
+from test_intents import follow_up
 from workplace import rubrics
 
 OFFICE = "5001 · Office supplies"
@@ -56,6 +58,8 @@ def payables(u, other):
     assert not other.rows("bank")
     assert len(other.get("/api/spreadsheet")["journal_entries"]) == 2
     assert len(u.get("/api/spreadsheet")["journal_entries"]) == 8
+    update, = [r for r in u.rows("assignment") if "AP-302" in r["links"]]
+    assert update["status"] == "Done" and follow_up(u, update["id"])["status"] == "done"
     u.submit("AP-302")
 
 
@@ -194,6 +198,37 @@ def accounting():
 
 def test_accounting():
     accounting()
+
+
+def test_bacs_escalation():
+    with student("accountant") as u:
+        update, = [r for r in u.rows("assignment") if "AP-302" in r["links"]]
+        key = update["id"]
+        assert follow_up(u, key)["deadline"] == update["fields"]["start"] == "11:30"
+        assert follow_up(u, key)["points"] == 0
+        with patch("app._sim_clock", return_value={"sim_time": "12:30"}):
+            u.refresh()
+            u.refresh()
+        assert u.row(key)["fields"]["escalated"] and follow_up(u, key)["overdue"]
+        messages = u.space["messages"]
+        assert any("We missed" in m["content"] and "AP-302" in m["content"] for m in messages)
+        assert sum("raised " + key in m["content"] and m["person"] == "manager" for m in messages) == 1
+
+        def propose(action, **params):
+            answer = {"text": "Let's agree a recovery plan for the payment run.",
+                      "proposal": {"action": action, "record_id": key, **params}}
+            with patch.object(app, "FIREWORKS_KEY", True), patch.object(app.persona_graph, "invoke", return_value=answer):
+                u.post("/api/workspace/message", u.command(person="manager", text="Can we adjust the BACS handover?"))
+                u.refresh(90)
+
+        propose("set_deadline", day=2, time="10:30")
+        assert u.row(key)["fields"]["start"] == follow_up(u, key)["deadline"] == "10:30"
+        assert follow_up(u, key)["due_day"] == 2 and not follow_up(u, key)["overdue"]
+        propose("reassign", owner="teammate")
+        assert u.row(key)["owner"] == follow_up(u, key)["owner"] == "teammate"
+        u.refresh(60)
+        assert u.row(key)["status"] == "Done"
+        assert "receipt" not in u.row("AP-302") and not u.get("/api/score")["reviewed_points"]
 
 
 def test_fractional_remittance_and_credit():

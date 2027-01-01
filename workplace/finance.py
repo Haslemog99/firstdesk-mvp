@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from tool_dispatch import Input, choice, memo, operation, require
-from . import assistants, rubrics
+from . import assistants, intents, rubrics
 from .engine import identifier, on
 from .finance_data import ACCOUNTS, BILLS, COST_CODES, DATES, EXPENSES, OPENING, RECEIPT_THRESHOLD, SUPPLIER_EXTENSION
 
@@ -172,6 +172,39 @@ def seed(w, db):
         w.brief(accrual, "Post the April accrual",
                 "Request a meter estimate, draft both sides of the accrual and explain the variance. "
                 "Clear the checklist including invoice credits and BACS releases. Request period lock for sign-off.")
+
+
+@on("work.delegated")
+def release_update(w, row, data):
+    if w.career != "accountant" or row["kind"] != "bill" or not row.get("daily"):
+        return
+    due = row["fields"]["update_due"]
+    if w.clock >= due:
+        return
+    with w.acting("director"):
+        intents.apply(w, {"action": "assign_task", "record_id": row["id"], "day": w.day, "time": due},
+                      intents.offers(w, "director"), automatic=True)
+
+
+@on("assignment.changed")
+def escalate_batch(w, row, data):
+    if (w.career != "accountant" or data["reason"] not in ("reminder", "manager check-in") or row["status"] != "Overdue"
+            or row["fields"]["_sender"] != "director" or row["fields"].get("escalated")
+            or not w.linked(row, "bill")):
+        return
+    with w.acting("director"):
+        intents.apply(w, {"action": "escalate", "record_id": row["id"]},
+                      intents.offers(w, "director"), automatic=True)
+
+
+@on("evidence.ready")
+def close_release_update(w, row, data):
+    if w.career != "accountant" or row["kind"] != "bill":
+        return
+    for update in w.linked(row, "assignment"):
+        if update["fields"]["_sender"] == "director" and update["status"] != "Done":
+            w.change(update, "Done", handover=row["receipt"]["summary"])
+            w.emit("assignment.changed", update, reason="release confirmed")
 
 
 def post(w, source, lines):
