@@ -30,7 +30,7 @@ PLAN = dict(first="GR-71", second="GR-72", tradeoff="Offer discovery without a d
 REPLAN = dict(blocker="GR-71", target=delivery.REVISED, scope="Both activation stories")
 BUG = dict(drop=12, cause=delivery.DEFECT)
 LEARNING = dict(rate=72, prevention=delivery.ACTION,
-                summary="Check mobile completion separately and include the on-screen keyboard before launch.")
+                summary="Test:\nMobile checkout with the on-screen keyboard open and the payment button visible.")
 
 
 def pricing(u):
@@ -134,7 +134,8 @@ def launch(u):
     assert u.row("FLAG-52")["fields"]["exposure_pct"] == 0
     u.act("FLAG-52", "close", expect=409, **LEARNING)
     u.refresh(6)
-    for filler in ("one two three four five", "Don't test the mobile checkout with the keyboard open."):
+    for filler in ("one two three four five", "Don't test the mobile checkout with the keyboard open.",
+                   "Skip\ntesting the mobile checkout with the keyboard open."):
         u.act("FLAG-52", "close", **{**LEARNING, "summary": filler}, expect=409)
         assert not u.row("FLAG-52").get("receipt")
     u.act("FLAG-52", "close", **{**LEARNING, "rate": "72.05%"})

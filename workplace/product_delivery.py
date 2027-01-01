@@ -305,7 +305,7 @@ def recovery(w, row, data):
            choice("prevention", "Retrospective action", ("Increase traffic", ACTION, "Test on desktop only")),
            memo("summary", "How will you test mobile checkout with the keyboard open before the next pilot?"))
 def close(w, row, rate, prevention, summary):
-    lesson = summary.casefold().replace("’", "'")
+    lesson = " ".join(summary.casefold().replace("’", "'").split())
     require(re.search(r"\b(?:mobile|phone|small screens?|small viewports?)\b", lesson)
             and re.search(r"\bkeyboard\b", lesson)
             and re.search(r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
