@@ -329,10 +329,11 @@ MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|s
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
+EXCLUSION = (r"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
+             r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
+EXCLUDED_SEQUENCE = re.compile(rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}")
 EXCLUDED_TEST = re.compile(
-    rf"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
-    rf"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*(?:{MOBILE_TEST}|{MOBILE_DEVICE}|"
-    rf"keyboard\b(?![ -](?:is )?(?!{KEYBOARD_TRANSITION}){CLOSED_KEYBOARD}\b))|"
+    rf"{EXCLUSION}(?:{MOBILE_TEST}|{MOBILE_DEVICE}|keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b))|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
 OPEN_KEYBOARD = re.compile(
     rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
@@ -345,6 +346,9 @@ def mobile_check(summary):
     # Keep a heading with its answer, preserving boundaries between independent steps.
     lesson = re.sub(r":\s+", ": ", lesson)
     for step in re.split(r"[.!?;\n]|\b(?:but|however|instead)\b", lesson):
+        # Excluding a sequence removes its evidence, while a separate
+        # affirmative test of the already-open keyboard still counts.
+        step = EXCLUDED_SEQUENCE.sub(" ", step)
         if EXCLUDED_TEST.search(step):
             continue
         if (re.search(MOBILE_DEVICE, step) and OPEN_KEYBOARD.search(step)
