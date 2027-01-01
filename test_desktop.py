@@ -1,0 +1,134 @@
+"""A real signup, shared-office operations and final review in Chromium."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import re
+import secrets
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def screenshot(page, name):
+    folder = os.environ.get("DESKTOP_SCREENSHOTS")
+    if folder:
+        expect(page.locator("#toasts .toast")).to_have_count(0, timeout=8000)
+        dest = Path(folder)
+        dest.mkdir(exist_ok=True, parents=True)
+        page.screenshot(path=dest / f"{name}.png", animations="disabled")
+
+
+@contextmanager
+def desktop(browser, career):
+    base = os.environ.get("TEST_BASE_URL", "http://localhost:8000")
+    page = browser.new_page(viewport={"width": 1440, "height": 940})
+    page.set_default_timeout(9000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("response", lambda r: errors.append(f"{r.status} {r.url.split('?')[0]}")
+            if r.status >= 400 and r.url.startswith(base + "/api/") else None)
+    try:
+        page.goto(base + "/?app=1", wait_until="domcontentloaded")
+        page.locator("#tabSignup").click()
+        page.locator("#iName").fill("Jamie Brooks")
+        page.locator("#iEmail").fill(f"{secrets.token_hex(10)}@students.example")
+        password = secrets.token_urlsafe(24)
+        for field in ("#iPwd", "#iPwd2"):
+            page.locator(field).fill(password)
+        page.locator("#iConsent").check()
+        page.locator("#authBtn").click()
+        page.locator(".path-card.primary").click()
+        page.locator(f".career-card[onclick*=\"'{career}'\"]").click()
+        page.locator(".lvl-pick[onclick*='studied']").click()
+        expect(page.locator("#deskMain h1")).to_have_text("Postroom", timeout=18000)
+        yield page
+        assert not errors, errors
+    except Exception:
+        print("Browser errors:", errors)
+        print("Visible state:", page.locator("body").inner_text()[:400])
+        raise
+    finally:
+        # Delete only the disposable account created by this test.
+        if page.url.startswith(base):
+            page.evaluate("""async () => {
+              const token = localStorage.getItem('fdToken');
+              if (token) await fetch('/api/auth/account', {
+                method: 'DELETE', headers: {Authorization: 'Bearer ' + token}
+              });
+            }""")
+        page.close()
+
+
+def open_app(page, key):
+    page.locator(f"#deskNav [data-page='{key}']").click()
+
+
+def submit(page, action, **values):
+    page.locator("#deskMain").get_by_role("button", name=action, exact=True).click()
+    form = page.locator("#deskDialog")
+    for name, value in values.items():
+        node = form.locator(f"[name='{name}']")
+        if node.evaluate("el => el.tagName") == "SELECT":
+            node.select_option(value)
+        else:
+            node.fill(str(value))
+    form.locator("button[type=submit]").click()
+    expect(form).not_to_be_visible()
+
+
+def review(page, day):
+    page.get_by_role("button", name="End Day", exact=True).click()
+    expect(page.locator("#eodNum")).to_have_text(re.compile(r"^\d+$"))
+    if day < 5:
+        page.get_by_role("button", name=f"Continue to Day {day+1}").click()
+        expect(page.locator("#dayPill")).to_have_text(f"Day {day+1}/5")
+        expect(page.locator("#deskMain h1")).to_have_text("Postroom")
+    else:
+        expect(page.locator("#eodNextDayBtn")).not_to_be_visible()
+
+
+def office(page):
+    page.locator(".desk-list button").filter(has_text="IT-101").first.click()
+    page.locator(".desk-detail .desk-record").first.click()
+    expect(page.locator(".desk-reading h2")).to_have_text("Laptop and account setup")
+    submit(page, "Add update", message="My laptop and MFA are working. Please verify access.")
+    open_app(page, "files")
+    page.locator(".desk-list button").filter(has_text="DOC-01").click()
+    probe = '<img src="missing" onerror="window.untrustedContent=true">'
+    submit(page, "Edit file", content="Handover: monthly close notes\n" + probe)
+    expect(page.locator(".desk-document")).to_contain_text(probe)
+    assert page.locator(".desk-document img").count() == 0
+    assert not page.evaluate("Boolean(window.untrustedContent)")
+    open_app(page, "inbox")
+    submit(page, "New email", subject="Handover for Friday", attachment="DOC-01",
+           text="Please check the monthly close notes before Friday.")
+    page.get_by_label("Mailbox folder").select_option("sent")
+    expect(page.locator(".desk-list")).to_contain_text("Handover for Friday")
+    open_app(page, "chat")
+    page.locator(".conversation[data-thread=it]").click()
+    page.locator(".desk-compose textarea").fill("Can you check the ticket for my new laptop?")
+    page.locator(".desk-compose button").click()
+    expect(page.locator(".desk-messages")).to_contain_text("check the ticket")
+    open_app(page, "self")
+    page.locator(".desk-row").filter(has_text="Annual leave").click()
+    submit(page, "Submit request", days=2, start="2027-05-04", leave_type="Annual leave")
+    expect(page.locator(".desk-reading")).to_contain_text("Waiting for")
+    review(page, 1)
+    open_app(page, "calendar")
+    page.locator(".desk-row").filter(has_text="Leave · Jamie").click()
+    expect(page.locator(".desk-reading")).to_contain_text("Booked")
+    screenshot(page, "office-calendar")
+    open_app(page, "chat")
+    page.locator(".conversation[data-thread=it]").click()
+    expect(page.locator(".desk-messages")).to_contain_text("IT-101")
+    screenshot(page, "office-conversation")
+    for day in range(2, 6):
+        review(page, day)
+
+
+if __name__ == "__main__":
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        with desktop(browser, "accountant") as page:
+            office(page)
+        browser.close()
+    print("PASS · Chromium office journey from signup to day five")

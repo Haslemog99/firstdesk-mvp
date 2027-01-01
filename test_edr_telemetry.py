@@ -7,7 +7,11 @@ AST-extracts the day-1 alert list + _enrich_soc_alert + _generate_noise_alerts
 from app.py — no Mongo, no FastAPI, no env. Asserts telemetry is stitched to
 its parent alert and that noise carries none.
 """
-import ast, re, sys, hashlib, random
+import ast
+import re
+import sys
+import hashlib
+import random
 from datetime import datetime, timedelta
 
 SRC = open("app.py").read()
@@ -37,7 +41,8 @@ by_id = {a["id"]: a for a in day1}
 
 fails = []
 def check(c, m):
-    if not c: fails.append(m)
+    if not c:
+        fails.append(m)
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 

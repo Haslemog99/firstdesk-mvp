@@ -7,7 +7,11 @@ Extracts _generate_noise_alerts + _enrich_soc_alert (and their constants)
 from app.py via AST so the test never imports app.py's side effects
 (Mongo client, FastAPI app, STRICT_ENV checks).
 """
-import ast, re, sys, json, hashlib
+import ast
+import re
+import sys
+import json
+import hashlib
 from datetime import datetime, timedelta
 
 SRC = open("app.py").read()
@@ -154,4 +158,4 @@ if fails:
     for f in fails[:25]:
         print("  ✗", f)
     sys.exit(1)
-print(f"PASS — 10 noise alerts, schema-exact, convention-clean, deterministic.")
+print("PASS — 10 noise alerts, schema-exact, convention-clean, deterministic.")
