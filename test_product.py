@@ -412,6 +412,12 @@ def launch(u):
     ("Check Pay on mobile without confirming payment and use test mode instead with the keyboard closed.", False),
     ("Skip mobile checkout, instead verify Pay on a phone with the keyboard open.", True),
     ("Test desktop checkout, instead verify Pay with the keyboard open.", False),
+    ("Check Pay on mobile with the keyboard closed, instead type a shipping address with the keyboard open.", False),
+    ("Check Pay on a phone with the keyboard closed instead enter the postcode with the keyboard open.", False),
+    ("Check Pay on mobile with the keyboard closed and type a shipping address with the keyboard open.", False),
+    ("On mobile enter the shipping address with the keyboard open, then check Pay.", True),
+    ("Check Pay on mobile with the keyboard open, then enter the postcode with the keyboard closed.", True),
+    ("Check Pay on mobile with the keyboard closed. Instead, verify Pay on a phone with the keyboard up.", True),
     ("On mobile with the keyboard open test checkout but don't confirm payment through Apple Pay "
      "and Google Pay works.", False),
     ("Test mobile checkout with the keyboard open but don't confirm payment by credit or debit card succeeds.", False),

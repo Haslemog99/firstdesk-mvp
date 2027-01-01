@@ -373,7 +373,8 @@ STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
     rf"(?P<until>{UNTIL_TRANSITION})|"
     rf"(?={BEFORE_CLOSE})|"
-    rf"(?P<coordinated>, *(?:and )?|\band\b *)(?={DISMISS_INSTRUCTION})")
+    rf"(?P<coordinated>, *(?:and )?|\band\b *)"
+    rf"(?={DISMISS_INSTRUCTION}|(?:{COMMITMENT.pattern} )?(?:type|enter|fill in)\b)")
 PREREQUISITE = re.compile(r"\b(?:after|once|when)\b")
 VISIBLE_CONDITION = re.compile(rf" +{KEYBOARD_VISIBLE} *")
 # A skipped repeat doesn't change the keyboard state, but waiting for
@@ -499,11 +500,12 @@ DESKTOP_EXCLUSION = re.compile(
     rf"desktop\b(?! (?:and|or) {MOBILE_DEVICE})"
     rf".*?(?=\s+and (?:{MOBILE_TEST}|{OPEN_KEYBOARD_ACTION}|on (?:a )?{MOBILE_DEVICE}|{EXCLUSION})|"
     rf"{STEP_BOUNDARY.pattern}|{DEVICE_RESTRICTION}|$)")
-# "Instead, verify ..." introduces another plan. "Use test mode
-# instead" qualifies this one and may precede its keyboard condition.
+# "Instead" can redirect the student to any action, including data entry.
+# Keep a trailing "instead" with the check when only its conditions follow.
+REDIRECTION = r"instead(?=[, ]+(?!(?:with|while|when|as|using|of|during|at|under|before|after)\b)[a-z])"
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
-    rf"\b(?:but|however|instead(?=[, ]+{NEXT_INSTRUCTION}))\b"
+    rf"\b(?:but|however|{REDIRECTION})\b"
     rf"(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 # A trailing instruction not to test a different field cannot supply
