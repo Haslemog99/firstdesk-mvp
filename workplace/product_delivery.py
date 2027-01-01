@@ -351,11 +351,12 @@ OPEN_VERB = r"(?:open|show|raise|opening|showing|raising)"
 KEYBOARD_NAME = r"(?:the )?(?:on-screen )?keyboard"
 OPEN_KEYBOARD_ACTION = rf"{OPEN_VERB} {KEYBOARD_NAME}\b"
 KEYBOARD_OBJECT = rf"(?:{KEYBOARD_NAME}|it)"
-# A separate instruction to dismiss the keyboard happens after the
-# preceding check. A time qualifier ("after it closes") belongs to it.
+# Explicit sequencing always starts another step. A coordinated verb
+# can instead complete a prerequisite ("after I type and dismiss it").
 STEP_BOUNDARY = re.compile(
-    rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
-    rf"(?:,|\band\b)\s*(?=(?:close|dismiss|hide|wait for) {KEYBOARD_OBJECT}\b)")
+    rf"\b(?P<sequence>then|afterwards?|subsequently|finally)\b(?! +{VISIBLE_KEYBOARD})|"
+    rf"(?:,|\band\b)\s*(?=(?:(?:i|we)(?:'ll| will)? )?(?:close|dismiss|hide|wait for) {KEYBOARD_OBJECT}\b)")
+PREREQUISITE = re.compile(r"\b(?:after|once|when|until)\b")
 # A skipped repeat doesn't change the keyboard state, but waiting for
 # the same keyboard ("it") to disappear does.
 NO_REPEAT = re.compile(
@@ -387,7 +388,7 @@ KEYBOARD_CHANGE = re.compile(
     rf"\b(?:close|hide|dismiss|closing|hiding|dismissing) {KEYBOARD_OBJECT}\b|"
     rf"\b{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismissed)|"
     rf"closes|hides|disappears|(?:(?:is|was|has|has been|had|had been) )?{CLOSED_KEYBOARD})\b")
-SKIPPED_CLOSE = re.compile(rf"(?:{EXCLUSION}|\bbefore )$")
+SKIPPED_CLOSE = re.compile(rf"(?:{EXCLUSION}|\bbefore (?:(?:i|we) )?)$")
 # Look for the checkout step or a purchase control. Other steps also have
 # buttons and confirmation messages (e.g. confirming the delivery address).
 PAYMENT_TARGET = (
@@ -405,6 +406,20 @@ SKIPPED_PURCHASE = re.compile(
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 
 
+def payment_steps(plan):
+    """Keep the prerequisites of a check together until the next instruction."""
+    start = 0
+    for boundary in STEP_BOUNDARY.finditer(plan):
+        step = plan[start:boundary.start()]
+        if not boundary["sequence"]:
+            check = PAYMENT_CHECK.search(step)
+            if check and PREREQUISITE.search(step, check.end()):
+                continue
+        yield step
+        start = boundary.end()
+    yield plan[start:]
+
+
 def checks_mobile_payment(plan):
     """Carry device and keyboard setup forward to the check within one flow."""
     # A device restriction on the proposed check applies to the check itself,
@@ -415,7 +430,7 @@ def checks_mobile_payment(plan):
     # A skip heading governs the sequence after it, never an earlier check.
     affirmative = SKIPPED_PLAN.split(plan, maxsplit=1)[0]
     phone = keyboard = False
-    for instruction in STEP_BOUNDARY.split(affirmative):
+    for instruction in payment_steps(affirmative):
         instruction = EXCLUDED_TRANSITION.sub("", instruction)
         step = NO_REPEAT.sub(" ", SKIPPED_ASIDE.sub(" ", instruction))
         if re.search(DEVICE_RESTRICTION, instruction) or EXCLUDED_TEST.search(step):
