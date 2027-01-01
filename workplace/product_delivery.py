@@ -331,7 +331,7 @@ VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION_VERB = r"\b(?:exclude|excluding|skip|avoid|never|don't|not(?: to)?|won't|no|except|without|omit|rule out)\s+"
 EXCLUSION = (EXCLUSION_VERB +
-             r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
+             r"(?:(?:the|on|with|while|when|an?|testing|checking|using|on-screen) )*")
 CHECK_TARGET = (r"(?:(?:this|that|the|these|those|same|all|both|entire|whole|following) )*"
                 r"(?:flows?|plans?|scenarios?|sequences?|steps?|checks?|tests?|paths?)\b")
 DEVICE_PREFIX = rf"{EXCLUSION}(?:{CHECK_TARGET} (?:on |for |using )?|{MOBILE_TEST} (?:on )?)?"
@@ -427,7 +427,7 @@ NEXT_INSTRUCTION = (
     rf"on (?:a |the )?{MOBILE_DEVICE})")
 # An exception naming a method still qualifies the transaction, even if
 # the wallet's name ends in "Pay". An excluded check starts a new action.
-METHOD_EXCEPTION = rf"except (?:via|using|through|by|with) (?!(?:an? |the )?(?:{MOBILE_DEVICE}|keyboard\b))"
+METHOD_EXCEPTION = rf"except (?:via|using|through|by|with) (?!(?:an? |the )?(?:{MOBILE_DEVICE}|{KEYBOARD_NAME}\b))"
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     r"(?:(?P<confirm>confirm(?:ing)?)|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
