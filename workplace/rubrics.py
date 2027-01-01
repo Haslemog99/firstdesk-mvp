@@ -506,8 +506,11 @@ def control_decision(rule, text):
 
 
 # Prohibitions can govern a list, but a new decision starts its own clause.
+INCOMPLETE_CONDITION = re.compile(
+    r"\b(?:if|when|in case) (?:i|we|you|they) (?:cannot|can't|won't|don't|do not), (?=however|therefore)")
 MODAL_ADVERB = re.compile(
-    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't),? (?:therefore|however),? ")
+    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't),? (?:therefore|however),? "
+    r"(?!please\b|let's\b|go ahead\b|(?:i|we|you|they)\b)")
 PURCHASE_SENTENCE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
 PURCHASE_CLAUSE = re.compile(
@@ -592,6 +595,7 @@ def purchasing_clauses(rule, text):
     # Elide the aside without inventing a boundary in the buyer's sentence.
     text = re.sub(r" +", " ", DIRECT_QUOTE.sub(" ", text))
     # An adverb inside a verb phrase does not start another instruction.
+    text = INCOMPLETE_CONDITION.sub("otherwise, ", text)
     text = MODAL_ADVERB.sub(r"\1 ", text)
     for sentence in PURCHASE_SENTENCE.split(text):
         sentence = sentence.strip(" ,")
