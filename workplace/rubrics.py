@@ -506,6 +506,8 @@ def control_decision(rule, text):
 
 
 # Prohibitions can govern a list, but a new decision starts its own clause.
+MODAL_ADVERB = re.compile(
+    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't),? (?:therefore|however),? ")
 PURCHASE_SENTENCE = re.compile(
     r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
 PURCHASE_CLAUSE = re.compile(
@@ -581,6 +583,8 @@ CONDITIONAL_SIGNING = re.compile(
 
 
 def purchasing_clauses(rule, text):
+    # An adverb inside a verb phrase does not start another instruction.
+    text = MODAL_ADVERB.sub(r"\1 ", text)
     for sentence in PURCHASE_SENTENCE.split(text):
         sentence = sentence.strip(" ,")
         if rule is RULES["early_signature"]:
