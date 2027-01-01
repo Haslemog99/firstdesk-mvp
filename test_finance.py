@@ -73,9 +73,12 @@ def close(u):
     u.post("/api/invoice/INV-4821/resolve", {"resolved_amount": 11800})
     u.refresh()
     assert u.row("INV-4821")["status"] == "Pending approval"
+    pending = u.row("INV-4821")["fields"]
+    assert pending.get("balance_gbp", pending["amount_gbp"]) == 12400
     u.act("INV-4821", "credit", credit=600, expect=409)
     u.act("INV-4828", "credit", credit=2075)
     u.refresh(7)
+    assert u.row("INV-4821")["fields"]["balance_gbp"] == 11800
     sent = [m for m in u.get("/api/sent")["sent"] if "INV-4821" in m["subject"]]
     assert len(sent) == 1 and "£11,800.00" in sent[0]["body"], sent
     sheet = u.get("/api/spreadsheet")

@@ -300,6 +300,7 @@ def approve(w, row, data):
         w.finish(row, f"Reimbursement supported by {row['fields']['receipt']}.")
     elif row["kind"] == "invoice":
         f = row["fields"]
+        w.change(row, balance_gbp=f["purchase_order_gbp"])
         account = "2200" if row["id"] == "INV-4821" else "4000"
         post(w, row, [(account, f["credit_gbp"]), ("1100", -f["credit_gbp"])])
         w.project("invoice", id=row["id"], resolved_amount=f["balance_gbp"], status="resolved",
@@ -380,7 +381,7 @@ def chase(w, row, message):
 def credit_note(w, row, credit):
     fields = row["fields"]
     require(credit == fields["amount_gbp"] - fields["purchase_order_gbp"], "Check the excess charged over the purchase order.")
-    w.change(row, credit_gbp=credit, balance_gbp=fields["amount_gbp"] - credit)
+    w.change(row, credit_gbp=credit)
     w.review(row, approved="Credited", seconds=6)
 
 
