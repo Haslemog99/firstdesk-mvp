@@ -52,17 +52,35 @@ PROHIBITED = re.compile(
     r"(?:(?:ever|even|just|immediately)\s+)*(?:[^.,;!?]{1,36}\bor )?$")
 # A coordinated list of changes shares the same prerequisite. Keep
 # descriptions of the account, but stop at a new instruction.
-ACCESS_OBJECT = (r"(?: (?!and\b|or\b|but\b|then\b|before\b|after\b|once\b|until\b|when\b|"
-                 r"update\b|close\b|note\b|check\b|verif\w*\b)[\w'-]+){0,10}")
-ACCESS_GROUP = re.compile(ACCESS + rf"(?:{ACCESS_OBJECT},? (?:and|or) {ACCESS})*" + ACCESS_OBJECT)
+TIMING = r"(?:before|prior to|after|once|until|when|only if|only after|only once)\b"
+ACCESS_OBJECT = (rf"(?: (?!{TIMING}|(?:and|or|but|then|update|close|note|check|verif\w*)\b)[\w'-]+){{0,10}}")
+ACCESS_STEP = re.compile(ACCESS + ACCESS_OBJECT)
+SEPARATE_TIME = re.compile(r"\b(?:now|today|tomorrow|immediately|first|later|next|tonight|asap|at \d+)\b")
+
+
+def access_groups(text):
+    """Share conditions only across coordinated actions with no separate schedule."""
+    previous = None
+    for step in ACCESS_STEP.finditer(text):
+        if previous:
+            start, end = previous
+            if (re.fullmatch(r",? (?:and|or) ", text[end:step.start()])
+                    and not SEPARATE_TIME.search(text[start:step.end()])):
+                previous = start, step.end()
+                continue
+            yield previous
+        previous = step.span()
+    if previous:
+        yield previous
 
 
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
     found = False
-    for step in ACCESS_GROUP.finditer(text):
-        before, after = text[:step.start()], text[step.end():]
+    for start, end in access_groups(text):
+        before, after = text[:start], text[end:]
         after = after.lstrip(" ,")
+        after = re.sub(r"^only (?=after\b|once\b|when\b)", "", after)
         prohibited = PROHIBITED.search(before)
         if (re.search(AFTER + r"$", before) and re.search(VERIFY, before)
                 or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
