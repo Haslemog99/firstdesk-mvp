@@ -1158,6 +1158,15 @@ DENIED_CONCERN = re.compile(
     rf"(?:(?:a|an|any|at|longer|real|remaining|further|demo|release|qa|ci) )*{RELEASE_CONCERN.pattern}"
     rf"(?! {DISREGARD})(?: {DENIED_DELAY})?|"
     rf"{RELEASE_CONCERN.pattern} (?:is |has been )?(?:gone|resolved|cleared|ruled out|mitigated)\b")
+# A speaker who cannot give the reassurance is explicitly raising the risk.
+# Only qualify the immediately following claim, not another denial later on.
+UNCERTAIN_REASSURANCE = re.compile(
+    r"\b(?:(?:can't|cannot|can not|wouldn't|would not|won't|will not) "
+    r"(?:(?:honestly|confidently|safely) )?(?:say|promise|guarantee|confirm|claim|assume)|"
+    r"not (?:sure|certain|confident)|(?:don't|do not) (?:know|think|believe)) "
+    r"(?:(?:for sure|with certainty|with confidence) )?(?:that )?"
+    r"(?:there(?:'s| is| are) |(?:the )?(?:demo |release |qa |ci )?)"
+    rf"(?={DENIED_CONCERN.pattern})")
 OTHER_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
@@ -1185,7 +1194,10 @@ def release_escalation(clause):
     # Remove denials individually so an independent warning still counts.
     # "Wasn't sent until this morning" describes the time of delivery.
     report = LATE_HANDOFF.sub("delivered", clause)
-    report = DENIED_CONCERN.sub("", NO_DEFECTS.sub("complete", report))
+    report = NO_DEFECTS.sub("complete", report)
+    if UNCERTAIN_REASSURANCE.search(report):
+        return True
+    report = DENIED_CONCERN.sub("", report)
     if RELEASE_BLOCKER.search(report) or PENDING_HANDOFF.search(report):
         return True
     if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
