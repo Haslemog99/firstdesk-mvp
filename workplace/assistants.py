@@ -57,7 +57,8 @@ PERSONAL_TAX = re.compile(
     rf"take[ -]home|(?:from|on|against) (?:the |this |a )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
-COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|compared to|and)\b")
+USE_TAX = re.compile(r"\buse[ -]tax\b")
+COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|to|and)\b")
 COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
 TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
 TAX_PAYER = re.compile(
@@ -79,7 +80,7 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label == "tax" and PERSONAL_TAX.search(source):
+    if label in ("tax", "use tax") and PERSONAL_TAX.search(source):
         return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
@@ -108,24 +109,19 @@ def private_line(label, before, after, amount, preceding):
     # earlier heading. A future row cannot change a previous field's source.
     *headings, before = ROW.split(BOUNDARY.split(before)[-1])
     after = ROW.split(BOUNDARY.split(after, 1)[0], 1)[0]
-    # Adjacent clauses can supply the document when a figure has no
-    # explicit source of its own ("check my payslip and explain gross ...").
-    context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
-    if label == "tax":
-        # Match only the tax at this position, retaining the commercial source
-        # for net and gross totals on the same statement. "Use" can be a verb.
-        if re.search(SALES_TAX_PREFIX + r"\Z", before):
-            return False
-        if re.search(r"\buse[ -]\Z", before):
-            # 'Use tax' alone is ambiguous. Inspect the source attached to
-            # this amount, then its heading, without importing the other side
-            # of a comparison. It never establishes the source of later rows.
-            side = COMPARISON_SIDE.split(before)[-1] + label + COMPARISON_SIDE.split(after, 1)[0]
-            for source in (side, *reversed(headings)):
-                origin = pay_context(source, label)
-                if origin is not None:
-                    return origin
-            return False
+    if label == "tax" and re.search(SALES_TAX_PREFIX + r"\Z", before):
+        return False
+    row = before + label + after
+    # Treat use tax as a compound transaction label. A payslip or a pay
+    # component can override it ("use tax from my payslip"), but "I paid"
+    # alone cannot. Only split conjunctions in actual comparisons.
+    if label == "tax" and re.search(r"\buse[ -]\Z", before):
+        label = "use tax"
+        if COMPARE.search(row):
+            row = COMPARISON_SIDE.split(before)[-1] + "tax" + COMPARISON_SIDE.split(after, 1)[0]
+        context = row
+    else:
+        context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
         if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
@@ -134,10 +130,12 @@ def private_line(label, before, after, amount, preceding):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
-    for row in (context, before + label + after, *reversed(headings)):
-        private = pay_context(row, label)
+    for source in (context, row, *reversed(headings)):
+        private = pay_context(source, label)
         if private is not None:
             return private
+    if label == "use tax" or (label in ("gross", "net") and USE_TAX.search(row)):
+        return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
     if preceding or amount["unit"]:
