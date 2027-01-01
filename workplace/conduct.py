@@ -190,6 +190,10 @@ def record_communication(w, row, action, params):
     if kind == "invoice" and action in ("chase", "credit"):
         assess(w, text, "Email", person="client", ref=row["id"], external=True)
         return
+    if (kind, action) in {("vendor", "renew"), ("payable", "trace"), ("order", "chase"), ("exception", "explain")}:
+        supplier = kind != "exception" and params.get("contact", row["fields"].get("supplier")) == row["fields"].get("supplier")
+        assess(w, text, "Email", person="client" if supplier else "teammate", ref=row["id"], external=supplier)
+        return
     if kind == "expense" and action == "return_claim":
         assess(w, text, "Chat", person=row["owner"], ref=row["id"], reply=True)
         return

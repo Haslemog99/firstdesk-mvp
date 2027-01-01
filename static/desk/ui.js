@@ -1,3 +1,8 @@
+export function metrics(values) {
+  return el('div', 'desk-metrics', values.map(([label, value]) =>
+    el('div', '', el('span', '', label), el('strong', '', value))));
+}
+
 // Components only accept DOM nodes and text. Templates from the API are never HTML.
 export const byId = id => document.getElementById(id);
 

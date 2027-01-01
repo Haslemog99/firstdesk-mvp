@@ -19,8 +19,8 @@ SOURCES = {
     "it": {"service", "access"},
     "hr": {"handbook", "training"},
     "client": {"campaign", "feature", "order", "release"},
-    "teammate": {"document", "issue", "build", "incident", "requisition", "campaign", "feature"},
-    "director": {"document", "campaign", "feature", "order", "release", "bill"},
+    "teammate": {"document", "issue", "build", "incident", "requisition", "campaign", "feature", "vendor", "quote"},
+    "director": {"document", "campaign", "feature", "order", "release", "bill", "commitment", "payable", "exception"},
 }
 PROMPTS = {
     "it": "Confirm sign-in and tell me which step worked. Leave passwords out of the update.",
@@ -116,6 +116,9 @@ def apply(w, raw, offered, *, automatic=False):
         if actor == "director" and row["kind"] == "bill":
             title = f"BACS release update · {row['id']}"
             brief = "Confirm the release status, any payment holds and when the batch will be ready."
+        if actor == "director" and row["kind"] == "payable":
+            title = f"Receiving exception · {row['id']}"
+            brief = "Report the warehouse count, any payment hold and the expected second delivery."
         row = w.add("assignment", identifier("ASK"), title, "Open", links=[row], _sender=actor,
                     requested_by=w.name(actor), due_day=intent.day, start=intent.time, brief=brief)
         w.task(row, title, brief, intent.time, follow_up=True, points=0, due_day=intent.day,

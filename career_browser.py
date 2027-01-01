@@ -1,7 +1,37 @@
 """Shared Chromium steps for the five working days in each role."""
-from playwright.sync_api import expect
+from contextlib import contextmanager, ExitStack
+import os
 
-from test_desktop import open_app, review
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import Error, expect, sync_playwright
+
+from scripts.check import test_server as local_server
+from test_desktop import desktop, open_app, review
+
+
+@contextmanager
+def career_page(monkeypatch, career):
+    with ExitStack() as stack, sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        except Error as exc:
+            if "executable doesn't exist" in str(exc).lower() and not os.getenv("CI"):
+                pytest.skip("Install Playwright Chromium to run the browser journey")
+            raise
+        if not os.getenv("TEST_BASE_URL"):
+            env = stack.enter_context(local_server())
+            monkeypatch.setenv("TEST_BASE_URL", env["TEST_BASE_URL"])
+        with desktop(browser, career) as page:
+            yield page
+        browser.close()
+
+
+def audit_screen(page, selector="#deskMain"):
+    results = Axe().run(page, context=selector)
+    failures = {v["id"]: [(node["target"], node["failureSummary"]) for node in v["nodes"][:3]]
+                for v in results.response["violations"]}
+    assert not failures, failures
 
 
 def record(page, application, ref):

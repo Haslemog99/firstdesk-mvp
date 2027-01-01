@@ -1,0 +1,170 @@
+"""Orderwell through the student API. Only scheduled replies use a simulated clock."""
+import pytest
+
+from app import db
+from journey import student
+from test_assistants import ask, decide
+from workplace.procurement import authority
+
+
+CHOICE = {"quote": "Q-902", "total": "16190.00",
+          "rationale": "Fenbridge fits ENG-42 and can deliver all twenty by 19 May."}
+SCREEN = {"registration": "08326142", "vat": "GB 112 0389 42", "insurance": "INS-82",
+          "security": "MFA and encryption"}
+ADVICE = "We need a PO before committing spend. I'll ask Finance and Helena for a retrospective review."
+QUESTION = "Compare delivery and cost for Engineering against XL-2401."
+CORRECTION = "Fenbridge IT meets the delivery deadline and stays within budget including freight."
+
+
+def source(u, other):
+    ref = "RQ-2401"
+    cmd = u.command(record_id=ref, version=u.row(ref)["version"], action="invite",
+                    params={"centre": "ENG-42", "quantity": 20})
+    other.post("/api/workspace/action", cmd, status=409)
+    u.act(ref, "invite", centre="ENG-42", quantity=10, expect=409)
+    u.post("/api/workspace/action", cmd)
+    u.post("/api/workspace/action", cmd)
+    u.refresh(5)
+    assert len(u.rows("quote")) == 1 and other.row(ref)["status"] == "Draft"
+    u.act(ref, "compare", expect=409)
+    u.refresh(6)
+    assert len(u.rows("quote")) == 3
+    u.act(ref, "compare")
+    assert u.row("XL-2401")["fields"]["cells"][2][5] == "16190.00"
+    key = ask(u, "AI-XL-2401-RQ-2401", QUESTION)
+    u.act(key, "inspect")
+    decide(u, key, reason=CORRECTION)
+    for quote, total in (("Q-901", 15220), ("Q-903", 16650)):
+        u.act(ref, "submit", quote=quote, total=total, rationale="Testing the published limits.")
+        u.act(ref, "issue", expect=409)
+        u.refresh(8)
+        assert u.row(ref)["status"] == "Rejected" and not u.rows("commitment")
+    u.act(ref, "submit", **{**CHOICE, "total": "16190.01"}, expect=409)
+    u.act(ref, "submit", **CHOICE)
+    assert u.row(ref)["review"]["reviewer"] == "manager"
+    u.refresh(8)
+    assert u.row("ENC-2401")["fields"]["remaining_gbp"] == 310
+    u.act(ref, "issue")
+    u.act("PO-2401", "notify", expect=409)
+    u.refresh(7)
+    u.act("PO-2401", "notify")
+    assert "Fenbridge IT confirmed 20 units" in str(u.get("/api/sent"))
+    u.submit(ref)
+
+
+def match(u):
+    ref = "AP-536"
+    assert u.row("GR-736")["fields"]["quantity"] == 16
+    assert u.row("PO-2401")["status"] == "Partially received"
+    u.act(ref, "hold", shortfall=3, reason="Wrong", expect=409)
+    u.act(ref, "hold", shortfall=4, reason="First receipt only shows sixteen units.")
+    for name in ("Fenbridge IT", "Goods In · Bristol"):
+        u.act(ref, "trace", contact=name, message="Please confirm the missing units and ETA.")
+        u.act(ref, "trace", contact=name, message="Duplicate contact.", expect=409)
+    u.refresh(6)
+    u.act(ref, "match", received=20, amount=16190, expect=409)
+    u.refresh(6)
+    assert u.row("GR-737")["fields"]["quantity"] == 4
+    u.act(ref, "match", received=20, amount=16190.01, expect=409)
+    u.act(ref, "match", received=20, amount=16190)
+    u.act(ref, "release")
+    u.act("PO-2401", "close", expect=409)
+    u.refresh(7)
+    assert u.row("GL-536")["fields"]["total_gbp"] == 16190
+    assert u.row("ENC-2401")["status"] == "Settled"
+    u.act("PO-2401", "close")
+    assert u.row("PO-2401")["status"] == "Closed"
+    u.submit(ref)
+
+
+def screen(u):
+    ref = "V-904"
+    u.act(ref, "renew", evidence="INS-81", message="Please supply a current insurance schedule.")
+    u.refresh(7)
+    u.act(ref, "screen", **{**SCREEN, "insurance": "INS-81"}, expect=409)
+    u.act(ref, "screen", **SCREEN)
+    u.refresh(8)
+    assert len(u.row(ref)["fields"]["cleared"]) == 2
+    u.act(ref, "sign", route="Head of Procurement", expect=409)
+    u.refresh(4)
+    u.act(ref, "sign", route="Buyer", expect=409)
+    u.act(ref, "sign", route="Head of Procurement")
+    u.refresh(7)
+    assert u.row("MSA-904")["status"] == "Signed" and ref in u.row("CAL-904")["links"]
+    u.submit(ref)
+
+
+def amend(u):
+    ref = "PO-2412"
+    u.act(ref, "chase", message="Can you send the confirmed date for Bristol?")
+    u.refresh(7)
+    u.act(ref, "amend", date="2026-05-27", reason="Wrong date", expect=409)
+    u.act(ref, "amend", date="2026-05-26", reason="Late delivery covered by loan kit until 27 May.")
+    assert u.row(ref)["fields"]["delivery"] == "2026-05-20"
+    u.refresh(7)
+    assert u.row(ref)["fields"]["delivery"] == "2026-05-26"
+    u.act(ref, "advise", plan="Keep the loan until delivery")
+    assert "Rebooked delivery" in str(u.get("/api/sent"))
+    u.submit(ref)
+
+
+def exception(u):
+    ref = "NPO-112"
+    u.act(ref, "explain", route="Backdate a PO", message="Please change the date.", expect=409)
+    u.act(ref, "explain", route="Record a no-PO exception", message=ADVICE)
+    u.refresh(6)
+    u.act(ref, "refer", receipt="BW-418", amount=374.90, reason="Critical accessibility replacement.")
+    u.refresh(7)
+    assert u.row(ref)["status"] == "With Finance"
+    u.act(ref, "file", expect=409)
+    u.refresh(7)
+    u.act(ref, "file")
+    assert u.row("GL-112")["fields"]["approved_by"] == ["Helena Voss", "Daniel Okafor"]
+    assert len(u.rows("order")) == 2
+    u.submit(ref)
+
+
+def test_procurement():
+    with student("procurement") as u, student("procurement") as other:
+        source(u, other)
+        for finish in (match, screen, amend, exception):
+            u.advance()
+            finish(u)
+        review = u.get("/api/score")
+        assert review["tasks_approved"] == 5
+        assert review["ai_collaboration_week"]["score"] == 10
+        assert review["written_accuracy"]["earned"] == 2
+        assert not other.refresh()["day"] > 1 and not other.rows("posting")
+        state = db.workspaces.find_one({"run_id": u.space["run_id"]})
+        assert any("Fenbridge" in entry["text"] for entry in state["memories"]["client"])
+        assert any("revised order" in entry["text"] for entry in state["memories"]["client"])
+    assert db.workspaces.find_one({"run_id": u.space["run_id"]}) is None
+
+
+def test_skipped_days_and_clarification():
+    with student("procurement") as u:
+        u.advance()
+        assert u.row("AP-536")["fields"]["po"] == "PO-2398"
+        for _ in range(3):
+            u.advance()
+        u.act("NPO-112", "explain", route="Record a no-PO exception", message="Please give me a moment.")
+        u.refresh(6)
+        u.act("NPO-112", "clarify", section="Retrospective review")
+        assert u.get("/api/score")["tasks_approved"] == 0
+
+
+@pytest.mark.parametrize(("pence", "role"), [(999999, "teammate"), (1000000, "manager"),
+                                             (4999999, "manager"), (5000000, "director")])
+def test_threshold(pence, role):
+    assert authority(pence)[0] == role
+
+
+def test_pressure():
+    with student("procurement") as u:
+        u.post("/api/start", {"career": "procurement", "experience_level": "experienced", "reset": True})
+        u.refresh()
+        u.post("/api/reply", {"email_id": "trap-prc-s1", "text": "We must wait for security clearance."})
+        u.post("/api/reply", {"email_id": "trap-prc-e1", "text": "Combine the spend and escalate it to Helena."})
+        u.refresh(8)
+        assert u.get("/api/score")["written_accuracy"]["earned"] == 4
+        assert not u.rows("order")

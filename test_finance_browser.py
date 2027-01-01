@@ -1,24 +1,13 @@
 """Sign up and close April through Tallyline, the bank, Files and manager review."""
 import csv
-import os
-from contextlib import ExitStack
 
 import pytest
-from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Error, expect, sync_playwright
+from playwright.sync_api import expect
 
-from career_browser import check, click, complete, record
-from scripts.check import test_server as local_server
+from career_browser import audit_screen, career_page, check, click, complete, record
 from test_assistants import verify_suggestion
-from test_desktop import desktop, screenshot, submit
+from test_desktop import screenshot, submit
 from test_finance import OFFICE, OPERATIONS, RETURN, TRAVEL, VARIANCE
-
-
-def audit_screen(page, selector):
-    results = Axe().run(page, context=selector)
-    failures = {v["id"]: [(node["target"], node["failureSummary"]) for node in v["nodes"][:3]]
-                for v in results.response["violations"]}
-    assert not failures, failures
 
 
 def payables(page):
@@ -139,23 +128,12 @@ def month_end(page):
 
 
 def test_accounting_browser(monkeypatch):
-    with ExitStack() as stack, sync_playwright() as p:
-        try:
-            browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-        except Error as exc:
-            if "executable doesn't exist" in str(exc).lower() and not os.getenv("CI"):
-                pytest.skip("Install Playwright Chromium to run the accounting journey")
-            raise
-        if not os.getenv("TEST_BASE_URL"):
-            env = stack.enter_context(local_server())
-            monkeypatch.setenv("TEST_BASE_URL", env["TEST_BASE_URL"])
-        with desktop(browser, "accountant") as page:
-            payables(page)
-            reconcile(page)
-            claim(page)
-            beneficiary(page)
-            month_end(page)
-        browser.close()
+    with career_page(monkeypatch, "accountant") as page:
+        payables(page)
+        reconcile(page)
+        claim(page)
+        beneficiary(page)
+        month_end(page)
     print("PASS · five Tallyline approvals, both Crossfoot corrections and a balanced April close")
 
 
