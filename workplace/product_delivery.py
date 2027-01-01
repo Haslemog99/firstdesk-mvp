@@ -446,8 +446,8 @@ CHARGE_CONTEXT = re.compile(
     r"across|against|between|beyond|off|out of|instead of|regardless of|and|or)\b")
 PAYMENT_PREDICATE = re.compile(
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
-    r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|opens?|loads?|appears?|"
-    r"remains?|stays?|shows?|responds?|fits?|renders?|passes?|disappears?|reach(?:es)?|returns?)\b")
+    r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|go through|opens?|loads?|appears?|"
+    r"remains?|stays?|shows?|responds?|fits?|renders?|pass(?:es)?|disappears?|reach(?:es)?|returns?)\b")
 
 
 def remove_charge_safeguard(match):
