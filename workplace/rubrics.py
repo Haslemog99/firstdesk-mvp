@@ -948,10 +948,11 @@ DECLINED_ACTION = re.compile(
 CHECK_ACTION = re.compile(
     r"\b(?:run|do|wait for|perform|request|get|open|raise|create|submit|use|require|wait on)\s+"
     r"(?:(?:a|the|passing|independent) )?(?:qa|tests?|testing|checks?|review|pr|pull request|ci|approval)\b")
+QA_CHECK = r"(?:qa(?: checks?| tests?| testing)?|regression (?:checks?|tests?|testing)|acceptance tests?)"
 QA_CONFIRMED = re.compile(
-    r"\b(?:qa|(?:regression )?tests?|testing|checks?|validation|verification) "
+    rf"\b{QA_CHECK} "
     r"(?:(?:is|are|has|have|has been|have been) )?(?:pass(?:es|ed)?|green|successful|signed off|approved)\b|"
-    r"\b(?:pass(?:es|ed|ing)? (?:the )?(?:qa|tests?|testing|validation)|qa sign[ -]?off)\b|"
+    rf"\b(?:pass(?:es|ed|ing)? (?:the )?{QA_CHECK}|qa sign[ -]?off)\b|"
     r"\bqa (?:has )?(?:signs? off|signed off|approves?|approved)\b|"
     r"\bqa (?:has )?(?:verif(?:y|ies|ied)|validat(?:e[sd]?)|confirms?|confirmed) "
     r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)|it works)\b|"
