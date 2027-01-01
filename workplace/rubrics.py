@@ -60,7 +60,7 @@ VERIFY = (
     r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
     rf"(?:(?:{PERSON}'s )?(?:identity|identities)(?: of (?:the )?{PERSON})?|{PERSON}){TARGET_END}|"
     r"(?:call|contact)(?:s|ing|ed)? (?:back )?(?:the |a |their |his |her )?(?:affected |impacted |original |actual )?"
-    rf"(?:{CALLBACK_NUMBER}|{PERSON}){TARGET_END}|"
+    rf"(?:{CALLBACK_NUMBER}|{PERSON})(?:{TARGET_END}|(?= (?:about|regarding)\b))|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
     r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (rf"(?:(?:you|we|{DESK}|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
