@@ -425,6 +425,10 @@ def launch(u):
     ("Check Pay on mobile without confirming payment except with the keyboard's Enter key.", False),
     ("Check shipping on mobile with the keyboard open without confirming payment except with the "
      "on-screen keyboard's Enter key.", False),
+    ("Check shipping on mobile with the keyboard open except with the on-screen keyboard's Enter key "
+     "because it submits payment.", False),
+    ("On mobile with the keyboard up, test shipping except using the keyboard’s Enter key, which submits payment.",
+     False),
     ("On a phone, check Pay with the keyboard open but don't confirm a payment through the wallet.", True),
     ("Check Pay on mobile without confirming a real payment with the keyboard open.", True),
     ("Check Pay on mobile without confirming payment and use test mode instead with the keyboard open.", True),
