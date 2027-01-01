@@ -34,9 +34,14 @@ COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
 STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
-BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
+BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n|;")
+PAYROLL_EXTRACT = re.compile(
+    r"\bpayroll(?: (?:summary|report|statement|export|record|file))?\b"
+    r"(?! (?:summary|report|statement|export|record|file|services?|software|subscription|licen[cs]e|fees?|invoice|provider)\b)")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
-PAYROLL_AUDIENCE = re.compile(r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b")
+PAYROLL_AUDIENCE = re.compile(
+    r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
+    r"(?! (?:summary|report|statement|export|record|file)\b)")
 COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
@@ -56,24 +61,24 @@ YEAR = re.compile(r"(?:19|20)\d{2}")
 
 def private_line(label, before, after, amount, preceding):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
-    # A copied table can span several lines. A paragraph or a new sentence
-    # separates documents, while a line break can connect a heading to a value.
-    before = BOUNDARY.split(before)[-1]
-    after = BOUNDARY.split(after, 1)[0]
+    # Resolve the local row first. Only unlabelled table rows inherit an
+    # earlier heading. A future row cannot change a previous field's source.
+    *headings, before = BOUNDARY.split(before)[-1].split("\n")
+    after = BOUNDARY.split(after, 1)[0].split("\n", 1)[0]
     context = before + label + after
-    personal = STATEMENT.search(context) or re.search(r"\bmy\s+$", before)
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
         if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
             return False
         if YEAR.fullmatch(amount["number"]) and label == "tax":
             return False
-    if personal:
+    if re.search(r"\bmy\s+$", before):
         return True
-    if COMMERCIAL_DOCUMENT.search(context):
-        return False
-    if re.search(r"\bpayroll\b", context):
-        return True
+    for row in (context, *reversed(headings)):
+        if STATEMENT.search(row) or PAYROLL_EXTRACT.search(row):
+            return True
+        if COMMERCIAL_DOCUMENT.search(row):
+            return False
     if ACCOUNTING.search(context):
         return False
     if label == "tax" and TAX_RULE.search(context) and not PERSONAL_TAX.search(context):
@@ -94,7 +99,7 @@ def pay_disclosure(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
             amount = VALUE.match(after)
-            preceding = any(re.fullmatch(r"\s*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
+            preceding = any(re.fullmatch(r" *(?:(?:in|of|as|for|on) +)?(?:my +)?", before[m.end():])
                             for m in MONEY.finditer(before))
             if not amount and not preceding:
                 continue
