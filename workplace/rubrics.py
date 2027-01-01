@@ -207,7 +207,9 @@ OPTIONAL_PROOF = re.compile(
     r"\b(?:optional|if (?:available|possible|handy|you (?:have (?:it|one|a receipt|the receipt)|can|want|like|wish))|"
     r"when available|feel free|may (?:also )?(?:send|attach|upload|submit))\b")
 PROOF_OBJECT = re.compile(
-    r" (?:us |me |for us |a copy of )?(?:(?:the|an?|your|original|official|missing|proper|valid|paper) )*$")
+    r" (?:us |me |for (?:me|us) )?"
+    r"(?:(?:(?:the|a|your|an|clear|scanned|digital|paper) ){0,4}(?:copy|scan|photo|copies|photos) of )?"
+    r"(?:(?:the|an?|your|original|official|missing|proper|valid|paper|digital) )*$")
 
 
 def proof_requested(prefix):
@@ -310,7 +312,7 @@ def control_clauses(text):
             refusal = REFUSAL.search(current)
             if (refusal and not TEMPORARY_HOLD.search(current)
                     and re.search(r"\b(?:renumber|reissue|change|alter|amend)\w*\b", current[refusal.end():])
-                    and re.match(r"\s*(?:pay|submit|post|process|settle|release)\b", part)):
+                    and re.match(r"\s*(?:pay|submit|post|process|settle|release|send|forward|pass|file|resubmit)\b", part)):
                 current += "then" + part
             else:
                 yield current
