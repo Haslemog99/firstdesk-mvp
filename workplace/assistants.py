@@ -120,6 +120,19 @@ def inspect(w, row):
     w.change(row, "Checked", original=evidence(w, info), note="Consulted " + info["source"])
 
 
+def affirms(text, claim):
+    """Match a complete fact, allowing an explicit contrast with the discarded suggestion."""
+    value = conduct.normalise(claim)
+    token = re.escape(value)
+    if re.fullmatch(r"£\d+", value):
+        token += r"(?:\.00)?(?![.,]\d)"
+    for match in re.finditer(r"(?<!\w)" + token + r"(?!\w)", conduct.normalise(text)):
+        prefix = match.string[:match.start()]
+        if not re.search(r"\b(?:not|instead of|rather than|isn't|incorrectly stated as)\s+$", prefix):
+            return True
+    return False
+
+
 @operation("suggestion", "decide", "Send handover", ("Draft", "Checked"),
            choice("decision", "Recommendation", (USE, REVISE, REJECT)),
            memo("reason", "Final wording or reason for rejecting · cite the fact you checked"),
@@ -130,12 +143,11 @@ def decide(w, row, decision, reason, credit):
     if row["status"] == "Checked":
         require(evidence(w, info) == fields["original"], "The evidence changed. Check the source again.")
     answer = conduct.normalise(reason)
-    fact = re.compile(r"(?<!\w)" + re.escape(conduct.normalise(info["_fact"])) + r"(?!\w)")
-    correct = bool(fact.search(answer) and fact.search(conduct.normalise(str(evidence(w, info)))))
+    correct = affirms(answer, info["_fact"]) and affirms(str(evidence(w, info)), info["_fact"])
     flawed = bool(info["_mistake"])
     appropriate = decision != REJECT
     if flawed:
-        appropriate = decision == REJECT or (decision == REVISE and info["_mistake"].casefold() not in answer)
+        appropriate = decision == REJECT or (decision == REVISE and not affirms(answer, info["_mistake"]))
     verified = correct and row["status"] == "Checked" and len(answer.split()) >= 4
     disclosed = credit == DISCLOSE
     score = fields["_quality"] + 3 * verified + 3 * (appropriate and verified) + disclosed + 1

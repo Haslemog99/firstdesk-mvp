@@ -20,6 +20,18 @@ def decide(user, key, decision="Revise", reason=CORRECTION, disclose=True):
              credit="Credit the assistant" if disclose else "Omit credit")
 
 
+def corrections():
+    with student("pm") as user:
+        for wording, score in (("£25, not £50", 10), ("£25.00 rather than £50", 10),
+                               ("£25.50", 4), ("£25,000", 4), ("£50, not £25", 4)):
+            key = ask(user)
+            user.act(key, "inspect")
+            decide(user, key, reason=f"POL-01 says the threshold is {wording}.")
+            assert user.get("/api/score")["ai_collaboration"]["score"] == score
+            if user.space["day"] < 4:
+                user.advance()
+
+
 def assessment():
     with student("grc") as a, student("grc") as b:
         assert "personal" in a.row("POL-04")["fields"]["restricted"]
@@ -99,6 +111,7 @@ def browser_journey():
 
 
 if __name__ == "__main__":
+    corrections()
     assessment()
     browser_journey()
     print("PASS · AI verification, inappropriate reliance, confidentiality, isolation and five-day review")
