@@ -125,9 +125,11 @@ def private_line(label, before, after, amount, preceding):
         context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
-        if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
+        # Exclude numeric dates and fiscal years, but retain recurring
+        # amounts such as "270/month" for the normal source checks.
+        if re.match(r"\s*(?:days?\b|payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
             return False
-        if YEAR.fullmatch(amount["number"]) and label == "tax":
+        if YEAR.fullmatch(amount["number"]) and label == "tax" and not suffix.lstrip().startswith("/"):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
