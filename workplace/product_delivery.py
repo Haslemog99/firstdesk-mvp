@@ -324,13 +324,17 @@ def close(w, row, rate, prevention, summary):
     w.finish(row, "Paused the pilot with approval, confirmed recovery, notified Support and Marketing and filed GR-75.")
 
 
-MOBILE_DEVICE = r"\b(?:mobile|phones?|small screens?|small viewports?)\b"
+MOBILE_DEVICE = r"\b(?:mobile(?! (?:data|networks?|signals?|connections?)\b)|phones?|small screens?|small viewports?)\b"
 MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION = (r"\b(?:exclude|excluding|skip|avoid|never|don't|not|won't|no|except|without|omit|rule out)\s+"
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
+ORIENTATION = r"(?:landscape|portrait)(?: (?:mode|orientation))?"
+ORIENTATION_EXCLUSION = re.compile(
+    rf"{EXCLUSION}(?:{MOBILE_TEST} (?:on )?)?"
+    rf"(?:{MOBILE_DEVICE} (?:in|using|rotated to) {ORIENTATION}|{ORIENTATION} {MOBILE_DEVICE})\b")
 DEVICE_RESTRICTION = rf"(?:do )?{EXCLUSION}(?:{MOBILE_TEST} (?:on )?)?{MOBILE_DEVICE}"
 # A skipped flow governs all its steps. Skipping a single action only
 # affects that action, so a later test can still set up its own device.
@@ -392,4 +396,6 @@ def mobile_check(summary):
     lesson = summary.casefold().replace("’", "'")
     # Keep a heading with its answer, preserving boundaries between independent plans.
     lesson = re.sub(r":\s+", ": ", lesson)
+    # A narrower exception neither supplies phone coverage nor excludes all phones.
+    lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
     return any(checks_mobile_payment(plan) for plan in PLAN_BOUNDARY.split(lesson))
