@@ -339,7 +339,8 @@ ORIENTATION = r"(?:landscape|portrait)(?: (?:mode|orientation))?"
 ORIENTATION_EXCLUSION = re.compile(
     rf"{DEVICE_PREFIX}"
     rf"(?:{MOBILE_DEVICE} (?:in|using|rotated to) {ORIENTATION}|{ORIENTATION} {MOBILE_DEVICE})\b")
-DEVICE_RESTRICTION = rf"(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_DEVICE}"
+DESKTOP_ONLY = r"\b(?:desktop[ -]only|only (?:on )?desktop)\b"
+DEVICE_RESTRICTION = rf"(?:{DESKTOP_ONLY}|(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_DEVICE})"
 SKIPPED_MOBILE_CHECK = re.compile(rf"{EXCLUSION}{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}")
 # A skipped flow governs all its steps. Skipping a single action only
 # affects that action, so a later test can still set up its own device.
@@ -394,7 +395,7 @@ EXCLUDED_TEST = re.compile(
     r"\b(?:skip|omit|avoid|exclude)(?::| (?:the following|these|all|both|desktop)\b)|"
     rf"{EXCLUSION}keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b)|"
     rf"{EXCLUSION}{OPEN_KEYBOARD_ACTION}|"
-    r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
+    r"\b(?:not open|never open)\b")
 # Testing both states includes the open state. Waiting for a dismissal
 # before the next step is a change of state instead.
 KEYBOARD_CHANGE = re.compile(
