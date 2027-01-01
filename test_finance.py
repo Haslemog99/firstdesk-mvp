@@ -365,6 +365,9 @@ def test_claim_request_scope():
     assert rubrics.evaluate("claim", intro + note)[0] == 2
     note = "please submit an itemised receipt or a bank statement to confirm the payment amount."
     assert rubrics.evaluate("claim", intro + note)[0] == 0
+    for note in ("Send a payment confirmation or a bank statement to verify the date.",
+                 "A bank statement is fine for the payment date."):
+        assert rubrics.evaluate("claim", intro + "please attach an itemised receipt. " + note)[0] == 2
 
 
 def test_claim_limit():
