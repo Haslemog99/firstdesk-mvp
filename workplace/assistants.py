@@ -36,7 +36,7 @@ COMPENSATION = re.compile(
 STATEMENT = re.compile(r"\b(?:pay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)|p45|p60|w-?2)\b")
 BLANK_STATEMENT = re.compile(r"\b(?:blank|unfilled|empty|sample|specimen|dummy) (?:form )?" + STATEMENT.pattern)
 HEADING = re.compile(r"\b(?:heading|header|column title|field name|label)\b")
-BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
+BOUNDARY = re.compile(r"(?<!approx)(?<!\b[a-z]\.[a-z])\.(?=\s)|[!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
 PAYROLL_PRODUCT = re.compile(

@@ -57,6 +57,7 @@ def assessment():
                  "Explain National Insurance 2023/24: 12 monthly contributions to date",
                  "Explain payslip deductions 12 pay periods to date",
                  "Compare payslip (2022) and (2023)", "Compare payroll (2022) vs. (2023)",
+                 "Compare U.K. payroll refunds (2022) and (2023)",
                  "Explain National Insurance for (2025) and (2026).",
                  "Explain payroll adjustments (2023/24) using public guidance",
                  "Explain PAYE refunds in (2022) and (2023)",
