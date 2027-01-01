@@ -1,4 +1,4 @@
-import {button, metrics, section, table} from './ui.js';
+import {button, empty, metrics, section, table} from './ui.js';
 
 const gbp = new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'});
 const money = amount => gbp.format(amount);
@@ -8,6 +8,7 @@ const link = (desk, row) => button(row.id, () => desk.openRecord(row.id), 'desk-
 
 function overview(desk) {
   const [request] = items(desk, 'requisition');
+  if (!request) return empty('No requisition available', 'Refresh Orderwell or ask your manager for a purchasing brief.');
   const [commitment] = items(desk, 'commitment');
   return metrics([['Engineering', request.fields.cost_centre], ['Budget', money(request.fields.budget_gbp)],
     ['Quotes in', items(desk, 'quote').length], ['Available', money(commitment?.fields.remaining_gbp ?? request.fields.budget_gbp)]]);
@@ -26,6 +27,7 @@ function comparison(desk, row) {
 function matching(desk, row) {
   if (row.kind !== 'payable') return null;
   const order = items(desk, 'order').find(po => po.id === row.fields.po);
+  if (!order) return empty('Purchase order unavailable', 'Keep the invoice on hold and ask Finance for the matching order.');
   const receipts = items(desk, 'goods').filter(r => row.links.includes(r.id));
   return section('Three-way match', table(['Source', 'Reference', 'Units', 'Delivered total'],
     [['Purchase order', link(desk, order), order.fields.quantity, amount(order)],

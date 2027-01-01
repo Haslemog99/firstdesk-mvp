@@ -1,5 +1,7 @@
 """Orderwell. Buyers source and reconcile. Budget owners and AP sign off."""
-from tool_dispatch import Input, choice, memo, operation, require
+import re
+
+from tool_dispatch import ActionError, Input, choice, memo, operation, require
 from . import assistants, intents, rubrics
 from .engine import on
 from .finance import pence
@@ -315,7 +317,10 @@ def post_payment(w, row):
 
 @operation("order", "close", "Close purchase order", ("Paid",))
 def close_order(w, row):
-    bill, = w.linked(row, "payable")
+    invoices = [item for item in w.rows("payable") if item["id"] in row["links"]]
+    require(len(invoices) == 1 and invoices[0]["fields"].get("po") == row["id"],
+            "Closing needs one matching invoice. Ask Finance to check the order links.")
+    bill = invoices[0]
     require(bill["status"] == "Paid" and reconciled(w, bill), "Finance must confirm the matched payment.")
     w.change(row, "Closed")
     w.finish(bill, f"Both receipts matched {row['id']}. {row['fields']['authorised_by']} released the payment.")
@@ -344,10 +349,35 @@ def onboarding(w):
                         surface=vendor["id"], brief=("check", "legal", "insurance"))
 
 
+class EvidenceReference(Input):
+    def parse(self, value, workspace, row):
+        if isinstance(value, str):
+            value = re.sub(r"^([A-Z]+)[\s-]*(\d+)$", r"\1-\2", value.strip().upper())
+        return super().parse(value, workspace, row)
+
+
+def diligence(w, row, check, passed, advice):
+    """Grade the first submission of each check without saving copied identifiers."""
+    key = f"{row['id']}:{check}"
+    entries = w.state.setdefault("rubrics", {})
+    if key not in entries:
+        outcome = "Verified" if passed else "Returned"
+        entries[key] = {"day": w.day, "record": row["id"], "score": 2 if passed else 0,
+                        "quote": f"{check} · {outcome}", "dangerous": False,
+                        "advice": "Evidence matched the supplier file." if passed else advice}
+        w.log("evidence.checked", f"{check} · {outcome}", row)
+    if not passed:
+        return ActionError(advice)
+
+
 @operation("vendor", "renew", "Request replacement", ("Due diligence",),
-           choice("evidence", "Expired evidence", tuple(PACK)), memo("message", "Message to supplier"))
+           EvidenceReference("evidence", "Expired evidence", "select", tuple(PACK)),
+           memo("message", "Message to supplier"))
 def renew(w, row, evidence, message):
-    require(evidence == "INS-81", "Check the coverage dates in Files.")
+    rejection = diligence(w, row, "Renewal", evidence == "INS-81",
+                          "Check the cover end date against the proposed start before requesting a replacement.")
+    if rejection:
+        return rejection
     send(w, row, row["title"], "Renewal required", message)
     w.change(row, "Awaiting renewal")
     w.later(6, "vendor.renewed", row, actor=row["title"])
@@ -363,13 +393,18 @@ def renewal(w, row, data):
 
 @operation("vendor", "screen", "Submit for screening", ("Evidence received",),
            Input("registration", "Company number"), Input("vat", "UK VAT number"),
-           choice("insurance", "Insurance schedule", ("INS-81", "INS-82")),
+           EvidenceReference("insurance", "Insurance schedule", "select", ("INS-81", "INS-82")),
            choice("security", "Access safeguard", ("Password only", "MFA and encryption", "Unrestricted access")))
 def screen(w, row, registration, vat, insurance, security):
-    require(registration == "08326142" and "".join(vat.upper().split()) == "GB112038942",
-            "Match the registration and VAT identifiers to the supplier's certificates.")
-    require(insurance == "INS-82" and security == "MFA and encryption",
-            "Supply the current insurance record and check SEC-82.")
+    registration = re.sub(r"[\s-]", "", registration.upper()).removeprefix("SC")
+    vat = re.sub(r"[\s-]", "", vat.upper())
+    identifiers = registration == "08326142" and vat == "GB112038942"
+    current = insurance == "INS-82" and security == "MFA and encryption"
+    advice = ("Supply the current insurance record and check SEC-82." if identifiers else
+              "Match the registration and VAT identifiers to the supplier's certificates.")
+    rejection = diligence(w, row, "Screening", identifiers and current, advice)
+    if rejection:
+        return rejection
     w.change(row, "Screening", registration=registration, vat=vat, insurance=insurance, safeguard=security)
     for i, (team, (reviewer, _)) in enumerate(CONTROLS.items()):
         check = w.add("clearance", "DD-" + team.upper(), team + " · Ringstead", "Checking", reviewer,

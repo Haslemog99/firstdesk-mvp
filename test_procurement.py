@@ -50,6 +50,7 @@ def source(u, other):
     u.refresh(8)
     assert u.row("ENC-2401")["fields"]["remaining_gbp"] == 310
     u.act(ref, "issue")
+    u.act("PO-2401", "close", expect=409)
     u.act("PO-2401", "notify", expect=409)
     u.refresh(7)
     u.act("PO-2401", "notify")
@@ -139,12 +140,27 @@ def test_procurement():
         review = u.get("/api/score")
         assert review["tasks_approved"] == 5
         assert review["ai_collaboration_week"]["score"] == 10
-        assert review["written_accuracy"]["earned"] == 2
+        assert review["written_accuracy"]["earned"] == 4
+        assert review["written_accuracy"]["possible"] == 6
         assert not other.refresh()["day"] > 1 and not other.rows("posting")
         state = db.workspaces.find_one({"run_id": u.space["run_id"]})
         assert any("Fenbridge" in entry["text"] for entry in state["memories"]["client"])
         assert any("revised order" in entry["text"] for entry in state["memories"]["client"])
     assert db.workspaces.find_one({"run_id": u.space["run_id"]}) is None
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_inconsistent_paid_order_returns_a_recoverable_error(count):
+    with student("procurement") as u:
+        u.advance()
+        links = ["AP-536", "AP-537"][:count]
+        invoice = {**u.row("AP-536"), "id": "AP-537"}
+        db.workspaces.update_one({"run_id": u.space["run_id"]}, {"$set": {
+            "records.PO-2398.status": "Paid", "records.PO-2398.links": links,
+            "records.AP-537": invoice}})
+        u.refresh()
+        assert "one matching invoice" in str(u.act("PO-2398", "close", expect=409))
+        assert u.refresh()["day"] == 2 and u.row("PO-2398")["status"] == "Paid"
 
 
 def test_skipped_days_and_clarification():
@@ -162,6 +178,32 @@ def test_skipped_days_and_clarification():
         assert u.get("/api/score")["written_accuracy"]["earned"] == 0
         u.act("NPO-112", "clarify", section="Retrospective review")
         assert u.get("/api/score")["tasks_approved"] == 0
+
+
+def test_diligence_preserves_first_attempt_and_allows_formatting():
+    with student("procurement") as u:
+        u.advance()
+        u.advance()
+        ref = "V-904"
+        message = "Please send the current schedule for approval."
+        for _ in range(2):
+            u.act(ref, "renew", evidence="REG-82", message=message, expect=409)
+        assert message not in str(u.get("/api/sent"))
+        assert u.get("/api/score")["written_accuracy"]["possible"] == 2
+        u.act(ref, "renew", evidence="ins 81", message=message)
+        u.refresh(7)
+        for invalid in ({"registration": "08326143"}, {"vat": "GB 112 0389 43"}, {"security": "Password only"}):
+            u.act(ref, "screen", **{**SCREEN, **invalid}, expect=409)
+        assert not u.rows("clearance")
+        u.act(ref, "screen", registration="sc 0832 6142", vat="gb112-0389-42",
+              insurance="ins82", security=SCREEN["security"])
+        assert u.row(ref)["fields"]["registration"] == SCREEN["registration"]
+        assert u.row(ref)["fields"]["vat"] == "GB112038942"
+        assert len(u.rows("clearance")) == 3
+        review = u.get("/api/score")["written_accuracy"]
+        assert review["earned"] == 0 and review["possible"] == 4
+        assert "08326143" not in str(review) and not review["unsafe"]
+        assert sum(e["topic"] == "evidence.checked" for e in u.space["events"]) == 2
 
 
 def test_preserve_purchase_date():
