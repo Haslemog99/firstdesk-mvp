@@ -86,7 +86,8 @@ def isolation():
         a.refresh(26)
         assert a.row("VUL-017")["status"] == "Detected"
         assert not any("VUL-017" in t["links"] for t in a.rows("service"))
-        a.act("VUL-017", "patch", asset="LAB-07", message="Please install version 14.2 on LAB-07.")
+        a.act("VUL-017", "patch", asset="LAB-07",
+              message="I’d like you to install version 14.2 on LAB-07. After the update, let me know.")
         a.act("VUL-017", "rescan", expect=409)
         a.refresh(25)
         a.act("VUL-017", "rescan")

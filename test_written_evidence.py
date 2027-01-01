@@ -27,6 +27,9 @@ def language():
     assert rubrics.evaluate("phishing", "Don't click. Use the reporting button.")[0] == 2
     for topic, answer in (
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
+        ("patch", "Please install version 14.2 on LAB-07. After the update, let me know."),
+        ("patch", "I’d like you to install version 14.2 on LAB-07."),
+        ("patch", "After the patch, confirm the result. Please apply viewer version 14.2."),
         ("restore", "Do not restore access until you verify the user's identity."),
         ("restore", "Do not restore access before you verify the user’s identity."),
         ("restore", "Never unlock the account before checking the user’s identity."),
