@@ -294,6 +294,9 @@ def assessment():
                     "PAYE withheld:\n1. This was taken in April.\n\nMore questions\n2. Explain the deadline.",
                     "PAYE deducted:\n270. Amount charged\n271. No tax credit",
                     "PAYE deducted:\n25. Why was this taken?\nNext section\n26. How do tax codes work?",
+                    "PAYE withheld:\n25. Explain how this is calculated",
+                    "PAYE withheld:\n10. Explain this heading.",
+                    "PAYE withheld:\n2. Explain this field on my payslip with the value shown.",
                     "Tax withheld on your wages below the personal allowance:\n25. Explain this amount.",
                     "PAYE deducted from my wages:\n1. Why is it so low?",
                     "Tax withheld on your wages below the personal allowance of £12,570: £25.",
@@ -524,6 +527,7 @@ def payroll():
         assert user.row(key)["fields"]["handover"] == "[detail withheld]"
         assert "£270" not in str(user.space["messages"])
         for example in ("My net pay 2022 to 2023", "My payslip tax for 2023/24: £270",
+                        "PAYE withheld:\n25. Explain how this is calculated",
                         "PAYE deducted:\n270. Why was this taken?\nOther questions\n271. Explain this heading.",
                         "PAYE (£270)", "PAYE — £270", "My payslip tax 2023/24: 2022",
                         "My salary 9000 year to date", "My payslip deductions 440 month to date", "Tax: (2023)"):

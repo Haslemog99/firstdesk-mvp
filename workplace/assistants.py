@@ -392,13 +392,14 @@ def instruction_marker(after, amount, continuation):
         return False
     if consecutive_question(suffix, int(number), marker[1]):
         return True
-    # An isolated ordinal is ambiguous. Exempt only a short instruction
-    # about a field or calculation, keeping possible pay figures private.
-    return bool(re.match(
+    # A period after a two-digit whole deduction is also sentence
+    # punctuation. Require list structure for these values. Only a
+    # short, standalone field instruction can be a lone single digit.
+    return len(number) == 1 and bool(re.fullmatch(
         r"\.[ \t]+(?:explain|describe|define|summari[sz]e|list|compare|outline|draft|write|"
         r"translate|clarify|identify|show|give)[ \t]+(?:me |us )?(?:(?:this|the|that|a|these|those) )?"
-        r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)\b",
-        suffix))
+        r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)[.?!]?",
+        suffix.rstrip()))
 
 
 def pay_disclosure(text):
