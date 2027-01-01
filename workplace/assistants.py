@@ -81,7 +81,7 @@ DEDUCTED_VALUE = re.compile(
     r"\s*(?:, *|[-–—] *)?(?:(?:which|that) )?"
     r"(?:(?:(?:my|our|your|the|their|his|her) )?(?:employer|company|payroll|firm|they|we|i) )?"
     r"(?:(?:was|is|has|have|had|been|being|already|also|actually|directly) )*"
-    r"(?:withheld|deducted|taken|took|paid)\b"
+    r"(?P<verb>withheld|deducted|taken|took|paid)\b"
     r"(?! (?:(?:the|a|my|our|their|your|too|more|less|some|no|income|additional) )*"
     r"(?:tax|paye|national insurance|contributions?|deductions?|it|an amount|money)\b| [£$€]|"
     r" \d+(?!\d| (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|times?)\b))")
@@ -283,11 +283,14 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             # how PAYE is deducted does not turn a year into an amount.
             pay = PAY_SOURCE.match(suffix.lstrip())
             document = BLANK_STATEMENT.sub("", row)
-            if HEADING.search(before) and not DEDUCTED_VALUE.match(suffix):
-                return False
-            return bool(DEDUCTED_VALUE.match(suffix) or pay and (
-                pay["link"] == "from" or STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
-                or PERSONAL_TAX.search(document) or TAX_OWNER.search(document)))
+            personal = (STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
+                        or PERSONAL_TAX.search(document) or TAX_OWNER.search(document))
+            deduction = DEDUCTED_VALUE.match(suffix)
+            if deduction:
+                # An annual liability may be paid late. Withholding and
+                # deductions identify a payroll value even without an owner.
+                return deduction["verb"] != "paid" or bool(personal)
+            return bool(pay and not HEADING.search(before) and (pay["link"] == "from" or personal))
     if re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
