@@ -56,7 +56,8 @@ PERSONAL_TAX = re.compile(
     rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
     rf"take[ -]home|(?:from|on|against) (?:the |this |a )?(?:sales )?{PAY_COMPONENT}(?! invoice))\b")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
-TRANSACTION_TAX = re.compile(rf"(?:{SALES_TAX_PREFIX}|\buse[ -])tax\b")
+TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
+COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|compared to|and)\b")
 COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
 TRANSACTION = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?)\b")
 TAX_PAYER = re.compile(
@@ -115,7 +116,15 @@ def private_line(label, before, after, amount, preceding):
         # for net and gross totals on the same statement. "Use" can be a verb.
         if re.search(SALES_TAX_PREFIX + r"\Z", before):
             return False
-        if re.search(r"\buse[ -]\Z", before) and not (PAY_DOCUMENT.search(context) or PERSONAL_TAX.search(context)):
+        if re.search(r"\buse[ -]\Z", before):
+            # 'Use tax' alone is ambiguous. Inspect the source attached to
+            # this amount, then its heading, without importing the other side
+            # of a comparison. It never establishes the source of later rows.
+            side = COMPARISON_SIDE.split(before)[-1] + label + COMPARISON_SIDE.split(after, 1)[0]
+            for source in (side, *reversed(headings)):
+                origin = pay_context(source, label)
+                if origin is not None:
+                    return origin
             return False
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
