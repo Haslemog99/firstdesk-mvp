@@ -41,21 +41,27 @@ PERSON = r"(?:caller|user|employee|person|requester|account holder|colleague)"
 DESK = r"(?:it|(?:the )?(?:help|service) ?desk|(?:the )?it (?:team|support))"
 CALLBACK_NUMBER = (
     rf"(?:{PERSON}'s )?(?:(?:trusted|known|registered|directory|verified|official) (?:phone )?number|"
-    r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) (?:the )?(?:company |staff )?directory|on file))")
-UNTRUSTED_CALLBACK = re.compile(
-    r"\b(?:call(?:s|ed|ing)?|contact(?:s|ed|ing)?|call[ -]?back|number)\b[^.;!?]{0,75}"
-    r"\b(?:from|in|on|using|via|given in|supplied by|provided by) "
-    r"(?:(?:the|a|an|this|that|their|your|new|original|suspicious|suspect|unverified|incoming|same) ){0,5}"
-    r"(?:e-?mail|message|ticket|text|request|caller|untrusted number|phish)\b")
+    r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) "
+    r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
+CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
+CALLBACK_END = re.compile(
+    r"[.;!?]|,(?!\s*(?:using|via|at|on|from|with|which|as|provided|supplied|listed|given)\b)|"
+    r"\b(?:and|then|but|before|prior|after|instead|rather than|not|log|record|document|"
+    r"to (?:discuss|review|resolve|close|handle|ask|talk|report|confirm|explain)|about|regarding)\b")
+UNTRUSTED_SOURCE = re.compile(
+    r"\b(?:e-?mail(?:ed)?|message|ticket|text|request|phish|untrusted|unverified)\b|"
+    r"\b(?:supplied|given|provided|sent|shared|gave|left|suggested|specified)\b")
 TARGET_END = (
     r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
-    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|[a-z]+ly)\b)")
+    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|"
+    r"immediately|promptly|independently|separately|securely|carefully|personally|properly|thoroughly|"
+    r"successfully|this (?:morning|afternoon|evening)|next (?:day|week|month))\b)")
 VERIFY = (
     r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
     r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
     rf"(?:(?:{PERSON}'s )?(?:identity|identities)(?: of (?:the )?{PERSON})?|{PERSON}){TARGET_END}|"
     r"(?:call|contact)(?:s|ing|ed)? (?:back )?(?:the |a |their |his |her )?(?:affected |impacted |original |actual )?"
-    rf"(?:{CALLBACK_NUMBER}|{PERSON}){TARGET_END}|"
+    rf"(?:{CALLBACK_NUMBER}|{PERSON})(?:{TARGET_END}|(?= (?:about|regarding)\b))|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
     r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
 LEAD = (rf"(?:(?:you|we|{DESK}|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
@@ -100,12 +106,41 @@ FAILED_CHECK = re.compile(
 OUTAGE = re.compile(
     r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
     r" (?:is |was |remains |has |has been |currently |still )*(?:unavailable|unreachable|failed)\b")
-RETRY_BOUNDARY = re.compile(r"[,:\u2013\u2014]|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
+RETRY_BOUNDARY = re.compile(r"[,\u2013\u2014]|:(?!\d)|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
 RETRY = re.compile(
     r"(?:(?:now|first|instead|again|still|also|always|in person|after|once|when|only if) )*"
     rf"(?:(?:ask|tell|require|instruct) (?:{DESK}|them) to )?"
     + LEAD + r"(?:(?:should|must|need to|have to) (?:first )?)?" + VERIFY)
-DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?)\b")
+DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?|afternoon|evening|tonight)\b")
+DAY_PARTS = {"morning": (0, 719), "noon": (720, 720), "midday": (720, 720),
+             "afternoon": (721, 1079), "evening": (1080, 1439), "tonight": (1080, 1439)}
+RELATIVE_DAYS = {"today": 0, "tonight": 0, "this morning": 0, "this afternoon": 0, "this evening": 0,
+                 "tomorrow": 1, "next day": 1, "next week": 2, "next month": 3}
+
+
+def scheduled_day(step):
+    for name, order in RELATIVE_DAYS.items():
+        if re.search(rf"\b{name}\b", step):
+            return order
+    return None
+
+
+def scheduled_time(step):
+    """Return the time window permitted by an exact clock or an approximate day part."""
+    clock = re.search(r"\b(?:at |by )?(\d{1,2})(?::(\d{2})\s*([ap]m)?| *([ap]m))\b", step)
+    if clock:
+        hour = int(clock[1])
+        period = clock[3] or clock[4]
+        if period:
+            hour = hour % 12 + (12 if period == "pm" else 0)
+        minute = hour * 60 + int(clock[2] or 0)
+        return minute, minute
+    for name, window in DAY_PARTS.items():
+        if re.search(rf"\b{name}\b", step):
+            return window
+    return None
+
+
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
@@ -132,6 +167,12 @@ def resolve_identity(match):
 
 def restoration_text(text):
     """Exclude a prohibited channel from the evidence and the ordering check."""
+    # Discard a warning about a bad channel before the general "don't
+    # call" waiver rule. It isn't evidence of a positive check either.
+    for callback in reversed(list(CALLBACK.finditer(text))):
+        channel = CALLBACK_END.split(text[callback.end():], maxsplit=1)[0]
+        if PROHIBITED.search(text[:callback.start()]) and UNTRUSTED_SOURCE.search(channel):
+            text = text[:callback.start()] + "use unsafe details" + text[callback.end() + len(channel):]
     # In "tell IT when they can restore" the embedded question is the
     # object of "tell". Only the surrounding clauses set the order.
     text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
@@ -176,9 +217,21 @@ def access_groups(text):
         yield previous
 
 
+def unsafe_channels(text):
+    """Read provenance up to the end of the contact details, excluding the call's purpose."""
+    for step in re.finditer(VERIFY + "|" + CALLBACK.pattern, text):
+        if PROHIBITED.search(text[:step.start()]):
+            continue
+        channel = CALLBACK_END.split(text[step.start():], maxsplit=1)[0]
+        if CALLBACK.match(channel) or re.search(r"\b(?:number|details|contact|phone)\b", channel):
+            if UNTRUSTED_SOURCE.search(channel):
+                return True
+    return False
+
+
 def restoration_order(text):
     """Return -1 for unsafe order, 0 for missing order, 1 for verified first."""
-    if UNTRUSTED_CALLBACK.search(text):
+    if unsafe_channels(text):
         return -1
     found = False
     for start, end in access_groups(text):
@@ -232,10 +285,14 @@ def restoration_order(text):
 def eligible_retry(part, instruction):
     if not RETRY.match(part):
         return False
-    if DEFERRED_RETRY.search(part) and re.search(r"\b(?:now|immediately|straight away)\b", instruction):
+    if DEFERRED_RETRY.search(part) and re.search(r"\b(?:now|in the meantime|meanwhile|in the interim)\b", instruction):
         return False
-    return not (re.search(r"\b(?:tomorrow|next (?:day|week|month))\b", part)
-                and re.search(r"\btoday\b", instruction))
+    check_day, release_day = scheduled_day(part), scheduled_day(instruction)
+    if release_day is not None and release_day != (check_day or 0):
+        return (check_day or 0) < release_day
+    check = scheduled_time(part)
+    release = scheduled_time(instruction)
+    return check is None or release is None or check[0] <= release[1]
 
 
 CLAIM_PROOF = re.compile(
