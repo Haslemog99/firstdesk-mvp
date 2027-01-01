@@ -110,6 +110,34 @@ def legacy_switches(page):
     assert switches == [{"kind": "tool_switch", "ref": key} for key in ("siem", "edr", "siem")]
 
 
+def reload_during_save(page):
+    mail = page.locator("[data-app=inbox]")
+    page.wait_for_function("() => !desk.windows.saveTimer && !desk.windows.saving")
+    # Let the first write reach the server but delay delivery of its response.
+    page.evaluate("""() => {
+        const post = api.post;
+        api.post = async (path, ...args) => {
+            const result = await post.call(api, path, ...args);
+            if (path !== '/api/workspace/layout') return result;
+            api.post = post;
+            window.layoutWritten = true;
+            return new Promise(() => {});
+        };
+    }""")
+    drag(page, mail.locator(".os-caption"), 40, 0)
+    page.wait_for_function("() => window.layoutWritten")
+    drag(page, mail.locator(".os-caption"), 24, 0)
+    latest = mail.bounding_box()
+    page.wait_for_function("() => !!desk.windows.pending && !desk.windows.saveTimer")
+    with page.expect_response("**/workspace/layout") as saved:
+        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    assert saved.value.ok
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-click=continueDesk]").click()
+    expect(mail).to_be_visible()
+    assert mail.bounding_box() == latest
+
+
 def controls(page):
     mail = page.locator("[data-app=inbox]")
     files = page.locator("[data-app=files]")
@@ -251,6 +279,7 @@ if __name__ == "__main__":
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         with desktop(browser, "grc") as page:
+            reload_during_save(page)
             controls(page)
         with desktop(browser, "grc") as page:
             evidence_across_windows(page)

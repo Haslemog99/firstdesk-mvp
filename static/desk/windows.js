@@ -97,12 +97,12 @@ function control(label, style, action) {
 export class Windows {
   frames = new Map();
   pending = null;
-  saving = false;
+  saving = null;
   constructor(icon) {
     this.icon = icon;
-    window.addEventListener('pagehide', () => this.flush());
+    window.addEventListener('pagehide', () => this.flush(true));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.flush();
+      if (document.hidden) this.flush(true);
     });
     new ResizeObserver(() => this.frames.forEach(place)).observe(stage);
     document.addEventListener('keydown', event => this.keyboard(event));
@@ -166,26 +166,33 @@ export class Windows {
     this.saveTimer = setTimeout(() => this.flush(), 500);
   }
 
-  async flush() {
-    if (!this.saveTimer) return;
-    clearTimeout(this.saveTimer);
-    this.saveTimer = null;
-    this.pending = this.layout();
-    if (this.saving) return;
-    this.saving = true;
-    while (this.pending) {
-      const layout = this.pending;
-      this.pending = null;
-      const serialized = JSON.stringify(layout);
-      if (serialized === this.savedLayout) continue;
-      try {
-        await api.post('/api/workspace/layout', layout, {silent: true, keepalive: true});
-        if (this.runId === layout.run_id) this.savedLayout = serialized;
-      } catch (error) {
-        if (this.runId === layout.run_id) toast('Could not save the window layout.', 'error');
-      }
+  flush(leaving = false) {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      this.pending = this.layout();
     }
-    this.saving = false;
+    // During navigation the browser can finish a keepalive request but
+    // cannot run a promise callback to start the next queued save.
+    if (!this.pending || (this.saving && !leaving)) return this.saving;
+    const layout = this.pending;
+    this.pending = null;
+    const serialized = JSON.stringify(layout);
+    if (!this.saving && serialized === this.savedLayout) return;
+    const request = api.post('/api/workspace/layout', layout, {silent: true, keepalive: true})
+      .then(() => {
+        if (this.saving === request && this.runId === layout.run_id) this.savedLayout = serialized;
+      }).catch(() => {
+        if (this.saving === request && this.runId === layout.run_id) {
+          toast('Could not save the window layout.', 'error');
+        }
+      }).finally(() => {
+        if (this.saving !== request) return;
+        this.saving = null;
+        if (this.pending) return this.flush();
+      });
+    this.saving = request;
+    return request;
   }
 
   configure(apps) {
