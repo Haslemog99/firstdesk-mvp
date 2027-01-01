@@ -60,6 +60,7 @@ class Workspace:
         return [self.records[k] for k in row["links"] if self.records[k]["kind"] == kind]
 
     def brief(self, row, title, description, due="16:00"):
+        row["fields"].setdefault("update_due", due)
         self.task(row, title, description, due, priority="high", points=25, daily=True)
         self.mail("manager", f"{row['id']} · {title}",
                   f"{description}\n\nSend me the work through Tasks by {due}.",

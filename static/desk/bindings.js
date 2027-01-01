@@ -1,7 +1,7 @@
 // Only these functions may be called from rendered controls.
 (() => {
   const click = {
-    _containHost: node => _containHost(node.dataset.arg),
+    openCase: node => { csd(); desk.openRecord(node.dataset.arg); },
     _containHostConsole: node => _containHostConsole(node.dataset.arg, node.dataset.item),
     _doTriage: node => _doTriage(node.dataset.arg, node.dataset.item),
     _edrExpandAll: node => _edrExpandAll(node.dataset.arg === 'true'),

@@ -3,6 +3,13 @@ import {activity, records} from './records.js';
 import {tasks} from './tasks.js';
 import {chat} from './chat.js';
 import {mail} from './mail.js';
+import {compliance} from './compliance.js';
+
+const applications = {
+  cybersecurity: [{key: 'cases', name: 'Cases', icon: 'siem', kinds: ['investigation', 'containment', 'finding', 'exposure']}],
+  grc: [{key: 'audit', name: 'Audit work', icon: 'records', kinds: ['control_test', 'sample', 'audit_return', 'audit_pack']},
+        {key: 'risk', name: 'Findings & vendors', icon: 'siem', kinds: ['finding', 'vendor_risk']}],
+};
 
 const office = [
   {key: 'calendar', name: 'Calendar', icon: 'calendar', kinds: ['calendar', 'assignment', 'hr_invite']},
@@ -67,6 +74,7 @@ const desk = {
     clearInterval(this.poll);
     this.writing.clear();
     this.space = null;
+    this.audit = null;
     this.inbox = this.tasks = this.sent = this.channels = this.tools = [];
     this.selection = this.updateChat = null;
     this.view = 'inbox';
@@ -135,8 +143,10 @@ const desk = {
       if (this.updateChat) await this.updateChat();
       return;
     }
-    const [inbox, tasks, sent, channels, tools] = await Promise.all(
-      ['inbox','tasks','sent','slack','tools'].map(key => api.get('/api/' + key, {silent: true})));
+    const requests = ['inbox', 'tasks', 'sent', 'slack', 'tools'];
+    if (space.career === 'grc') requests.push('grc');
+    const [inbox, tasks, sent, channels, tools, audit] = await Promise.all(
+      requests.map(key => api.get('/api/' + key, {silent: true})));
     if (version !== this.refreshToken || generation !== this.generation || !this.accept(space)) return;
     this.loaded = Date.now();
     this.inbox = inbox.emails;
@@ -144,6 +154,7 @@ const desk = {
     this.tasks = tasks.tasks;
     this.channels = channels.channels;
     this.tools = tools.tools || [];
+    this.audit = audit;
     if (!previous) {
       byId('deskCompany').textContent = this.space.company;
       byId('deskRole').textContent = this.space.title;
@@ -177,7 +188,8 @@ const desk = {
     const suite = suites[this.space.career];
     if (suite) add('suite', suite[0], suite[1], () => openToolTab(suite[2]));
     if (this.space.career === 'developer') add('ci', 'Build history', 'activity', openCiPanel);
-    this.groups = [...office, ...(this.space.applications || [])];
+    if (this.audit) add('compliance', 'ComplianceHub', 'records');
+    this.groups = [...office, ...(applications[this.space.career] || [])];
     const extra = new Set(this.space.records.map(r => r.kind));
     for (const group of this.groups) {
       for (const kind of group.kinds) extra.delete(kind);
@@ -232,7 +244,7 @@ const desk = {
   render() {
     this.updateChat = null;
     this.displayedRevision = this.space.revision;
-    const page = {inbox: mail, tasks, chat, activity}[this.view];
+    const page = {inbox: mail, tasks, chat, activity, compliance}[this.view];
     const group = this.groups.find(item => item.key === this.view);
     byId('deskMain').replaceChildren(page ? page(this) : records(this, group));
   },

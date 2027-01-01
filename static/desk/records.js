@@ -3,6 +3,11 @@ import {button, chooser, dialog, downloadCSV, el, empty, pill, searchBox, sectio
 function valueNode(value) {
   if (Array.isArray(value)) {
     if (!value.length) return el('span', 'desk-subtle', 'None');
+    if (value.every(x => x && typeof x === 'object' && !Array.isArray(x) &&
+        Object.values(x).every(v => v == null || typeof v !== 'object'))) {
+      const columns = [...new Set(value.flatMap(x => Object.keys(x)))];
+      return table(columns.map(title), value.map(row => columns.map(key => row[key] ?? '—')));
+    }
     if (value.every(x => typeof x !== 'object')) return value.join(' · ');
     return el('div', 'desk-items', value.map(valueNode));
   }
@@ -80,6 +85,18 @@ function recordDetails(desk, row, back) {
     i === 0 ? 'primary' : ''));
   const assistant = askAssistant(desk, row.id);
   if (assistant) actions.push(assistant);
+  if (row.kind === 'investigation' || row.kind === 'containment') {
+    actions.push(button('Open alert', () => openSignal(fields.alert)));
+    if (fields.ticket?.startsWith('INC-')) actions.push(button('Incident board', () => openToolTab('tickets')));
+  }
+  if (fields.review_log) {
+    actions.push(button('Review evidence', () => desk.open('compliance', Object.keys(fields.review_log)[0])));
+  }
+  if (row.kind === 'control_test') {
+    const columns = Object.keys(fields.population[0]);
+    actions.push(button('Export population', () => downloadCSV(row.id, columns,
+      fields.population.map(item => columns.map(key => item[key])))));
+  }
   if (row.kind === 'directory' && desk.recipients().some(([key]) => row.owner === key)) {
     actions.push(button('Message', () => desk.open('chat', row.owner), 'primary'));
   }

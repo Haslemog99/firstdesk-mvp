@@ -64,7 +64,7 @@ def validate_telemetry(a):
     # pulled from the host's EDR agent.
     allowed_sensors = {a.get("source_detail")}
     if a.get("source") not in ("EDR", "AV"):
-        allowed_sensors |= {"CrowdStrike Falcon", "Windows Defender"}
+        allowed_sensors.add("Watchtower")
     check(t.get("sensor") in allowed_sensors, f"{aid}: sensor {t.get('sensor')!r} not in {allowed_sensors}")
     check(bool(t.get("os")), f"{aid}: os missing")
     check(t.get("host_status") in ("active", "contained"), f"{aid}: bad host_status {t.get('host_status')}")

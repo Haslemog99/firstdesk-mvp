@@ -40,6 +40,7 @@ def build_router(
     workspace,
     snapshot,
     queue_message,
+    queue_rubrics,
     allow_message,
     conversation,
     ai_enabled,
@@ -73,7 +74,7 @@ def build_router(
         return office_view(snapshot())
 
     @router.post("/api/workspace/tick")
-    def tick():
+    def tick(background: BackgroundTasks):
         def check_deadlines(w):
             tasks = tasks_col.find(
                 {
@@ -86,16 +87,18 @@ def build_router(
             people.monitor_deadlines(w, tasks)
 
         w, _ = workspace(check_deadlines)
+        queue_rubrics(background, w.state)
         return office_view(w)
 
     @router.post("/api/workspace/action")
-    def office_action(req: RecordAction):
+    def office_action(req: RecordAction, background: BackgroundTasks):
         w, result = workspace(
             lambda w: w.act(req.record_id, req.version, req.action, req.params),
             run_id=req.run_id,
             request_id=req.request_id,
         )
         touch_activity()
+        queue_rubrics(background, w.state)
         return {**office_view(w), "message": result or "Already saved."}
 
     @router.post("/api/workspace/drafts")

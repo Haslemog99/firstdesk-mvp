@@ -73,7 +73,8 @@ def apply(w, raw, offered, *, automatic=False):
     require(target.get("version") == row["version"] and target.get("run") == w.state["run_id"],
             "Stale proposal.")
     action = intent.action
-    require((action == "assign_task") == (row["kind"] != "assignment"), "Choose the right record.")
+    direct = action == "request_update" and actor == "manager" and row.get("daily")
+    require(direct or (action == "assign_task") == (row["kind"] != "assignment"), "Choose the right record.")
     if action in ("assign_task", "set_deadline"):
         require(intent.day and intent.time and not intent.owner, "Choose a deadline.")
         require((intent.day, intent.time) > (w.day, w.clock), "The deadline has passed.")
@@ -98,6 +99,15 @@ def apply(w, raw, offered, *, automatic=False):
         require(len(recent) < 3 and (not recent or w.now - recent[-1]["at"] >= 45),
                 "Too many proposals.")
         w.state["proposals"][actor] = [*recent, {"day": w.day, "at": w.now}]
+    if direct:
+        prompt = PRIORITIES[w.career][0]
+        late = row["id"] in w.state.get("late_updates", [])
+        timing = f"We missed the {row['fields']['update_due']} update. " if late else ""
+        note = f"{row['id']} · {row['title']}. {timing}What's the risk to {prompt}? Send the evidence and a new ETA."
+        w.chat(actor, note, record_id=row["id"])
+        w.log("request_update", note, row)
+        remember(w, actor, note, mood="Concerned")
+        return row
     if action == "assign_task":
         title = f"{TITLES[actor]} · {row['id']}"
         brief = PROMPTS[actor]
@@ -183,6 +193,19 @@ def minutes(day, time):
 
 
 def chase(w):
+    # Keep the request separate from the scored work. An overdue message must
+    # never invalidate an open form, move the deadline or grant a receipt.
+    for case in w.records.values():
+        due = case["fields"].get("update_due")
+        if not due or not case.get("daily") or case["day"] != w.day or w.clock <= due:
+            continue
+        if case.get("review") or not eligible("manager", case) or case["id"] in w.state.get("late_updates", []):
+            continue
+        if case["kind"] == "investigation" and case["fields"].get("disposition") == case["fields"]["_verdict"]:
+            continue
+        with w.acting("manager"):
+            w.state.setdefault("late_updates", []).append(case["id"])
+            apply(w, {"action": "request_update", "record_id": case["id"]}, offers(w, "manager"), automatic=True)
     for row in w.rows("assignment"):
         if row["status"] == "Done" or row["owner"] != "you":
             continue

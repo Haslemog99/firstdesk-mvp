@@ -522,14 +522,14 @@ def pay_disclosure(text):
     return False
 
 
-def exercise(w, name, title, source, fields, suggestion, fact, *, mistake="", impact="", surface=""):
+def exercise(w, name, title, source, fields, suggestion, fact, *, mistake="", impact="", surface="", brief=None):
     """Bind advice to an existing, readable source. Only chosen fields can reach a prompt."""
     record = w.get(source)
     require(record["fields"].get("permission") != "Private", "Select a shareable source.")
     require(all(key in record["fields"] and not key.startswith("_") for key in fields), "Missing source data.")
     return w.add("assistant", f"AI-{source}-{surface or w.day}", title, "Available", "system", assistant=name,
                  surface=surface, source=source, _fields=list(fields), _suggestion=suggestion,
-                 _fact=fact, _mistake=mistake, _impact=impact)
+                 _fact=fact, _mistake=mistake, _impact=impact, _brief=brief)
 
 
 def onboard(w):
@@ -573,6 +573,24 @@ def prompt_quality(text):
     return 1 + int(bool(context and len(text.split()) >= 7)) if goal else 0
 
 
+def career_draft(info, prompt):
+    """Career exercises require a purpose, audience and source constraint."""
+    goal, audience, evidence_type = info["_brief"]
+    context = (info["source"].casefold() in prompt or evidence_type.casefold() in prompt)
+    audience_given = audience.casefold() in prompt
+    constrained = re.search(r"\b(?:cite|only|without|exclude|verify|limit|compare|against|check)\b", prompt)
+    full = goal.casefold() in prompt and audience_given and context and constrained
+    lines = [f"For {audience}" if audience_given else "Internal draft · audience unspecified"]
+    if context:
+        lines.append(info["_suggestion"])
+        lines.append("Source: " + info["source"])
+    else:
+        lines.append(f"Preliminary {goal}. Please confirm the {evidence_type} before relying on this draft.")
+    if not full:
+        lines.append(f"Confirm the {goal} for {audience} and specify which {evidence_type} to check.")
+    return "\n".join(lines), 2 if full else 1
+
+
 @operation("assistant", "ask", "Ask assistant", (), choice("account", "AI account", (APPROVED, PUBLIC)),
            memo("prompt", "What should the assistant produce?"))
 def ask(w, row, account, prompt):
@@ -606,6 +624,8 @@ def ask(w, row, account, prompt):
         draft = "• " + draft.replace(". ", ".\n• ")
     if re.search(r"\b(cite|evidence|source|reference)\b", clean):
         draft += "\nSource: " + info["source"]
+    if info.get("_brief"):
+        draft, quality = career_draft(info, clean)
     # Coaching quotes need the wording, not the student's raw figures.
     quote = re.sub(r"\d+(?:[.,]\d+)*", "[number]", prompt)
     w.add("suggestion", identifier("AI"), row["title"], "Draft", "you",

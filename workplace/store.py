@@ -6,7 +6,7 @@ from bson import BSON
 from pymongo.errors import DuplicateKeyError
 
 from tool_dispatch import ActionError, require
-from . import assistants
+from . import assistants, audit
 from .engine import Workspace, new_state
 from .intents import chase
 
@@ -58,6 +58,11 @@ class Store:
                 if previous and "POL-04" not in workspace.records and "POL-01" in workspace.records:
                     with workspace.acting("system"):
                         assistants.onboard(workspace)
+                if previous and not state.get("career_day") and workspace.day and workspace.career in ("grc", "cybersecurity"):
+                    from . import seed_role
+                    with workspace.acting("system"):
+                        seed_role(workspace, self.db)
+                        workspace.changed = True
                 while workspace.day < session.get("current_day", 1):
                     workspace.day += 1
                     state["day"] = workspace.day
@@ -66,6 +71,9 @@ class Store:
                         seed_day(workspace)
                     workspace.changed = True
                 workspace.tick()
+                if workspace.career == "grc":
+                    with workspace.acting("system"):
+                        audit.final_returns(workspace, self.db)
                 chase(workspace)
                 result = None
                 if command and (not request_id or request_id not in state["handled"]):
@@ -128,6 +136,15 @@ class Store:
                 {**scope, "session_id": self.session_id}, {"$set": data})
         elif kind == "sent":
             insert("sent_mail", **data)
+        elif kind == "repeat_phish":
+            insert("siem_alerts", id="ALERT-9207", alert_id="SOC-9207", title="Reported reset message recirculated",
+                   source="Email Gateway", source_detail="Postscreen", log_source="Postscreen (Email Gateway)",
+                   timestamp=item["at"], event_time=item["at"], detection_time=item["at"],
+                   severity="HIGH", confidence=97, threat_type="Phishing", status="open", triage_status="new",
+                   hostname="MAIL-02", affected_user=data["affected_user"], related_alerts=[data["original"]],
+                   description="A forwarded copy of MSG-207 reached two more mailboxes. Check the scope of the purge.",
+                   raw_log="Postscreen · MSG-207 · forwarded · 2 recipients · no clicks observed",
+                   correct_action="escalate", is_real_threat=True, points=5)
         elif kind == "task":
             defaults = {
                 "status": "pending", "review_status": "open", "points": 10, "owner": "you",
@@ -150,6 +167,15 @@ class Store:
             )
         elif kind == "invoice":
             self.db["invoices"].update_one({**scope, "id": data["id"]}, {"$set": data})
+        elif kind == "handover":
+            # Recovery may already have resolved this incident before the case closes.
+            tickets = self.db["jira_tickets"]
+            query = {**scope, "id": data["id"]}
+            tickets.update_one(query, {"$set": {"handover": data["handover"], "timeline": data["timeline"]}})
+            if data["resolved"]:
+                tickets.update_one(query, {"$set": {"status": "closed"}})
+            else:
+                tickets.update_one({**query, "status": "open"}, {"$set": {"status": "in_progress"}})
         elif kind == "ticket":
             self.db["jira_tickets"].update_one(
                 {**scope, "id": data["id"]},
@@ -160,7 +186,18 @@ class Store:
             self.db["campaigns"].update_one(
                 {**scope, "id": data["id"]}, {"$set": data},
             )
+        elif kind.startswith("audit_") or kind == "control_test":
+            audit.deliver(self.db["grc_controls"], scope, item, insert)
         elif kind == "containment":
+            if data["status"] == "Isolated":
+                alert = self.db["siem_alerts"].find_one({**scope, "id": data["alert_id"]}, {"related_alerts": 1})
+                related = [data["alert_id"], *((alert or {}).get("related_alerts") or [])]
+                self.db["siem_alerts"].update_many(
+                    {**scope, "hostname": data["host"], "edr_telemetry.process_tree.0": {"$exists": True},
+                     "id": {"$in": related}, "day": {"$lte": item["day"]},
+                     "edr_telemetry.host_status": {"$ne": "contained"}},
+                    {"$set": {"edr_telemetry.host_status": "contained", "edr_telemetry.contained_at": item["at"]}},
+                )
             self.db["siem_alerts"].update_one(
                 {**scope, "id": data["alert_id"]},
                 {"$set": {"containment_review": data["status"]}},
