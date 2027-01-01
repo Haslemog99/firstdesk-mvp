@@ -54,6 +54,7 @@ def voucher(u):
     u.act(PULL, "request")
     review(u, PULL, "Changes requested")
     u.act(PULL, "revise", **{**REGRESSION, "expected": 350}, expect=409)
+    u.act(PULL, "revise", **{**REGRESSION, "voucher": 350}, expect=409)
     u.act(PULL, "revise", **REGRESSION)
     review(u, PULL, "Approved")
     u.act(PULL, "merge")

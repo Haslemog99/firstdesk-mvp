@@ -72,4 +72,7 @@ def test_output(formula, regression=None):
 def regression_case(price, delivery, voucher, expected):
     require(price > 0 and delivery > 0 and expected == 0,
             "Use a positive item price and delivery charge. With no items, neither should be billed.")
-    return {"basket": [price, 0, delivery, voucher], "expected": expected}
+    basket = [price, 0, delivery, voucher]
+    require(expression(BASE)(dict(zip(INPUTS, basket))) != expected,
+            "That basket already passes on the original code. Try a voucher different from delivery.")
+    return {"basket": basket, "expected": expected}
