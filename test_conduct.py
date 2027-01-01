@@ -95,7 +95,13 @@ def private_hr():
                    for m in user.refresh(120)["messages"])
         user.post("/api/chat", {"message": "Could HR confirm the leave process?"})
         model.assert_called_once()
-        assert detail not in str(model.call_args)
+        user.post("/api/workspace/message", user.command(person="hr", subject="Team leave process",
+                  text="Hi HR,\n\nPlease confirm how to book team leave.\n\nRegards,\nChris", mailbox="Team"))
+        assert model.call_count == 2
+        assert "Team leave process" in str(model.call_args)
+        assert detail not in str(model.call_args_list)
+        user.post("/api/workspace/message", user.command(person="hr", text=detail, mailbox="Team"))
+        assert model.call_count == 2
 
 
 def hr_path():

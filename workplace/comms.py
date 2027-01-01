@@ -20,11 +20,16 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
     require(len(w.state["scheduled"]) < 390, "Wait for pending messages to arrive.")
     is_email = bool(subject)
     require(is_email or not (draft_id or attachment or cc), "Add a subject to send this email.")
+    shared = team or (is_email and mailbox == "Team") or bool(cc)
+    # An email's caller supplies the direct conversation, even when the
+    # student is composing from a shared mailbox. Never quote that DM here.
+    if is_email and shared:
+        history = []
     recipient = w.people[person]
     ref = identifier("MSG")
     assessment = conduct.assess(
         w, text, "Email" if is_email else "Chat", person=person, ref=ref, reply=reply, respond=False,
-        public=team or mailbox == "Team" or bool(cc), external="client" in (person, cc),
+        public=shared, external="client" in (person, cc),
         subject=subject if not reply else "",
     ) or {}
     safe_text = conduct.quote(text, assessment.get("sensitive", False))
@@ -72,11 +77,11 @@ def send(w, person, text, history, *, subject="", attachment="", cc="", thread_i
             thread_id=thread_id or ref, parent_id=ref, mailbox=mailbox)
     # HR's direct conversations stay local. A later public question must not
     # carry the same colleague's private recollections into a provider request.
-    if (person == "hr" and not team) or cc == "hr":
+    if person == "hr" and not shared:
         return {"id": ref}
     return {"id": ref, "prompt": people.context(w, person), "run_id": w.state["run_id"],
             "offered": intents.offers(w, person),
-            "observations": [] if person == "hr" else w.state["memories"].get(person, [])[-10:],
+            "observations": [] if shared else w.state["memories"].get(person, [])[-10:],
             "message": f"{subject}\n{text}".strip(), "history": history[-16:]}
 
 
