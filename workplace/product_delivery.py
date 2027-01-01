@@ -385,8 +385,9 @@ EXCLUDED_TRANSITION = re.compile(
     rf".*?(?=(?:, *| and ){MOBILE_TEST}|$)")
 SKIPPED_ASIDE = re.compile(
     r", *(?:skip|omit|avoid)\b[^,]*,(?= *(?:with|while|when|using)\b)")
+TEST_ACTION = rf"(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)"
 EXCLUDED_TEST = re.compile(
-    rf"{EXCLUSION}(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)\b|"
+    rf"{EXCLUSION}{TEST_ACTION}\b|"
     r"\b(?:skip|omit|avoid|exclude)(?::| (?:the following|these|all|both|desktop)\b)|"
     rf"{EXCLUSION}keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b)|"
     rf"{EXCLUSION}{OPEN_KEYBOARD_ACTION}|"
@@ -409,17 +410,23 @@ PAYMENT_TARGET = (
 # whereas "without placing the order" rules out the purchase action.
 VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
                    r"(?:being|getting) (?:hidden|covered|obscured|cut off))\b")
+# In "don't confirm a real payment", confirm executes a transaction.
+# Remove the safeguard before looking for either a test or a skipped test.
+CHARGE_SAFEGUARD = re.compile(
+    r"\b(?:avoid|without|never|don't|won't|not|skip) "
+    r"(?:confirm(?:ing)?|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
+    r"(?:(?:an?|the|my|your) )?(?:(?:real|actual|live) )?(?:payments?|charges?|orders?|purchases?)\b"
+    r"(?! (?:button|control|check|test|step|is|stays|remains|appears)\b)")
 SKIPPED_PURCHASE = re.compile(
     rf"{EXCLUSION}(?:(?:test|check|verify|use|using|click|clicking|tap|tapping) (?:the )?)?"
-    r"(?:making (?:an? )?)?(?:(?:actual|real) )?"
+    r"(?:(?:actual|real) )?"
     rf"{PAYMENT_TARGET}(?!{VISIBILITY_LOSS})")
 # Excluding payment qualifies the whole checkout check, even when it
 # follows a keyboard transition. Skipping a test of the actual payment
 # excludes coverage. Avoiding an actual charge while testing does not.
-PAYMENT_TEST = rf"(?:{MOBILE_TEST}|testing|checking|verifying|validating|replaying|exercising|simulating)"
 PAYMENT_EXCLUSION = (
     rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
-    rf"(?:{PAYMENT_TEST} (?:(?:the|an?|my|your) )?(?:(?:actual|real) )?)?"
+    rf"(?:{TEST_ACTION} (?:(?:the|an?|my|your) )?(?:(?:actual|real) )?)?"
     rf"(?:(?:the|mobile) )*"
     rf"(?:{PAYMENT_STEP}|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
 # Both "skip desktop payment" and "skip payment on desktop" govern
@@ -522,4 +529,5 @@ def mobile_check(summary):
     lesson = re.sub(r":\s+", ": ", lesson)
     # A narrower exception neither supplies phone coverage nor excludes all phones.
     lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
+    lesson = CHARGE_SAFEGUARD.sub(" ", lesson)
     return any(checks_mobile_payment(plan) for plan in PLAN_BOUNDARY.split(lesson))
