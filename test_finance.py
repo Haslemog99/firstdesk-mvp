@@ -76,6 +76,8 @@ def close(u):
     u.act("INV-4821", "credit", credit=600, expect=409)
     u.act("INV-4828", "credit", credit=2075)
     u.refresh(7)
+    sent = [m for m in u.get("/api/sent")["sent"] if "INV-4821" in m["subject"]]
+    assert len(sent) == 1 and "£11,800.00" in sent[0]["body"], sent
     sheet = u.get("/api/spreadsheet")
     journal = sheet["journal_entries"]
     assert len(journal) == len(u.rows("journal")) == 18, len(journal)

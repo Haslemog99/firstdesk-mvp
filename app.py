@@ -5459,7 +5459,7 @@ async def api_sent():
     as a sent-mail row addressed to the original sender. Drives the Outlook
     Sent Items folder."""
     docs = list(emails_col.find(
-        {"simulation_id": sim_id(), "replied": True},
+        {"simulation_id": sim_id(), "replied": True, "reply_text": {"$type": "string", "$ne": ""}},
         {"_id": 0, "id": 1, "from_name": 1, "from_email": 1, "from_role": 1,
          "subject": 1, "reply_text": 1, "reply_time": 1, "time": 1, "priority": 1,
          "thread_id": 1, "mailbox": 1, "day": 1},
