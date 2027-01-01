@@ -67,7 +67,7 @@ PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|ba
                  r"workplace|state|private|company|occupational|retirement) )?"
                  r"(?:pay|wages?|earnings|income|salary|pensions?|annuity|(?:sales )?(?:bonus(?:es)?|commissions?))")
 PERSONAL_TAX = re.compile(
-    rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|"
+    rf"\b(?:from me|(?:my|your|his|her|their|our|[\w-]+'s|employee|staff) (?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|"
     r"take[ -]home)\b")
 PAY_SOURCE = re.compile(
     r"\b(?P<link>from|on|against) (?:(?:the|this|that|an?|each|our|my|your|their|his|her|its) )?"
@@ -225,7 +225,7 @@ def pay_context(row, label, *, income_tax=False, example=False):
             if not (TAX_OWNER.search(subject) or TAX_PAYER.search(subject)
                     or re.search(r"\b(?:my|our|me|actual|real|payroll)\b", subject)):
                 return False
-        if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
+        if PERSONAL_TAX.search(ownership) or TAX_OWNER.search(ownership):
             return True
         if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source) or income_tax):
             return True
@@ -322,10 +322,10 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
     income_tax = label == "tax" and bool(re.search(r"\bincome[ -]+$", before))
     # An illustrative amount can be calculated on wages. A reported
     # figure, personal owner or payroll document still identifies real pay.
-    example = bool(
-        (label in ("gross", "net") or label == "tax" and re.match(r" (?:credits?|allowances?|relief)\b", source_field))
-        and ILLUSTRATIVE_AMOUNT.search(before)
-        and not re.search(r"\b(?:my|our|your|me|their|his|her|[\w-]+'s|payroll)\b", row))
+    general_amount = label in ("gross", "net") and not re.search(
+        r"\b(?:my|our|your|me|their|his|her|[\w-]+'s|payroll)\b", row)
+    tax_example = label == "tax" and re.match(r" (?:credits?|allowances?|relief)\b", source_field)
+    example = bool((general_amount or tax_example) and ILLUSTRATIVE_AMOUNT.search(before))
     for source in (context, row, *reversed(headings)):
         private = pay_context(source, label, income_tax=income_tax, example=example)
         if private is not None:
