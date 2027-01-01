@@ -27,20 +27,47 @@ SENSITIVE = re.compile(
     r"\b\d{4}(?:[ -]\d{4}){3}\b|\b\d{3}-\d{2}-\d{4}\b", re.I,
 )
 
-# Look for the amount next to its pay label. A year on its own identifies
-# a reporting period, while a currency marker makes even £2,025 an amount.
-PAY_LABEL = (r"(?:gross|net|take[ -]home) (?:pay|salary|earnings|income|wages|amount)"
-             r"|salary|wages|earnings|national insurance(?: contributions?)?|payroll|payslip|pay statement")
-PAY_AMOUNT = (r"(?:(?:[£$€]|gbp|usd|eur)\s*\d[\d,.]*|"
-              r"\d[\d,.]*\s*(?:pounds|dollars|euros|gbp|usd|eur)\b|"
-              r"(?!(?:19|20)\d{2}\b(?!\.\d))\d[\d,.]*)")
-PRIVATE_PAY = re.compile(
-    r"\b(?:gross|net|take[ -]home)\s*(?:is|was|of|:|=)?\s*(?:[£$€]|gbp|usd|eur)\s*\d|"
-    r"[£$€]\s*\d[\d,.]*\s+(?:gross|net|take[ -]home)\b|"
-    rf"\b(?:{PAY_LABEL})\b\s*(?:(?:is|are|was|were|of|shows?|came to|totalled|amounted to)\b\s*)?"
-    rf"[:=#]?\s*{PAY_AMOUNT}|"
-    rf"(?:[£$€]|gbp|usd|eur)\s*\d[\d,.]*\s+(?:in |of |as )?(?:{PAY_LABEL})\b", re.I,
-)
+# Separate explicit compensation from accounting terms that also occur on
+# receipts and invoices. Only period labels need to distinguish years from
+# values. "Net pay 2022" is the amount on the sample payslip.
+COMPENSATION = re.compile(
+    r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
+    r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
+PAY_DOCUMENT = re.compile(r"\b(?:payroll|payslip|pay slip|pay statement|pay stub|national insurance(?: contributions?)?)\b")
+ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
+LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
+CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
+NUMBER = r"\d+(?:[.,]\d+)*"
+MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*(?:pounds?|dollars?|euros?|gbp|usd|eur)\b")
+VALUE = re.compile(
+    r"\s*(?:[:=#–-]\s*)?(?:(?:is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
+    r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
+    rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})(?![\d%])")
+YEAR = re.compile(r"(?:19|20)\d{2}")
+
+
+def pay_disclosure(text):
+    for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
+        for label in pattern.finditer(text):
+            before = text[max(0, label.start() - 50):label.start()]
+            after = text[label.end():label.end() + 80]
+            amount = VALUE.match(after)
+            preceding = any(re.fullmatch(r"\s*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
+                            for m in MONEY.finditer(before))
+            if not amount and not preceding:
+                continue
+            if pattern == LINE_ITEM:
+                context = before + label.group() + after
+                personal = PAY_DOCUMENT.search(context) or re.search(r"\bmy\s+$", before)
+                if not personal and (ACCOUNTING.search(context) or not (preceding or amount["unit"])):
+                    continue
+            if preceding or amount["unit"]:
+                return True
+            period = YEAR.fullmatch(amount["number"])
+            if period and (pattern == PAY_DOCUMENT or re.match(r"[/–-]\d{2}| (?:tax )?year\b", after[amount.end():])):
+                continue
+            return True
+    return False
 
 
 def exercise(w, name, title, source, fields, suggestion, fact, *, mistake="", impact="", surface=""):
@@ -82,7 +109,7 @@ def onboard(w):
 
 def confidential(text):
     text = conduct.normalise(text)
-    return bool(conduct.SECRET.search(text) or SENSITIVE.search(text) or PRIVATE_PAY.search(text))
+    return bool(conduct.SECRET.search(text) or SENSITIVE.search(text) or pay_disclosure(text))
 
 
 def prompt_quality(text):

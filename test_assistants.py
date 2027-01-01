@@ -43,12 +43,17 @@ def assessment():
                  "Explain National Insurance 2025/26 for Payroll 2026.",
                  "Explain how Payroll: 2025-26 tax year rules work.",
                  "Draft an invoice with net 30 payment terms.",
+                 "Draft an email to check the invoice total of £450 gross.",
+                 "Summarise this invoice: net £200, tax £40 and gross £240.",
                  "Omit restricted and proprietary records and the employee ID.",
                  "Please reconcile invoice 1234567890123 against PO-1234567890123456."):
         assert not confidential(safe)
     for private in ("employee ID EMP-0261", "Private key: example", "Phone 07700 900001",
                     "Summarise my gross earnings of £2,400 from my payslip",
                     "My payslip shows £2,400 gross and £2,022 net.",
+                    "Summarise my net pay 2022.", "Tax £270",
+                    "Explain this tax line on my payslip: tax £270.",
+                    "My salary is about £35,000.", "Gross pay was roughly GBP 39,000.",
                     "Gross wages were 2400 pounds.", "My net pay is £2,025.",
                     "The client email is chris@example.org", "My salary is £39,000"):
         assert confidential(private)
@@ -117,6 +122,12 @@ def payroll():
             user.act(EMAIL, "ask", account="Personal AI account", prompt=prompt, expect=409)
             assert user.row(ask(user, prompt=prompt))["status"] == "Draft"
         assert not user.rows("conduct_case")
+        for excerpt in ("Tax £270", "net pay 2022", "salary is about £35,000"):
+            prompt = "Explain my " + excerpt
+            user.act(EMAIL, "ask", account="Managed workspace", prompt=prompt, expect=409)
+            key = ask(user, prompt=prompt, account="Personal AI account")
+            assert user.row(key)["status"] == "Policy breach"
+            assert excerpt not in str(user.rows("suggestion"))
         key = ask(user, prompt="Draft an email for Payroll: explain the £25 receipt policy")
         assert user.row(key)["status"] == "Draft"
         user.act("ME-01", "payslip")
