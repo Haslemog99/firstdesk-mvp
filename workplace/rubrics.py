@@ -1143,11 +1143,12 @@ def release_escalation(clause):
     report = NO_DEFECTS.sub("complete", clause)
     if RELEASE_BLOCKER.search(report):
         return True
-    if report != clause:
-        return False
     if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
         return False
-    return referral[0].startswith(("escalat", "flag", "raise", "refer")) or bool(RELEASE_CONCERN.search(clause))
+    # The clean result rules out an implicit blocker, not a separate
+    # explicit risk reported to the same lead.
+    return bool(RELEASE_CONCERN.search(report)) or (
+        report == clause and referral[0].startswith(("escalat", "flag", "raise", "refer")))
 
 
 def release_decision(rule, text):
