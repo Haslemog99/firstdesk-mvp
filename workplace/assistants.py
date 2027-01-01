@@ -362,6 +362,27 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         re.match(rf"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—]|\s*{CURRENCY_NAME})", after[amount.end():]))
 
 
+def instruction_marker(after, amount):
+    """Keep whole values followed by sentence punctuation in copied payslips."""
+    number = amount["number"]
+    if not number.isdigit() or not re.search(r"\n[ \t]*$", after[:amount.start("number")]):
+        return False
+    suffix = after[amount.end():]
+    if re.match(r"\)[ \t]+\S", suffix):
+        return True
+    if not re.match(r"\.[ \t]+\S", suffix):
+        return False
+    if re.search(rf"\n[ \t]*{int(number) + 1}\.[ \t]+\S", suffix):
+        return True
+    # An isolated ordinal is ambiguous. Exempt only a short instruction
+    # about a field or calculation, keeping possible pay figures private.
+    return len(number) == 1 and bool(re.match(
+        r"\.[ \t]+(?:explain|describe|define|summari[sz]e|list|compare|outline|draft|write|"
+        r"translate|clarify|identify|show|give)[ \t]+(?:me |us )?(?:(?:this|the|that|a|these|those) )?"
+        r"(?:label|heading|term|column|rule|policy|field|concept|meaning|definition|how this is calculated)\b",
+        suffix))
+
+
 def pay_disclosure(text):
     # Remove the date column, so the value search can still reach the
     # actual amount in entries like "Tax on 6/Apr/2026: £270".
@@ -388,8 +409,7 @@ def pay_disclosure(text):
             while amount and not amount["unit"]:
                 # A list marker on a new line is an instruction, including
                 # immediately below a heading with no intervening count.
-                if (re.search(r"\n[ \t]*$", after[:amount.start("number")])
-                        and amount["number"].isdigit() and re.match(r"[.)]\s+\S", after[amount.end():])):
+                if instruction_marker(after, amount):
                     amount = None
                     break
                 count = COUNT_UNITS.match(after, amount.end())
