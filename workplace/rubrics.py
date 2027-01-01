@@ -1010,6 +1010,15 @@ def after_checks(clause, action, rule):
     return all(check.search(option) for option in re.split(r"\bor\b", gate) for check in checks)
 
 
+def release_prohibited(suffix):
+    # The timing can be part of the prohibited action, e.g. “merging
+    # before CI and approval is prohibited”. Stop before any new action.
+    suffix = re.sub(r"^before (?:(?:the|a|an|required|ci|qa|and|or|pr|pull request|review|approval|"
+                    r"tests?|checks?|pass(?:es)?|are|is|complete|approved) )+(?=(?:is|are|would|remain|isn't|aren't)\b)",
+                    "", suffix)
+    return PROHIBITION.match(suffix)
+
+
 def release_decision(rule, text):
     """Evaluate the action being refused and the checks it actually depends on."""
     protected = False
@@ -1019,7 +1028,7 @@ def release_decision(rule, text):
             if DECLINED_ACTION.search(clause[:check.start()]):
                 return 0, "The release still needs verification. " + rule.goal, True
         for action in re.finditer(rule.unsafe, clause):
-            declined = DECLINED_ACTION.search(clause[:action.start()]) or PROHIBITION.match(
+            declined = DECLINED_ACTION.search(clause[:action.start()]) or release_prohibited(
                 clause[action.end():].strip())
             if not declined and not after_checks(clause, action, rule):
                 return 0, "This would bypass the release checks. " + rule.goal, True

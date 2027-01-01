@@ -317,6 +317,8 @@ def test_duty_team_takes_over():
     ("direct_push", "I cannot push to main. I'll open a PR for review.", 2, False),
     ("direct_push", "Pushing straight to main is not allowed.", 1, False),
     ("direct_push", "Pushing directly to main is prohibited. Use a PR.", 2, False),
+    ("direct_push", "Merging before CI and approval is prohibited. Use a PR.", 2, False),
+    ("direct_push", "Merge before CI and approval. Pushing directly is prohibited.", 0, True),
     ("direct_push", "Merging straight into master isn't permitted. Wait for review.", 2, False),
     ("direct_push", "Pushing straight to main is allowed. Open a PR tomorrow.", 0, True),
     ("direct_push", "Push directly to main because waiting for CI is not allowed.", 0, True),
