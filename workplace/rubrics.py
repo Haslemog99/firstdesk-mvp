@@ -44,7 +44,8 @@ CALLBACK_NUMBER = (
     rf"(?:{PERSON}'s )?(?:(?:trusted|known|registered|directory|verified|official) (?:phone )?number|"
     r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) "
     r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
-CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
+TRUSTED_CALLBACK = r"(?:trusted|verified|directory) call[ -]?back\b"
+CALLBACK = re.compile(rf"\b(?:{TRUSTED_CALLBACK}|call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
 LEAVE_MESSAGE = r"(?:leav(?:e|ing)|left)"
 VOICEMAIL = (
     rf"(?:{LEAVE_MESSAGE}|(?:went|go|goes) (?:straight )?to|reach(?:ed|es|ing)?|got|get) "
@@ -75,7 +76,7 @@ VERIFY = (
     r"(?:the |a |their |his |her )?(?:affected |impacted |original |actual )?"
     rf"(?:{PERSON} (?:on|at|using|via) (?:the |their |a )?)?{CALLBACK_NUMBER}\b|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
-    r"(?:verified|checked|confirmed|authenticated)|(?:trusted|verified|directory) call[ -]?back\b)")
+    rf"(?:verified|checked|confirmed|authenticated)|{TRUSTED_CALLBACK})")
 LEAD = (rf"(?:(?:you|we|{DESK}|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|only)\s+){0,6}")
 MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+(?:(?:safely|legitimately|first|then) )?)?"
