@@ -55,7 +55,11 @@ ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchase
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 TAX_EXAMPLE = re.compile(
     r"\b(?:example|hypothetical|illustration)\b|"
-    r"\b(?:above|over|beyond|exceeding|below|under|within|up to|at) (?:the |a |this )?" + TAX_RULE.pattern)
+    r"\b(?:above|over|beyond|exceeding|below|under|within|up to|at) "
+    r"(?:(?:the|a|this|uk|british|standard|current|annual|statutory|basic|national) ){0,5}" + TAX_RULE.pattern)
+FICTIONAL_WORKER = re.compile(
+    r"\b(?:hypothetical|fictional|imaginary|made-up|example|illustrative|fictitious|sample) "
+    r"(?:(?:uk|british|full-time|part-time|salaried|hourly) )?(?:workers?|employees?|people|person|taxpayers?)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
                  r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
@@ -174,6 +178,9 @@ def pay_context(row, label):
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
     if label in ("tax", "use tax", "paye"):
+        if (FICTIONAL_WORKER.search(source) and not re.search(r"\b(?:my|our|me|actual|real|payroll)\b", source)
+                and not TAX_PAYER.search(source)):
+            return False
         if PERSONAL_TAX.search(source):
             return True
         if PAY_SOURCE.search(source) and (DEDUCTION.search(source) or not TAX_RULE.search(source)):
@@ -242,7 +249,10 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         if HEADING.search(before):
             bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
-            return False
+            # A year in a report title is distinct from a value explicitly
+            # described by the writer as their deduction.
+            if not DEDUCTION.search(suffix) and not PAY_SOURCE.search(suffix) and not PERSONAL_TAX.search(suffix):
+                return False
     if re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
