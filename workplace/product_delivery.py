@@ -362,6 +362,9 @@ COMMITMENT = re.compile(r"(?:i|we)(?:'ll| will)\b")
 SUBJECT = re.compile(r"(?:i|we)\b")
 DISMISS_INSTRUCTION = (rf"(?:(?:{COMMITMENT.pattern}|{SUBJECT.pattern}) )?(?:(?:finally|afterwards?|subsequently) )?"
                        rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
+POST_TEST_DISMISSAL = re.compile(
+    rf"{DISMISS_INSTRUCTION} (?:afterwards?|after (?:the |my |our )?"
+    r"(?:test|check|payment|checkout|verification|testing|checking))\b")
 BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
 STEP_BOUNDARY = re.compile(
@@ -427,7 +430,8 @@ def payment_steps(plan):
             continue
         # "And I'll close it" promises a new action. "And I close it"
         # can still be part of an earlier conditional list.
-        if boundary["coordinated"] and not COMMITMENT.match(plan, boundary.end()):
+        if boundary["coordinated"] and not (COMMITMENT.match(plan, boundary.end())
+                                            or POST_TEST_DISMISSAL.match(plan, boundary.end())):
             check = PAYMENT_CHECK.search(step)
             condition = check and PREREQUISITE.search(step, check.end())
             # Only a standalone visibility condition completes the check.
