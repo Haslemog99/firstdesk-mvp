@@ -25,6 +25,8 @@ def language():
                            "Please do not contact the security desk.", "Avoid using the report button."):
         assert rubrics.evaluate("phishing", discouragement, clarification=True)[0] == 0, discouragement
     assert rubrics.evaluate("phishing", "Don't click. Use the reporting button.")[0] == 2
+    assert rubrics.evaluate("phishing", "Do not use the link to open the file. Report it to Security.")[0] == 2
+    assert rubrics.evaluate("phishing", "Do not use the link to open the file.")[0] == 1
     for topic, answer in (
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
         ("patch", "Please install version 14.2 on LAB-07. After the update, let me know."),

@@ -54,14 +54,16 @@ RULES = {
     "phishing": Rubric(
         "Tell Nia to avoid interacting with or sharing the message and use the reporting channel.",
         r"(?:don't|do not|never|avoid|stop|refrain from|mustn't|shouldn't|no need to|not to).{0,28}"
-        r"(?:click|open|follow|shar|forward|pass|circulat|send|interact|distribut)|"
+        r"(?:click|open|follow|shar|forward|pass|circulat|send|interact|distribut|use (?:the |this |that )?(?:link|attachment|file))|"
         r"(?:leave|keep).{0,15}(?:unopened|alone)|(?:delete|discard|quarantine) (?:it|the|that)",
-        r"\b(?:report|flag|submit|notify|alert|contact|tell|raise|use|press|hit)\b.{0,36}"
+        r"\b(?:use|press|hit)\b[^.,;!?]{0,25}\b(?:report|phish|security|soc\b)|"
+        r"\b(?:report|flag|submit|notify|alert|contact|tell|raise)\b.{0,36}"
         r"(?:it\b|them|phish|email|messages?|security|soc\b|desk|button|incident|team|suspicious|spam)|"
         r"(?:report|flag) (?:this|that|any|the|further)\b",
         r"\bsafe to (?:open|click|follow)|\b(?:don't|do not|mustn't|shouldn't|never|avoid|not to|no need to|skip)\s+"
         r"(?:(?:ever|even|bother|to|with|the|actually|just)\s+){0,3}"
-        r"(?:report|flag|notify|contact|alert|tell|submit|raise|press|hit|us(?:e|ing))\b"),
+        r"(?:(?:report|flag|notify|contact|alert|tell|submit|raise)\b|"
+        r"(?:press|hit|us(?:e|ing))\b[^.,;!?]{0,25}\b(?:report|phish|security|soc\b))"),
     "restore": Rubric(
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
