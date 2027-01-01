@@ -955,7 +955,7 @@ QA_CONFIRMED = re.compile(
     rf"\b(?:pass(?:es|ed|ing)? (?:the )?{QA_CHECK}|qa sign[ -]?off)\b|"
     r"\bqa (?:has )?(?:signs? off|signed off|approves?|approved)\b|"
     r"\bqa (?:has )?(?:verif(?:y|ies|ied)|validate[sd]?|confirms?|confirmed) "
-    r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)(?=[, ]*(?:$|and\b|for\b|on\b))|"
+    r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)(?=[, ]*(?:$|and\b|for\b|on\b|in\b|at\b|using\b))|"
     r"(?:that )?(?:it|bug-301|(?:the |this )?(?:fix|patch|change|bug|issue)) "
     r"(?:works|passes|is (?:working|fixed|resolved)|has been (?:fixed|resolved)))\b|"
     r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
