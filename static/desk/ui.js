@@ -102,8 +102,12 @@ function link(label, url) {
     ['ci', openCiPanel], ['meeting', () => openMeeting()],
   ]);
   const key = url.slice('firstdesk://'.length);
-  const ticket = key.match(/^jira\/([a-zA-Z0-9_-]{1,40})$/);
-  const run = ticket ? () => ojum(ticket[1]) : actions.get(key);
+  const ticket = key.match(/^(?:incidents|jira)\/([a-zA-Z0-9_-]{1,40})$/);
+  const run = ticket ? async () => {
+    if (cc !== 'cybersecurity') return ojum(ticket[1]);
+    await openToolTab('tickets');
+    ojd(ticket[1]);
+  } : actions.get(key);
   return run ? button(label, run, 'desk-link') : label;
 }
 

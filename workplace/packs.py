@@ -152,12 +152,12 @@ _DAY_PACKS: dict[str, dict[int, dict]] = {
         },
         4: {
             "emails": [
-                {"id":"cyb-d4-e1","from_name":"Marcus Lin","from_role":"IT Director","from_email":"marcus@shieldwall.io","subject":"AWS access key — who has access to that repo?","body":"You'll see a GuardDuty alert about svc-prod-deploy used from us-west-1. We don't have anything in that region. Find out how the key leaked — Git history, Slack DM, laptop, anywhere. Then we rotate.\n\nMarcus","time":"08:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
+                {"id":"cyb-d4-e1","from_name":"Marcus Lin","from_role":"IT Director","from_email":"marcus@shieldwall.io","subject":"Stratus access key — who has access to that repo?","body":"You'll see a Stratus alert about svc-prod-deploy used from us-west-1. We don't have anything in that region. Find out how the key leaked — Git history, Relay DM, laptop, anywhere. Then we rotate.\n\nMarcus","time":"08:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
                 {"id":"cyb-d4-e2","from_name":"HR — Lana Foster","from_role":"HRBP","from_email":"lana@shieldwall.io","subject":"Confidential — d.thomas exit","body":"D. Thomas is leaving Friday. We just saw a 12,400-row CRM export. Do NOT alert the user. Document the activity and loop me in via Signal before any further action.\n\nLana","time":"16:30","read":False,"replied":False,"priority":"high","category":"info","requires_action":True},
             ],
             "tasks": [
                 {"id":"cyb-d4-t1","title":"Triage Day-4 alerts (5 new)","description":"IAM key, PsExec, SQLi CVE, internal scan, CRM export.","priority":"high","deadline":"17:00","status":"pending","points":40},
-                {"id":"cyb-d4-t2","title":"Investigate IAM key leak path","description":"Git, Slack, laptop. Trail of how svc-prod-deploy ended up in us-west-1.","priority":"high","deadline":"15:00","status":"pending","points":20},
+                {"id":"cyb-d4-t2","title":"Investigate IAM key leak path","description":"Git, Relay, laptop. Trail of how svc-prod-deploy ended up in us-west-1.","priority":"high","deadline":"15:00","status":"pending","points":20},
                 {"id":"cyb-d4-t3","title":"Quietly document d.thomas activity","description":"Per HR — no alert to user. Signal Lana.","priority":"high","deadline":"17:00","status":"pending","points":15},
             ],
         },

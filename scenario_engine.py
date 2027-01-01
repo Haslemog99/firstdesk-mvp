@@ -513,12 +513,12 @@ def rewrite_in_sim_surfaces(body: str) -> str:
         text = _append_link(text, "firstdesk://meeting",
                             "Join from the meeting pill, or open it here:", MEETING_LINK)
     ticket = re.search(r"\b(COMP-\d+)\b", text, re.I)
-    if ticket and "firstdesk://jira/" not in text:
+    if ticket and not re.search(r"firstdesk://(?:jira|incidents)/", text):
         tid = ticket.group(1).upper()
         text = _append_link(
-            text, f"firstdesk://jira/{tid}",
+            text, f"firstdesk://incidents/{tid}",
             "Open the ticket and add a comment with your evidence:",
-            f"[Open {tid}](firstdesk://jira/{tid})",
+            f"[Incident board · {tid}](firstdesk://incidents/{tid})",
         )
     return text
 
