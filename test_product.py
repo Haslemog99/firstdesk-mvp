@@ -260,6 +260,13 @@ def launch(u):
     ("On mobile open the keyboard then after it closes, verify payment.", False),
     ("On a phone open the keyboard then test payment after entering the address and dismiss the keyboard.", False),
     ("On mobile open the keyboard then verify payment once I enter the address and close it.", False),
+    ("On mobile open the keyboard then verify payment after I type, check my address, and dismiss it.", False),
+    ("On a phone open the keyboard then check payment once I type, dismiss the keyboard and save.", False),
+    ("On mobile open the keyboard then test payment after I verify the keyboard is visible and dismiss it.", False),
+    ("On mobile open the keyboard then test payment after I check the keyboard is visible, enter details "
+     "and dismiss it.", False),
+    ("On mobile open the keyboard then test payment after I type, dismiss it and open the keyboard again.", True),
+    ("On mobile open the keyboard then verify payment after typing, and wait for it to close.", False),
     ("On mobile open the keyboard then test payment after entering the address, then dismiss the keyboard.", True),
     ("On a phone open the keyboard then after entering the address test payment and dismiss it.", True),
     ("On a phone open the keyboard then verify checkout before I dismiss the keyboard.", True),
