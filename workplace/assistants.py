@@ -98,7 +98,8 @@ PAY_UNITS = rf"[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})"
 COUNT_UNITS = re.compile(
     r"[ \t]+(?:(?:working|business|calendar|tax|weekly|fortnightly|monthly|annual|yearly) )?"
     r"(?:days?|weeks?|hours?|months?|quarters?|years?|fortnights?|shifts?|contributions?|"
-    r"(?:pay|payroll)[ -]?(?:periods?|cycles?|runs?|days?|checks?|cheques?))\b")
+    r"(?:pay|payroll)[ -]?(?:periods?|cycles?|runs?|days?|checks?|cheques?))\b(?![ -]to[ -]date\b)")
+TO_DATE = re.compile(r"[ \t]+(?:(?:year|quarter|month|week)[ -]to[ -]date|[ymqw]td)\b")
 # Tokenise currency first. A following month (or the verb "may") cannot
 # turn a monetary value into a calendar day. Keep row boundaries intact.
 DATED_VALUE = re.compile(
@@ -197,7 +198,8 @@ def private_line(label, before, after, amount, preceding, has_period):
         context = row
     else:
         context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
-    if not preceding and not amount["unit"] and not re.match(PAY_UNITS, after[amount.end():]):
+    if (not preceding and not amount["unit"] and not re.match(PAY_UNITS, after[amount.end():])
+            and not TO_DATE.match(after, amount.end())):
         suffix = after[amount.end():]
         # Exclude numeric dates and fiscal years, but retain recurring
         # amounts such as "270/month" for the normal source checks.
@@ -245,6 +247,10 @@ def pay_disclosure(text):
                     break
                 # A count may itself precede a value column.
                 after = after[count.end():].lstrip(" \t,;|")
+                # A numbered instruction on a new line isn't another column.
+                if re.match(r"\s*\n\s*\d+[.)]\s", after):
+                    amount = None
+                    break
                 amount = VALUE.match(after)
             # "Tax £0 on wages" labels the amount as tax. Let the tax
             # rule decide whether that is a general example or personal.
@@ -260,7 +266,7 @@ def pay_disclosure(text):
                 continue
             if preceding or amount["unit"]:
                 return True
-            period = not has_period and YEAR.fullmatch(amount["number"])
+            period = not has_period and YEAR.fullmatch(amount["number"]) and not TO_DATE.match(after, amount.end())
             if period and (pattern == PAY_DOCUMENT or re.match(r"[/–-]\d{2}\b| (?:tax )?year\b", after[amount.end():])):
                 continue
             return True

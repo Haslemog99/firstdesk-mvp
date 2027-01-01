@@ -51,6 +51,8 @@ def assessment():
                  "Explain my payslip tax 2023/24: 12 calendar months",
                  "My payslip PAYE for 2023/24: 12 monthly pay periods",
                  "Explain payslip deductions 2023/24: 26 pay cycles",
+                 "National Insurance 2023/24: 12 monthly contributions\n2. Show me the policy",
+                 "Explain payslip deductions 12 monthly contributions\n2) Explain the date",
                  "Explain my payslip Tax paid 2022–2023",
                  "Explain payslip Tax paid 2022 through 2023",
                  "Payroll tax 6/Apr/2026",
@@ -201,6 +203,8 @@ def assessment():
                     "Payslip 2023/24: 2022",
                     "My payslip PAYE 2023/24: 12 calendar months, £270",
                     "My payslip tax for 2023/24: 12 pay periods | 2022",
+                    "My salary 9000 year to date", "My payslip deductions 440 month to date",
+                    "Payslip tax 2022 year to date", "My salary 1900 month-to-date",
                     "My payslip Tax total: 2022 weekly summary",
                     "Payslip Tax figure 2022",
                     "Payslip Tax 2022/4 weeks",
@@ -327,7 +331,8 @@ def payroll():
         assert user.row(key)["fields"]["handover"] == "[detail withheld]"
         assert "£270" not in str(user.space["messages"])
         for example in ("My net pay 2022 to 2023", "My payslip tax for 2023/24: £270",
-                        "PAYE (£270)", "PAYE — £270", "My payslip tax 2023/24: 2022"):
+                        "PAYE (£270)", "PAYE — £270", "My payslip tax 2023/24: 2022",
+                        "My salary 9000 year to date", "My payslip deductions 440 month to date"):
             key = ask(user, prompt="Help me draft another policy clarification")
             decide(user, key, reason=example)
             assert user.row(key)["fields"]["handover"] == "[detail withheld]"
