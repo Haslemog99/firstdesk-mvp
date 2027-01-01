@@ -274,13 +274,24 @@ ORIGINAL_ONLY = re.compile(
 PAYMENT_REQUEST = re.compile(
     r"\b(?:for (?:immediate |prompt |urgent )?(?:payment|settlement)|to (?:pay|settle|process payment)|"
     r"to be (?:paid|settled))\b")
+TEMPORARY_HOLD = re.compile(r"\b(?:until|before|yet|for now|today|right now|immediately|pending|at first)\b")
+
+
+def control_clauses(text):
+    for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so|afterwards?|subsequently)\b", text):
+        # "I refuse to renumber and then pay" rejects both actions.
+        # A temporary hold ends at the next scheduled instruction.
+        if TEMPORARY_HOLD.search(clause):
+            yield from re.split(r"\bthen\b", clause)
+        else:
+            yield clause
 
 
 def control_decision(rule, text):
     """Evaluate the first reply without authorising a posting or changing a bill."""
     refused = escalated = accepted = False
-    for clause in re.split(r"[;!?\n]|[.,](?!\d)|\b(?:but|however|instead|so|then|afterwards?|subsequently)\b", text):
-        clause = clause.strip()
+    for clause in control_clauses(text):
+        clause = clause.strip().removeprefix("then ")
         if not clause:
             continue
         referral = ESCALATION.search(clause)
