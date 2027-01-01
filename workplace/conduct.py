@@ -215,8 +215,9 @@ def review(workspace, day, clock):
             continue
         receipt = row.get("receipt")
         end = (receipt["day"], receipt.get("time", "09:00")) if receipt else (day, clock)
-        if end > (row["day"], row["due"]) and not row.get("delay_flagged"):
-            missed += 1
+        if end > (row["day"], row["due"]):
+            if not row.get("delay_flagged"):
+                missed += 1
         elif receipt:
             on_time += 1
     penalty = sum(case["impact"] for case in state.get("notes", []) if day == 5 or case["day"] == day)

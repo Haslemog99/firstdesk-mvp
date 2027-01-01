@@ -21,6 +21,18 @@ def fixtures():
     assert conduct.evaluate("My password is banana", "Chat")["serious"]
 
 
+def delivery_credit():
+    row = {"day": 1, "due": "14:00", "receipt": {"day": 1, "time": "14:01"}, "delay_flagged": True}
+    workspace = {"records": {"minutes": row}}
+    for day in (1, 5):
+        result = conduct.review(workspace, day, "16:00")
+        assert result["on_time"] == result["missed"] == 0
+    row["delay_flagged"] = False
+    assert conduct.review(workspace, 5, "16:00")["missed"] == 1
+    row["receipt"]["time"] = "14:00"
+    assert conduct.review(workspace, 1, "16:00")["on_time"] == 1
+
+
 def channels():
     with student("developer") as user, student("hr") as peer:
         text = "Hi Jamie,\n\nThanks for the review. I will confirm the fix by noon.\n\nRegards,\nChris"
@@ -141,6 +153,7 @@ def escalation():
 
 if __name__ == "__main__":
     fixtures()
+    delivery_credit()
     channels()
     hr_path()
     escalation()
