@@ -1011,11 +1011,12 @@ def after_checks(clause, action, rule):
     if rule is RULES["direct_push"] and re.fullmatch(
             r"both (?:are |have been )?(?:complete|completed|done|met|satisfied|successful|passed)", gate):
         lead = re.sub(r"\b(?:before|and)\s*$", "", before).rstrip(" ,")
-        gate = lead.rsplit(",", 1)[-1].strip()
-        pair = re.split(r"\band\b", gate)
-        if len(pair) != 2 or re.search(r"\b(?:defer|delay|postpone|put off|afterwards?)\b", gate):
+        parts = re.split(r"\s*(?:,\s*(?:and\b)?|\band\b)\s*", lead)
+        pair = parts[-2:]
+        if len(pair) != 2 or not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in pair):
             return False
-        if not all(CI_PASSED.search(part) or REVIEWED.search(part) for part in pair):
+        gate = " and ".join(pair)
+        if re.search(r"\b(?:defer|delay|postpone|put off|afterwards?)\b", gate):
             return False
     if UNMET_CHECK.search(gate):
         return False
