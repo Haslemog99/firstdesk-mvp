@@ -508,14 +508,15 @@ def control_decision(rule, text):
 # Prohibitions can govern a list, but a new decision starts its own clause.
 CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
-# An interrupted condition needs a constraint AND a separate result.
-# "Even without clearance" qualifies the action, whereas "ask for an
-# extension" is an alternative to signing by a deadline.
+# A result must offer an alternative to signing. A second instruction
+# to notify someone or file paperwork can follow an unsafe signature.
 INTERRUPTED_CONDITION = re.compile(
-    r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *| then )"
-    r"(?:then |please )*(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|"
-    r"contact|consult|notify|tell|escalate|refer|flag|report|document|record|log|wait|hold|"
-    r"pause|stop|postpone|delay|decline|refuse|cancel|let)\b")
+    r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
+    r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
+    r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)\b"
+    r"[^,;.?!]{0,65}\b(?:extension|more time|extra time|later deadline|postponement)|"
+    r"(?:document|record|log|report|flag|explain)\b[^,;.?!]{0,40}\b(?:delay|hold|blocker)|"
+    r"escalate|wait|hold|pause|stop|postpone|delay|decline|refuse|cancel)\b")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
     r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
