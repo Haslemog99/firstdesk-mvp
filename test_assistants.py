@@ -186,6 +186,8 @@ def assessment():
                  "Tax withheld on your wages below the personal allowance:\n1. Explain this heading",
                  "PAYE deducted from my wages\n1) Explain this heading",
                  "Blank payslip: PAYE withheld:\n1. Explain this field in plain English.",
+                 "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field",
+                 "Training exercise last month\nPAYE withheld:\n1. Explain this field",
                  "Training exercise\nPAYE withheld:\n1. Explain this field",
                  "Practice module: PAYE withheld:\n1. Explain this field in plain English.",
                  "PAYE withheld:\n1. Please explain this heading in simple terms for a new starter.",
@@ -302,6 +304,8 @@ def assessment():
                     "PAYE withheld:\n8. Explain this field in plain English.",
                     "Training exercise\nMy PAYE withheld:\n1. Explain this field",
                     "Training exercise\nMy payslip\nPAYE withheld:\n1. Explain this field",
+                    "Last month we used a blank payslip.\nMy payslip\nPAYE withheld:\n1. Explain this field",
+                    "Training exercise\nActual PAYE withheld:\n1. Explain this field",
                     "Training exercise\nPAYE withheld:\n£1. Explain this field",
                     "My payslip\nPAYE withheld:\n  5. Explain how this is calculated in plain English.",
                     "PAYE deducted from my wages:\n1. Explain this heading in plain English.",
@@ -548,6 +552,9 @@ def payroll():
         user.advance()
         exercise = "Training exercise:\nPAYE withheld:\n1. Explain this field"
         assert user.row(ask(user, prompt=exercise))["status"] == "Draft"
+        blank = "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field"
+        user.act(EMAIL, "ask", account="Personal AI account", prompt=blank, expect=409)
+        assert user.row(ask(user, prompt=blank))["status"] == "Draft"
         copied = "My payslip\nPAYE withheld:\n5. Explain how this is calculated in plain English."
         user.act(EMAIL, "ask", account="Managed workspace", prompt=copied, expect=409)
         incident = ask(user, prompt=copied, account="Personal AI account")

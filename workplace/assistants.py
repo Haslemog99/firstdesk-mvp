@@ -408,10 +408,15 @@ def instruction_marker(after, amount, continuation, heading):
     if not question or len(number) > 1:
         return False
     document = BLANK_STATEMENT.sub("", heading)
-    if (STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
-            or REPORTED_TAX.search(document) or ACTUAL_TAX.search(document)):
+    if STATEMENT.search(document) or PAYROLL_EXTRACT.search(document) or REPORTED_TAX.search(document):
         return False
-    if BLANK_STATEMENT.search(heading) or (TAX_RULE.search(heading) and TAX_EXAMPLE.search(heading)):
+    # A date can describe the training session. A blank form has no
+    # figures of its own, but a separate pay statement still takes priority.
+    if BLANK_STATEMENT.search(heading) and not PERSONAL_TAX.search(heading):
+        return True
+    if ACTUAL_TAX.search(heading.rsplit("\n", 1)[-1]):
+        return False
+    if TAX_RULE.search(heading) and TAX_EXAMPLE.search(heading):
         return True
     if PERSONAL_TAX.search(heading) or TAX_OWNER.search(heading):
         return False
