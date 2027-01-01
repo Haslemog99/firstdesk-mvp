@@ -188,9 +188,6 @@ REQUEST_PROOF = re.compile(
 SUPPORTING_DOCUMENT = re.compile(
     r" (?:only |solely |just )?(?:to (?:check|verify|confirm|identify|find|establish)|for) "
     r"(?:the |your )?(?:(?:transaction|payment|purchase) )?(?:date|amount|reference|time)\b")
-RECEIPT_REQUEST = re.compile(
-    r"\b(?:attach|provide|send|submit|upload|need|require|obtain|supply|include|request)\b"
-    r" (?:an? |the |your )?(?:(?:itemi[sz]ed|detailed|line[ -]item|original|official) )*receipts?\b")
 REPLACEMENT = re.compile(
     r"\b(?:instead|in (?:place|lieu) of|(?:can|may|will|could) (?:also )?replace|as a substitute|"
     r"(?:skip|waive|omit|without) (?:the |an? )?(?:itemi[sz]ed )?receipt)\b")
@@ -253,7 +250,12 @@ def proof_in_clause(text):
             purpose = after[permission.end():] if permission else after
             # A new named receipt has its own alternatives. A pronoun
             # in "and submit it instead" still refers to the statement.
-            statement = RECEIPT_REQUEST.split(after, maxsplit=1)[0]
+            following = CLAIM_PROOF.search(after)
+            statement = after
+            if following and following["type"].startswith("receipt"):
+                prefix = after[:following.start()]
+                if REQUEST_PROOF.search(prefix):
+                    statement = prefix
             if (alternative and previous_receipt) or REPLACEMENT.search(statement):
                 return -1
             if (required or permission or alternative) and not SUPPORTING_DOCUMENT.match(purpose):
