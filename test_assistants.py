@@ -272,6 +272,8 @@ def assessment():
                     "Explain tax £0 on your actual annual earnings recorded by the employer.",
                     "Your PAYE £120 was taken from your wages below the personal allowance.",
                     "Explain tax withheld £0 on your wages below the personal allowance.",
+                    "Tax withheld on your wages below the personal allowance: £25.",
+                    "PAYE deducted from my annual earnings above the UK personal allowance £81.",
                     "Explain PAYE £72 deducted on your annual earnings above the UK personal allowance.",
                     "My shop withheld tax £25 from weekly pay.",
                     "The shop deducted tax £45 from my weekly pay.",

@@ -90,6 +90,9 @@ REPORTED_TAX = re.compile(
     r"\b(?:shown|taken|deducted|withheld|reported|recorded|confirmed) by "
     r"(?:(?:the|an|my|our|your|their|his|her) )?(?:employer|payroll|pension provider)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
+DEDUCTION_HEADER = re.compile(
+    rf"^ (?:withheld|deducted|taken) (?:on|from) (?:my|your|our|his|her|their) {PAY_COMPONENT}\b"
+    rf"(?: (?:above|below|over|under|within) (?:the )?(?:uk )?{TAX_RULE.pattern})?")
 DEDUCTED_VALUE = re.compile(
     r"\s*(?:, *|[-–—] *)?(?:(?:which|that) )?"
     r"(?:(?:(?:my|our|your|the|their|his|her) )?(?:employer|company|payroll|firm|they|we|i) )?"
@@ -370,6 +373,10 @@ def pay_disclosure(text):
             has_period = False
             if label.group() in FISCAL_LABELS or pattern == PAY_DOCUMENT:
                 after, has_period = after_period(after, before)
+            if label.group() in ("tax", "paye"):
+                # A payslip can put the wage owner and threshold in the
+                # column heading. Keep that heading in source_field.
+                after = DEDUCTION_HEADER.sub("", after)
             amount = VALUE.match(after)
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.
