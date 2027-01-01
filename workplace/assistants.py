@@ -67,6 +67,9 @@ PERSONAL_TAX = re.compile(
     r"take[ -]home)\b")
 PAY_SOURCE = re.compile(rf"\b(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
+DEDUCTED_VALUE = re.compile(
+    r"\s*(?:, *|[-–—] *)?(?:(?:which|that|was|is|has|had|been|being|already|also|actually|directly) )*"
+    r"(?:withheld|deducted|taken|paid)\b")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
@@ -249,10 +252,9 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         if HEADING.search(before):
             bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
-            # A year in a report title is distinct from a value explicitly
-            # described by the writer as their deduction.
-            if not DEDUCTION.search(suffix) and not PAY_SOURCE.search(suffix) and not PERSONAL_TAX.search(suffix):
-                return False
+            # The verb must describe this value. A later question about
+            # how PAYE is deducted does not turn a year into an amount.
+            return bool(DEDUCTED_VALUE.match(suffix) or PAY_SOURCE.match(suffix.lstrip()))
     if re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
