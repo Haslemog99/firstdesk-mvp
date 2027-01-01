@@ -369,8 +369,12 @@ EXCLUDED_TEST = re.compile(
 OPEN_KEYBOARD = re.compile(
     rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
     rf"\b{OPEN_KEYBOARD_ACTION}")
+# Look for the checkout step or a purchase control. Other steps also have
+# buttons and confirmation messages (e.g. confirming the delivery address).
 PAYMENT_CHECK = re.compile(
-    MOBILE_TEST + r".{1,90}\b(?:payments?|checkout|pay|purchase|confirm(?:ation)?|button|conversion|completion)\b")
+    MOBILE_TEST + r".{1,90}\b(?:payments?|check[ -]?out|pay|purchase|"
+    r"(?:plac(?:e|ing)|submit(?:ting)?|confirm(?:ing)?|complet(?:e|ing)) (?:an? |the |my |your )?order|"
+    r"order (?:submission|placement)|confirm (?:button|control))\b")
 
 
 def checks_mobile_payment(plan):
