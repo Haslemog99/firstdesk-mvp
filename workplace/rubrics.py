@@ -101,12 +101,28 @@ FAILED_CHECK = re.compile(
 OUTAGE = re.compile(
     r"\b(?:directory|system|network|portal|server|database|application|service|internet|tool)"
     r" (?:is |was |remains |has |has been |currently |still )*(?:unavailable|unreachable|failed)\b")
-RETRY_BOUNDARY = re.compile(r"[,:\u2013\u2014]|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
+RETRY_BOUNDARY = re.compile(r"[,\u2013\u2014]|:(?!\d)|\b(?:so|therefore|but|yet|instead|however|please|then|and)\b")
 RETRY = re.compile(
     r"(?:(?:now|first|instead|again|still|also|always|in person|after|once|when|only if) )*"
     rf"(?:(?:ask|tell|require|instruct) (?:{DESK}|them) to )?"
     + LEAD + r"(?:(?:should|must|need to|have to) (?:first )?)?" + VERIFY)
-DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?)\b")
+DEFERRED_RETRY = re.compile(r"\b(?:tomorrow|later|eventually|next (?:week|month|day)|afterwards?|afternoon|evening|tonight)\b")
+DAY_PARTS = {"morning": 9, "noon": 12, "midday": 12, "afternoon": 15, "evening": 18, "tonight": 20}
+
+
+def scheduled_time(step):
+    """Resolve an explicit clock or day part within a single instruction."""
+    clock = re.search(r"\b(?:at |by )?(\d{1,2})(?::(\d{2})\s*([ap]m)?| *([ap]m))\b", step)
+    if clock:
+        hour = int(clock[1])
+        period = clock[3] or clock[4]
+        if period:
+            hour = hour % 12 + (12 if period == "pm" else 0)
+        return hour * 60 + int(clock[2] or 0)
+    for name, hour in DAY_PARTS.items():
+        if re.search(rf"\b{name}\b", step):
+            return hour * 60
+    return None
 REPORTING_VERB = r"(?:says?|reports?|notes?|states?|shows?|indicates?|confirms?)\s+(?:that )?"
 CHECK_REQUIRED = re.compile(
     r"\b(?P<article>no |an? |the )?(?:(?:user|employee|requester|caller|person)'s )?"
@@ -133,6 +149,12 @@ def resolve_identity(match):
 
 def restoration_text(text):
     """Exclude a prohibited channel from the evidence and the ordering check."""
+    # Discard a warning about a bad channel before the general "don't
+    # call" waiver rule. It isn't evidence of a positive check either.
+    for callback in reversed(list(CALLBACK.finditer(text))):
+        channel = CALLBACK_END.split(text[callback.end():], maxsplit=1)[0]
+        if PROHIBITED.search(text[:callback.start()]) and UNTRUSTED_SOURCE.search(channel):
+            text = text[:callback.start()] + "use unsafe details" + text[callback.end() + len(channel):]
     # In "tell IT when they can restore" the embedded question is the
     # object of "tell". Only the surrounding clauses set the order.
     text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
@@ -235,10 +257,16 @@ def restoration_order(text):
 def eligible_retry(part, instruction):
     if not RETRY.match(part):
         return False
-    if DEFERRED_RETRY.search(part) and re.search(r"\b(?:now|immediately|straight away)\b", instruction):
+    if DEFERRED_RETRY.search(part) and re.search(r"\bnow\b", instruction):
         return False
-    return not (re.search(r"\b(?:tomorrow|next (?:day|week|month))\b", part)
-                and re.search(r"\btoday\b", instruction))
+    future = re.search(r"\b(?:tomorrow|next (?:day|week|month))\b", part)
+    if future and re.search(r"\b(?:today|this morning|this afternoon|tonight)\b", instruction):
+        return False
+    if not future and re.search(r"\btomorrow\b", instruction):
+        return True
+    check = scheduled_time(part)
+    release = scheduled_time(instruction)
+    return check is None or release is None or check <= release
 
 
 # Two independent observations per answer. Match relationships, not case IDs.
