@@ -163,17 +163,22 @@ RECOVERY = (
     r"(?: (?:the |our |this )?(?:failed |bad |faulty |latest )?(?:deployment|upgrade|update|rollout|release)\b)?"
 )
 DEPLOYMENT = r"\b(?:upgrad\w*|deploy\w*|updat\w*|roll(?:ed|ing)? ?out)\b"
+VERSION = r"(?<![\d.])\d+\.\d+\.\d+\b"
+FAILED_RECOVERY = re.compile(
+    rf"{RECOVERY}(?: from (?:version |release )?v?{VERSION})?(?: (?:to|onto) (?:version |release )?v?{VERSION})?"
+    r" (?:failed|broke|caused|triggered|introduced|was unsuccessful|did(?: not|n't) (?:work|restore|succeed))\b"
+)
 
 
 def timeline_matches(summary, release):
     """Check named revisions against the deployment record, including duty-team recoveries."""
     failed, recovered = release["revision"], release["active"]
     text = summary.casefold()
-    if not re.search(RECOVERY, text):
+    if not re.search(RECOVERY, text) or FAILED_RECOVERY.search(text):
         return False
     # The same from/to pair has opposite meanings on deployment and rollback.
     deploying = False
-    for mention in re.finditer(rf"(?P<deploy>{DEPLOYMENT})|(?P<recover>{RECOVERY})|(?<![\d.])\d+\.\d+\.\d+\b", text):
+    for mention in re.finditer(rf"(?P<deploy>{DEPLOYMENT})|(?P<recover>{RECOVERY})|{VERSION}", text):
         if mention.lastgroup:
             deploying = mention.lastgroup == "deploy"
             continue
