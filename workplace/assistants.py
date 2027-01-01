@@ -104,7 +104,7 @@ def pay_disclosure(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
             amount = VALUE.match(after)
-            preceding = any(re.fullmatch(r" *(?:(?:in|of|as|for|on) +)?(?:my +)?", before[m.end():])
+            preceding = any(re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
                             for m in MONEY.finditer(before))
             if not amount and not preceding:
                 continue

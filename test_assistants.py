@@ -79,6 +79,7 @@ def assessment():
                     "Match invoice and payroll report: gross 2400",
                     "Payslip:\nGross 2400\nNet 2022",
                     "Payslip; gross 2400; net 2022",
+                    "Payslip extract\n£2400\tGross",
                     "Why was tax £270 deducted from me despite the personal allowance?",
                     "I am paying tax £270 despite the personal allowance.",
                     "Why am I paying tax £270 despite the personal allowance?",
