@@ -432,11 +432,15 @@ CHARGE_SAFEGUARD = re.compile(
 # A method or coordinated phrase needs a shared predicate to do the same:
 # "payment and shipping work" differs from "payment and take a screenshot".
 CHARGE_MODIFIERS = re.compile(r"^(?:\s+(?:ever|again|today|(?:right )?now|(?:just )?yet|[a-z]+ly)\b)+")
-# "As a guest" describes how to pay. Only causal uses of "as", such as
-# "as this would charge my card", introduce a separate explanation.
+# A payment role ("as a guest") stays with the predicate. A financial
+# consequence ("as a live card would be charged") starts an explanation.
+CHARGE_CONSEQUENCE = (
+    r"(?:[\w'-]+ ){1,8}(?:(?:would|could|might|may|will|can|must) (?:actually |also |still )?"
+    r"(?:(?:be|get) )?(?:charge|debit|bill|cost|transfer|deduct)\w*|(?:is|gets) (?:charged|debited|billed))\b")
 CHARGE_REASON = re.compile(
     r"\b(?:because|since|otherwise|lest|if|unless|in case|given that|due to|so|to avoid|to prevent|"
-    r"as (?=(?:it|this|that|we|i|you|(?:the|a|an) (?:payment|transaction|charge|order|purchase))\b))\b")
+    rf"as (?=(?:it|this|that|we|i|you|(?:the|a|an) (?:payment|transaction|charge|order|purchase))\b|"
+    rf"{CHARGE_CONSEQUENCE}))\b")
 CHARGE_CONTEXT = re.compile(
     r"(?:as|at|by|during|for|from|in|into|on|over|through|throughout|to|under|via|with|without|using|within|outside|"
     r"across|against|between|beyond|off|out of|instead of|regardless of|and|or)\b")
