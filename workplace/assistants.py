@@ -52,9 +52,11 @@ PAYROLL_AUDIENCE = re.compile(
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
 PERSONAL_TAX = re.compile(
-    r"\b(?:my (?:income )?(?:tax|deduction|pay|earnings)|from (?:me|my (?:pay|wages|earnings))|"
-    r"(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged)|take[ -]home)\b")
-TRANSACTION = re.compile(r"\b(?:invoices?|bills?|receipts?|vat|orders?|quotes?)\b")
+    r"\b(?:income tax|paye|take[ -]home|from me|my deductions?|"
+    r"(?:my |from (?:the )?)pay|wages|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)\b")
+TAX_PAYER = re.compile(
+    r"\b(?:my tax|(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged))\b")
+CLAUSE = re.compile(r"\b(?:but|and (?:why|how|when|explain|check|my|i))\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
@@ -73,19 +75,18 @@ def pay_context(row, label):
         return True
     if label == "tax" and PERSONAL_TAX.search(source):
         return True
-    # An invoice supplied by the Payroll team is still a commercial record.
-    # A named pay document or personal deduction takes priority over its sender.
-    if TRANSACTION.search(source):
-        return False
-    if PAYROLL_HEADING.search(source):
+    # Keep the sender of a bill distinct from the source of a salary figure.
+    source = re.sub(r"\b(?:invoices?|bills?|receipts?) from (?:the )?payroll\b|\bpayroll team\b",
+                    "invoice", source)
+    if PAYROLL_HEADING.search(source) or re.search(r"\bmy payroll\b", source):
         return True
+    if ACCOUNTING.search(source):
+        return False
     if label == "tax":
-        if re.search(r"\b(?:withheld|deducted)\b", source) and not ACCOUNTING.search(source):
+        if TAX_PAYER.search(source) or re.search(r"\b(?:withheld|deducted)\b", source):
             return True
         if TAX_RULE.search(source):
             return False
-    if ACCOUNTING.search(source):
-        return False
     if re.search(r"\bpayroll\b", source):
         return True
     return None
@@ -96,7 +97,8 @@ def private_line(label, before, after, amount, preceding):
     # Resolve the local row first. Only unlabelled table rows inherit an
     # earlier heading. A future row cannot change a previous field's source.
     *headings, before = ROW.split(BOUNDARY.split(before)[-1])
-    after = ROW.split(BOUNDARY.split(after, 1)[0], 1)[0]
+    before = CLAUSE.split(before)[-1]
+    after = CLAUSE.split(ROW.split(BOUNDARY.split(after, 1)[0], 1)[0], 1)[0]
     context = before + label + after
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
