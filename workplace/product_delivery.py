@@ -331,7 +331,8 @@ VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
 EXCLUSION = (r"\b(?:exclude|skip|avoid|never|don't|not|won't|no|except|without|omit)\s+"
              r"(?:(?:the|on|with|while|when|a|testing|checking|on-screen) )*")
-STEP_BOUNDARY = r"[.!?;\n]|\b(?:but|however|instead)\b"
+# Keep decimal zoom levels and version numbers in their original instruction.
+STEP_BOUNDARY = r"[!?;\n]|(?<!\d)\.|\.(?!\d)|\b(?:but|however|instead)\b"
 EXCLUDED_SEQUENCE = re.compile(
     rf"{EXCLUSION}keyboard[ -](?:is )?{KEYBOARD_TRANSITION}"
     rf".*?(?={STEP_BOUNDARY}|,| (?:and|then) {MOBILE_TEST}|$)")
