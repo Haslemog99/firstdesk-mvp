@@ -1136,6 +1136,10 @@ EXPLAIN = r"(?:explain|clarify|describe|outline|mention)"
 REPORT_BOUNDARY = re.compile(
     rf"(?:,|\band\b)\s*(?=(?:i|we|will|won't|cannot|can't|{EXPLAIN})\b)")
 EXPLANATION = re.compile(rf"(?:(?:(?:i|we)(?:'ll| will| can)?|will) )?(?:also )?{EXPLAIN}\b")
+HANDOFF = (rf"(?:gone|go|sent|send|handed|passed|submitted|delivered|shipped|forwarded|moved) "
+           rf"(?:(?:{QA_TARGET}|it|the build) )?(?:over )?to ")
+PENDING_HANDOFF = re.compile(
+    rf"\b(?:not|hasn't|haven't|wasn't|isn't|didn't|never) (?:yet )?(?:been )?{HANDOFF}(?:qa|testing)\b")
 OTHER_RECIPIENT = re.compile(
     r"\bto (?:(?:a|the|my|our|your) )?(?:testers?|developers?|engineers?|teammates?|colleagues?|"
     r"customers?|clients?|qa|support|product|sales|them|him|her)\b")
@@ -1145,7 +1149,9 @@ def release_reports(clause):
     """An explanation inherits the preceding recipient unless it names another."""
     report, *parts = REPORT_BOUNDARY.split(clause)
     for part in parts:
-        if EXPLANATION.match(part) and not OTHER_RECIPIENT.search(part):
+        # In "explain that the patch went to QA", the patch went to QA.
+        # Only a recipient of the explanation changes the audience.
+        if EXPLANATION.match(part) and not OTHER_RECIPIENT.search(re.sub(HANDOFF, "", part)):
             report += " " + part
         else:
             yield report
@@ -1160,7 +1166,7 @@ def release_escalation(clause):
         return False
     # Remove denials individually so an independent warning still counts.
     report = DENIED_CONCERN.sub("", NO_DEFECTS.sub("complete", clause))
-    if RELEASE_BLOCKER.search(report):
+    if RELEASE_BLOCKER.search(report) or PENDING_HANDOFF.search(report):
         return True
     if re.search(r"\b(?:done|completed?|closed|resolved|finished|signed off|approved)\b", clause[referral.end():]):
         return False

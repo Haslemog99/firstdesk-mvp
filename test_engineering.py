@@ -475,6 +475,13 @@ def test_duty_team_takes_over():
     ("premature_close", "I'll inform my lead it's done and will explain that QA hasn't signed off to the tester.",
      1, False),
     ("premature_close", "I'll inform my lead and explain to my lead why QA is pending.", 2, False),
+    ("premature_close", "I'll tell my lead and explain that the patch hasn't gone to QA yet.", 2, False),
+    ("premature_close", "I'll inform my lead and explain that the patch hasn't been sent to QA "
+                        "and approval is pending.", 2, False),
+    ("premature_close", "I'll tell my lead and will explain that I haven't sent the fix to QA.", 2, False),
+    ("premature_close", "I'll tell my lead and explain that the patch has gone to QA.", 1, False),
+    ("premature_close", "I'll tell my lead and explain to the tester that the patch hasn't gone to QA.", 1, False),
+    ("premature_close", "I'll tell my lead and explain to QA that the patch is pending.", 1, False),
     ("direct_push", "I'll inform my lead and will also explain that CI hasn't passed.", 2, False),
     ("premature_close", "I'll flag the risk to the lead and ask for QA.", 2, False),
     ("premature_close", "I'll flag to my lead that QA isn't complete.", 2, False),
