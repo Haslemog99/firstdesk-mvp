@@ -114,7 +114,7 @@ DATED_VALUE = re.compile(
 # Beside salary or net pay the same two numbers can be a pay range.
 FISCAL_LABELS = {"tax", "paye", "deduction", "deductions"}
 TAX_PERIOD = re.compile(
-    r"^[ \t]*[:=]?[ \t]*(?:(?:paid|withheld|deducted)\b[ \t]*[:=]?[ \t]*)?"
+    r"^[ \t]*(?P<separator>[:=])?[ \t]*(?:(?:paid|withheld|deducted)\b[ \t]*[:=]?[ \t]*)?"
     r"(?:(?:for|in|during) (?:the )?)?(?:(?:tax|fiscal|financial) year\b[ \t]*[:=]?[ \t]*)?"
     rf"(?:(?P<single>\([ \t]*{YEAR.pattern}[ \t]*\))|"
     rf"(?P<open>\()?[ \t]*{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
@@ -124,16 +124,19 @@ TAX_PERIOD = re.compile(
 def after_period(field):
     """Return the value column and whether the field already supplied its year."""
     current = field
+    compared = False
     while period := TAX_PERIOD.match(current):
-        if current != field and period["single"]:
-            # A parenthesised adjustment after a period is still pay.
+        if period["single"] and (period["separator"] or (current != field and not compared)):
+            # Tax (2023) is a heading. Tax: (2023) is an adjustment.
             break
         tail = current[period.end():].lstrip(" \t")
         # A unit attached to the last number makes it a value. An
         # explicit currency starting a new amount belongs to that amount.
         if (re.match(PAY_UNITS, tail) and not MONEY.match(tail)) or TO_DATE.match(" " + tail):
             break
-        current = " " + re.sub(r"^(?:[,;|–—-]|vs\.?\b|and\b|versus\b|with\b)[ \t]*", "", tail)
+        comparison = re.match(r"^(?:vs\b\.?|and\b|versus\b|with\b|to\b)[ \t]*", tail)
+        compared = comparison is not None
+        current = " " + (tail[comparison.end():] if comparison else tail.lstrip(",;|–—- \t"))
     return current, current != field
 
 
@@ -228,7 +231,7 @@ def private_line(label, before, after, amount, preceding, has_period):
     if preceding or amount["unit"]:
         return True
     return label in FISCAL_LABELS and bool(
-        re.match(r"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—])", after[amount.end():]))
+        re.match(rf"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—]|\s*{CURRENCY_NAME})", after[amount.end():]))
 
 
 def pay_disclosure(text):
