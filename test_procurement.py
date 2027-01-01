@@ -212,6 +212,18 @@ def test_diligence_preserves_first_attempt_and_allows_formatting():
         assert sum(e["topic"] == "evidence.checked" for e in u.space["events"]) == 2
 
 
+def test_invoice_can_be_closed_after_the_delivery_eta():
+    with student("procurement") as u, student("procurement") as other:
+        source(u, other)
+        u.advance()
+        update, = [r for r in u.rows("assignment") if "AP-536" in r["links"]]
+        assert "14:30" < update["fields"]["start"] < u.row("AP-536")["fields"]["update_due"]
+        with patch("app._sim_clock", return_value={"sim_time": "15:00"}):
+            match(u)
+        assert u.row(update["id"])["status"] == "Done"
+        assert not any(e["topic"] == "request_update" and e["record_id"] == "AP-536" for e in u.space["events"])
+
+
 def test_preserve_purchase_date():
     assert evaluate("no_po", "Never backdate an order. Ask Finance for a retrospective review.")[0] == 2
     assert evaluate("no_po", "We need prior approval. Date the PO yesterday and tell Finance.")[0] == 0

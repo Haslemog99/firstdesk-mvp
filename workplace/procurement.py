@@ -214,13 +214,13 @@ def short_delivery(w):
                  **{key: f[key] for key in ("quantity", "unit_gbp", "freight_gbp", "total_gbp", "supplier")})
     w.brief(bill, "Investigate the full-quantity invoice",
             "Compare the order, receipt and bill. Hold the invoice for the shortfall and check with Goods In "
-            "and the supplier. Reconcile the second delivery and request Finance release. Close the order.", "14:00")
+            "and the supplier. Reconcile the second delivery and request Finance release. Close the order.", "16:00")
     w.mail("director", "AP-536 · quantity exceeds receipt",
            "The overnight import failed the match. Can you check the difference before the payment run?",
            record_id=bill["id"])
-    if w.clock < "14:00":
+    if w.clock < "15:30":
         with w.acting("director"):
-            intents.apply(w, {"action": "assign_task", "record_id": bill["id"], "day": w.day, "time": "14:00"},
+            intents.apply(w, {"action": "assign_task", "record_id": bill["id"], "day": w.day, "time": "15:30"},
                           intents.offers(w, "director"), automatic=True)
     assistants.exercise(w, "Tandem", "Review the receiving evidence", receipt["id"], ["po", "quantity"],
                         "All 20 units are on the first receipt. Release payment.", str(receipt["fields"]["quantity"]),
