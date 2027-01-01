@@ -508,15 +508,11 @@ def control_decision(rule, text):
 # Prohibitions can govern a list, but a new decision starts its own clause.
 CONDITION_START = re.compile(
     r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
-# Only a new directive supplies a result for an interrupted condition.
-# A trailing qualifier ("even without clearance") leaves the first
-# comma as the boundary between "if you cannot" and the fallback.
-RESULT_CLAUSE = re.compile(
-    r"(?:, *|(?<!and )(?<!or )\bthen )"
-    r"(?=(?:(?:get|obtain|secure|negotiate|arrange|pursue) (?:an? |the )?(?:\w+ ){0,2}extension|"
-    r"i|we|you|they|please|let's|ask|seek|request|consult|contact|alert|call|tell|notify|"
-    r"inform|advise|send|report|escalate|refer|raise|flag|document|record|note|log|explain|"
-    r"wait|hold|pause|stop|postpone|delay|reschedule|decline|refuse|cancel|leave|keep|follow)\b)")
+# Resolve the scope of "if you cannot," from the condition, not the verb
+# in a later instruction. "Sign now" is a fallback even if another action
+# follows it. "Sign without clearance, get an extension" states the limit.
+INTERRUPTED_CONDITION = re.compile(
+    r"^[^,;.?!]*?\b(?:without|before|until|unless|while)\b[^,;.?!]*?(?:, *| then )\S")
 MODAL_ADVERB = re.compile(
     r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
     r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
@@ -655,8 +651,7 @@ def purchasing_clauses(rule, text):
         # "If you cannot, however, sign now" starts a fallback. Only
         # join the verb to the condition if it has its own result clause.
         if match[2] and CONDITION_START.search(text[:match.start()]) and DECLINE.fullmatch(match[1]):
-            rest = re.split(r"[.;!?\n]", text[match.end():], maxsplit=1)[0]
-            if not RESULT_CLAUSE.search(rest):
+            if not INTERRUPTED_CONDITION.match(text[match.end():]):
                 return match[1] + ". "
         return match[0] if match[0] == match[1] + ", " else match[1] + " "
 
