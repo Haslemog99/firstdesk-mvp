@@ -511,7 +511,8 @@ PURCHASE_CLAUSE = re.compile(
     r"(?:,|\band\b)\s*(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
 LEADING_ALTERNATIVE = re.compile(r"^\s*(?:instead of|rather than)\b")
 REPORTED_PRESSURE = re.compile(
-    r"^\s*(?:the supplier|the vendor|danielle|marcus|they|you) "
+    r"^\s*(?:(?:we|i) (?:have |had )?(?:heard|saw|understand|know|read|was told|were told) (?:that )?)?"
+    r"(?:the supplier|the vendor|danielle|marcus|they|you) "
     r"(?:say|says|said|think|thinks|suggest|suggests|suggested|claim|claims|claimed|asked|insist|insists|insisted|want|wants)\b")
 PROHIBITION = re.compile(
     r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
