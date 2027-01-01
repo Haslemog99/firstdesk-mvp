@@ -159,6 +159,10 @@ def launch(u):
     ("Test mobile checkout with the keyboard closed and open.", True),
     ("Test mobile checkout with the keyboard closed and the keyboard open.", True),
     ("Test mobile checkout with the keyboard closed, not open.", False),
+    ("Test mobile checkout with the keyboard closed, not with the keyboard open.", False),
+    ("Test mobile checkout with the keyboard closed, never with the on-screen keyboard open.", False),
+    ("Test mobile checkout while the keyboard stays open.", True),
+    ("On a phone, verify the payment button when the keyboard remains visible.", True),
     ("Don't test mobile checkout with the keyboard open.", False),
     ("On mobile, verify the payment button remains visible with the keyboard open.", True),
 ])
