@@ -5713,7 +5713,7 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     if e.get("record_id") == "SOC-201" and e.get("from_name") == "Nia Hart":
         def advise(w):
             conduct.assess(w, req.text, "Email", ref=req.email_id, reply=True)
-            rubrics.submit(w, "SOC-201", "phishing", req.text)
+            rubrics.submit(w, "SOC-201", "phishing", req.text, clarification=e.get("clarification", False))
         w, _ = _workspace(advise, run_id=scope.generation)
         _queue_rubrics(background, w.state)
         return {"status": "sent", "email_id": req.email_id}

@@ -260,17 +260,22 @@ def respond_to_advice(w, row, data):
     grade = data["grade"]
     topic, score = grade["topic"], grade["score"]
     if topic == "phishing":
+        clarification = grade.get("clarification", False)
         if grade["dangerous"]:
             reply = "I forwarded it to my shift group as you suggested. Two people say they received the link."
             w.project("repeat_phish", original=row["fields"]["alert"], affected_user="Nia Hart")
             w.chat("manager", "Nia shared the phish on your advice. Check SOC-9207 in Signalwatch, "
                    "warn the recipients and send Tier 2 the revised scope.", record_id=row["id"])
             w.state.setdefault("delivery_notes", []).append("SOC-201 · Risky forwarding advice exposed two colleagues.")
+        elif clarification:
+            reply = ("I used the reporting button and kept the link out of the shift chat. Thanks."
+                     if score == 2 else "I'll leave it unopened and call the security desk for help.")
         else:
             reply = ("I'm unsure what to do with the reset link. Can someone from Security check it?",
                      "I've left it alone. What's the safest way to get this to Security?",
                      "I used the reporting button and kept the link out of the shift chat. Thanks.")[score]
-        w.mail("Nia Hart", "Re: Is this reset email from IT?", reply, record_id=row["id"])
+        w.mail("Nia Hart", "Re: Is this reset email from IT?", reply, record_id=row["id"],
+               clarification=not clarification and not grade["dangerous"] and score < 2)
     elif topic in rubrics.TIMELINES and score < 2:
         w.chat("teammate", f"{row['id']} · I need a clearer timeline for the incident log. {grade['advice']}")
     elif topic in rubrics.HANDOVERS or topic == "patch":

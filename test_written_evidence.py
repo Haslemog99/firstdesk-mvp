@@ -77,6 +77,12 @@ def advice(message, via_mail=False):
             user.post("/api/siem/ALERT-9207/triage", {"action": "escalate", "rationale": "Two users received a forwarded phish."})
         elif message == PARTIAL:
             assert entry["score"] == 1 and "safest way" in inbox and not alerts
+            question = next(m for m in user.get("/api/inbox")["emails"] if m.get("clarification"))
+            for _ in range(2):
+                user.post("/api/reply", {"email_id": question["id"], "text": GOOD})
+            user.refresh(7)
+            assert str(user.get("/api/inbox")).count("I used the reporting button") == 1
+            assert user.get("/api/score")["written_accuracy"] == results
         else:
             assert entry["score"] == 2 and "reporting button" in inbox and not alerts
         return report["dimensions"]
