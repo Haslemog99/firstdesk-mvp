@@ -340,6 +340,7 @@ ORIENTATION_EXCLUSION = re.compile(
     rf"{DEVICE_PREFIX}"
     rf"(?:{MOBILE_DEVICE} (?:in|using|rotated to) {ORIENTATION}|{ORIENTATION} {MOBILE_DEVICE})\b")
 DESKTOP_ONLY = r"\b(?:desktop[ -]only|only (?:on )?desktop)\b"
+DESKTOP_BASELINE = re.compile(r"\bdesktop[ -]only (?:baseline|benchmark|reference|screenshot)s?\b")
 DEVICE_RESTRICTION = rf"(?:{DESKTOP_ONLY}|(?:do )?{DEVICE_PREFIX}(?:desktop (?:and|or) )?{MOBILE_DEVICE})"
 SKIPPED_MOBILE_CHECK = re.compile(
     rf"{EXCLUSION}(?:{CHECK_TARGET} (?:on|for|using) {MOBILE_DEVICE}|"
@@ -614,6 +615,8 @@ def mobile_check(summary):
     lesson = re.sub(r":\s+", ": ", lesson)
     # A narrower exception neither supplies phone coverage nor excludes all phones.
     lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
+    # A desktop reference is not the device running the test.
+    lesson = DESKTOP_BASELINE.sub("baseline", lesson)
     # Resolve "but don't confirm payment" against the original instruction.
     # Removing the safeguard first can strand a later "skip Pay" in a new plan.
     return any(checks_mobile_payment(CHARGE_SAFEGUARD.sub(remove_charge_safeguard, plan))
