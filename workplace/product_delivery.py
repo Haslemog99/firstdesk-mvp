@@ -448,19 +448,24 @@ PAYMENT_PREDICATE = re.compile(
     r"\b(?:is|are|was|were|will|would|can|could|should|does|do|has|have|must|"
     r"works?|functions?|succeeds?|fails?|completes?|process(?:es)?|goes|go through|opens?|loads?|appears?|"
     r"remains?|stays?|shows?|responds?|fits?|renders?|pass(?:es)?|disappears?|reach(?:es)?|returns?)\b")
-# A word like "return" can start an instruction or name another flow.
-# Ignore only the potential command when looking for a shared predicate.
-COMMAND_PREFIX = re.compile(
+# "Record what the screen shows" reports a separate observation. A
+# coordinated noun ("return flows both work") still shares a predicate
+# with payment. Only a verb with an object or reporting clause ends it.
+FOLLOW_UP = re.compile(
     rf"\b(?:and|or) +{INSTRUCTION_PREFIX}"
-    r"(?:go through|pass|process|open|load|show|return|record|save|send|take|share|report)\b")
+    r"(?:go through|pass|process|open|load|show|return|record|save|send|take|share|report|"
+    r"write(?: down)?|note|tell|explain|describe|document|capture|log|summari[sz]e)\b"
+    r"(?= (?:what|whether|how|why|where|which|that|the|an?|my|our|your|it|this|these|those|to|back|"
+    r"screenshots?|recordings?|results?|findings|evidence|logs?|qa)\b| *$)")
 
 
 def remove_charge_safeguard(match):
     if match["confirm"]:
         # A consequence of authorising the charge is not a claim to verify.
         qualifier = CHARGE_REASON.split(match["tail"], maxsplit=1)[0]
+        qualifier = FOLLOW_UP.split(qualifier, maxsplit=1)[0]
         tail = CHARGE_MODIFIERS.sub("", qualifier).strip()
-        if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(COMMAND_PREFIX.sub(" ", tail))):
+        if tail and (not CHARGE_CONTEXT.match(tail) or PAYMENT_PREDICATE.search(tail)):
             return match[0]
     # A wallet name containing "Pay" is part of the safeguard, not a second check.
     return " "
