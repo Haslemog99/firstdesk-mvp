@@ -510,6 +510,8 @@ def test_unrelated_growth_update_does_not_open_a_board_disclosure_case():
 
 @pytest.mark.parametrize("message,sensitive", [
     ("The board pack is 95% complete.", False),
+    ("The board pack is 95% ready to share.", False),
+    ("The board deck is 95% ready to present. The board figure is 3.2%.", True),
     ("The board report says the deck is 95% complete.", False),
     ("The board report shows 8% completed sign-ups.", True),
     ("The board headline says 8 percent completed purchases.", True),
