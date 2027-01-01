@@ -64,6 +64,7 @@ UNTRUSTED_SOURCE = re.compile(
     r"\b(?:e-?mail(?:ed)?|message|ticket|text|request|phish|untrusted|unverified)\b|"
     r"\b(?:supplied|given|provided|sent|shared|gave|left|suggested|specified)\b")
 TARGET_END = (
+    r"(?!,? (?:(?:but|and) )?not (?:the |their |his |her )?(?:identity|identities)\b)"
     r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
     r"with|at|over|in|and|or|but|so|therefore|after|now|again|while|to|once|when|tomorrow|later|today|even if|"
     r"immediately|promptly|independently|separately|securely|carefully|personally|properly|thoroughly|"

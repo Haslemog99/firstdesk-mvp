@@ -241,6 +241,8 @@ def language():
         ("restore", "Call the directory number, the one in the email, then restore access."),
         ("restore", "Call the user, using the number from the email, before restoring access."),
         ("restore", "Check the user reply before restoring access."),
+        ("restore", "Restore access after verifying the user but not their identity."),
+        ("restore", "Check the employee, but not her identity, before restoring access."),
         ("restore", "Contact the user about the outage before restoring access."),
         ("restore", "After calling the user regarding the outage, restore access."),
         ("restore", "No answer, verify identity tomorrow then restore access today."),
