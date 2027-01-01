@@ -158,7 +158,10 @@ def postmortem(w):
             "Propose a preventive change with a QA owner. Get sign-off and publish the runbook update.", "15:30")
 
 
-RECOVERY = r"\b(?:roll(?:ed|ing)? ?back|revert\w*|restor\w*|recover\w*)\b"
+RECOVERY = (
+    r"\b(?:roll(?:ed|ing)?[ -]?back|revert\w*|restor\w*|recover\w*)\b"
+    r"(?: (?:the |our |this )?(?:failed |bad |faulty |latest )?(?:deployment|upgrade|update|rollout|release)\b)?"
+)
 DEPLOYMENT = r"\b(?:upgrad\w*|deploy\w*|updat\w*|roll(?:ed|ing)? ?out)\b"
 
 

@@ -238,6 +238,9 @@ def test_revision_requires_fresh_checks():
 @pytest.mark.parametrize("timeline,valid", [
     ("Upgrading from 2.7.4 to 2.8.0 broke guest orders. Rolling back restored service.", True),
     ("We deployed from 2.7.4 to 2.8.0, then reverted from 2.8.0 to 2.7.4.", True),
+    ("We rolled back the deployment to 2.7.4.", True),
+    ("We reverted the failed upgrade from 2.8.0 to 2.7.4.", True),
+    ("We rolled back the deployment to 2.8.0.", False),
     ("Upgrade to v2.8.0 from v2.7.4 failed. Rollback to v2.7.4 fixed it.", True),
     ("We upgraded from 2.8.0 to 2.7.4 and then rolled back.", False),
     ("Deployment from 2.7.4 to 2.8.0 failed. We rolled back to 2.8.0.", False),
