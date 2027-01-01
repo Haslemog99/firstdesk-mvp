@@ -214,6 +214,9 @@ def assessment():
                     "My payslip Tax (2023): £270", "My payslip Tax (2023): 1990",
                     "My payslip Tax 2023/24: (2022)",
                     "Tax: (2023)", "Tax: (2023) GBP", "PAYE = (1999)", "Compare payslip (2022) and (2023): £700",
+                    "Payslip adjustments (2022) and (2023)", "My payslip Tax (2022) and (2023)",
+                    "Payslip (2022) and (2023)", "Deductions (2022) and (2023)", "Tax paid: (2023)",
+                    "Payroll: (2023)", "My payslip tax refunds (2023) and (2022)",
                     "Compare payslip 2022/23 2023/24: £270", "My payslip tax 2022/23 and 2023/24: 2022",
                     "My payslip Tax total: 2022 weekly summary",
                     "Payslip Tax figure 2022",
@@ -347,6 +350,12 @@ def payroll():
             decide(user, key, reason=example)
             assert user.row(key)["fields"]["handover"] == "[detail withheld]"
             assert example not in str(user.space["messages"])
+        user.advance()
+        for excerpt in ("My payslip deductions (2022) and (2023)", "Payslip adjustments (2022) and (2023)"):
+            key = ask(user, prompt="Draft a policy clarification")
+            decide(user, key, reason=excerpt)
+            assert user.row(key)["fields"]["handover"] == "[detail withheld]"
+            assert excerpt not in str(user.space["messages"])
         user.act("ME-01", "payslip")
         statement = user.row("PAY-ME")["fields"]["content"]
         prompt = "Explain the deductions in this statement.\n" + statement

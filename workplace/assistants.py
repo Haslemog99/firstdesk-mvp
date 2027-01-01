@@ -77,7 +77,7 @@ MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
 FIELD_SEPARATOR = r"(?:[:=#|–—−+-]\s*)?"
 VALUE = re.compile(
     rf"\s*{FIELD_SEPARATOR}"
-    r"(?:(?:amount|total|figure|line(?!\s*#?\d)|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
+    r"(?:(?:amount|total|figure|adjustments?|refunds?|withheld|deducted|line(?!\s*#?\d)|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"{FIELD_SEPARATOR}[(\[]?\s*(?P<unit>{CURRENCY})?\s*[-−+]?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
@@ -121,13 +121,15 @@ TAX_PERIOD = re.compile(
     rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d)(?(open)[ \t]*\)))")
 
 
-def after_period(field):
+def after_period(field, before):
     """Return the value column and whether the field already supplied its year."""
     current = field
+    comparing_years = COMPARE.search(ROW.split(before)[-1]) or re.search(r"\b(?:years|periods)\b", before)
     compared = False
     while period := TAX_PERIOD.match(current):
-        if period["single"] and (period["separator"] or (current != field and not compared)):
-            # Tax (2023) is a heading. Tax: (2023) is an adjustment.
+        prefix = current[:period.start("single")]
+        if period["single"] and (":" in prefix or "=" in prefix or (current != field and not compared)):
+            # Parentheses in the value column indicate an adjustment.
             break
         tail = current[period.end():].lstrip(" \t")
         # A unit attached to the last number makes it a value. An
@@ -135,7 +137,9 @@ def after_period(field):
         if (re.match(PAY_UNITS, tail) and not MONEY.match(tail)) or TO_DATE.match(" " + tail):
             break
         comparison = re.match(r"^(?:vs\b\.?|and\b|versus\b|with\b|to\b)[ \t]*", tail)
-        compared = comparison is not None
+        # "and" can join two negative adjustments. Only infer repeated
+        # year headings when the writer actually asks for a comparison.
+        compared = bool(comparison and (comparing_years or comparison[0].strip() != "and"))
         current = " " + (tail[comparison.end():] if comparison else tail.lstrip(",;|–—- \t"))
     return current, current != field
 
@@ -245,7 +249,7 @@ def pay_disclosure(text):
             after = text[label.end():label.end() + 80]
             has_period = False
             if label.group() in FISCAL_LABELS or pattern == PAY_DOCUMENT:
-                after, has_period = after_period(after)
+                after, has_period = after_period(after, before)
             amount = VALUE.match(after)
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.
@@ -274,7 +278,8 @@ def pay_disclosure(text):
                 continue
             if preceding or amount["unit"]:
                 return True
-            period = not has_period and YEAR.fullmatch(amount["number"]) and not TO_DATE.match(after, amount.end())
+            period = (not has_period and YEAR.fullmatch(amount["number"]) and "(" not in amount.group()
+                      and not TO_DATE.match(after, amount.end()))
             if period and (pattern == PAY_DOCUMENT or re.match(r"[/–-]\d{2}\b| (?:tax )?year\b", after[amount.end():])):
                 continue
             return True
