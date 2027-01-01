@@ -364,11 +364,12 @@ DISMISS_INSTRUCTION = (rf"(?:(?:{COMMITMENT.pattern}|{SUBJECT.pattern}) )?(?:(?:
                        rf"(?:{DISMISS_KEYBOARD}|wait for {KEYBOARD_OBJECT}\b)")
 BEFORE_CLOSE = rf"\bbefore +(?:{DISMISS_INSTRUCTION}|{KEYBOARD_CLOSED})"
 BEFORE_CHECK = re.compile(rf"{BEFORE_CLOSE},? +(?=(?:(?:i|we)(?:'ll| will)? )?{MOBILE_TEST})")
-# Only a keyboard transition ends the period of coverage. Duration
-# qualifiers such as "until confirmation, with the keyboard open" belong
-# to the payment instruction.
+# Include an automatic closure at the end of a duration ("until payment
+# succeeds and the keyboard closes"). A duration with only a visibility
+# qualifier still belongs to the payment instruction.
+END_OF_DURATION = r"[^,;]{1,90}?(?:, *(?:(?:and|when|as) )?| (?:and|when|as) )"
 UNTIL_TRANSITION = (
-    rf"\buntil\b(?= +(?:{KEYBOARD_VISIBLE}|{KEYBOARD_CLOSED}|"
+    rf"\buntil\b(?= +(?:{KEYBOARD_VISIBLE}|(?:{END_OF_DURATION})?{KEYBOARD_CLOSED}|"
     rf"(?:(?:i|we|you) )?(?:{OPEN_KEYBOARD_ACTION}|{DISMISS_KEYBOARD})))")
 STEP_BOUNDARY = re.compile(
     rf"\bthen\b(?! +{VISIBLE_KEYBOARD})|"
