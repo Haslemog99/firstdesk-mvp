@@ -81,6 +81,13 @@ VALUE = re.compile(
 YEAR = re.compile(r"(?:19|20)\d{2}")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
+# "Per the handbook" cites a source. Only a rate with a pay interval
+# qualifies a bare number as an amount instead of a calendar year.
+PAY_INTERVAL = (
+    r"(?:(?:/|(?:per|each|a|an) )[ \t]*(?:(?:calendar|working|business) )?"
+    r"(?:hour|day|week|fortnight|month|quarter|year|annum|pay[ -]?(?:period|cycle|check|cheque)|shift|hr|wk|mo|yr)"
+    r"|hourly|daily|weekly|fortnightly|monthly|quarterly|annually|yearly|p[awm])\b"
+)
 # Tokenise currency first. A following month (or the verb "may") cannot
 # turn a monetary value into a calendar day. Keep row boundaries intact.
 DATED_VALUE = re.compile(
@@ -90,7 +97,7 @@ DATED_VALUE = re.compile(
     # A spaced dash separates columns. A recurrence unit belongs to
     # a monetary amount, even if that amount also looks like a year.
     r"(?:(?:,? +|[./-])'?(?:\d{4}|\d{2})\b"
-    rf"(?![.,]\d|[ \t]*(?:{CURRENCY_NAME}|/|per\b|each\b|a (?:month|week|year)|monthly|weekly|annually)))?"
+    rf"(?![.,]\d|[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})))?"
     r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
 
@@ -154,7 +161,7 @@ def private_line(label, before, after, amount, preceding):
         # amounts such as "270/month" for the normal source checks.
         if re.match(r"\s*(?:payment\b|terms\b|/\s*\d|[–-]\d{2}\b)", suffix):
             return False
-        if YEAR.fullmatch(amount["number"]) and label == "tax" and not suffix.lstrip().startswith("/"):
+        if YEAR.fullmatch(amount["number"]) and label == "tax" and not re.match(PAY_INTERVAL, suffix.lstrip()):
             return False
     if re.search(r"\bmy\s+$", before):
         return True
