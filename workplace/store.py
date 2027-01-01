@@ -6,7 +6,7 @@ from bson import BSON
 from pymongo.errors import DuplicateKeyError
 
 from tool_dispatch import ActionError, require
-from . import assistants
+from . import assistants, audit
 from .engine import Workspace, new_state
 from .intents import chase
 
@@ -58,6 +58,11 @@ class Store:
                 if previous and "POL-04" not in workspace.records and "POL-01" in workspace.records:
                     with workspace.acting("system"):
                         assistants.onboard(workspace)
+                if previous and not state.get("career_day") and workspace.day and workspace.career in ("grc", "cybersecurity"):
+                    from . import seed_role
+                    with workspace.acting("system"):
+                        seed_role(workspace, self.db)
+                        workspace.changed = True
                 while workspace.day < session.get("current_day", 1):
                     workspace.day += 1
                     state["day"] = workspace.day
@@ -66,6 +71,9 @@ class Store:
                         seed_day(workspace)
                     workspace.changed = True
                 workspace.tick()
+                if workspace.career == "grc":
+                    with workspace.acting("system"):
+                        audit.final_returns(workspace, self.db)
                 chase(workspace)
                 result = None
                 if command and (not request_id or request_id not in state["handled"]):
@@ -160,7 +168,15 @@ class Store:
             self.db["campaigns"].update_one(
                 {**scope, "id": data["id"]}, {"$set": data},
             )
+        elif kind.startswith("audit_") or kind == "control_test":
+            audit.deliver(self.db["grc_controls"], scope, item, insert)
         elif kind == "containment":
+            if data["status"] == "Isolated":
+                self.db["siem_alerts"].update_many(
+                    {**scope, "hostname": data["host"], "edr_telemetry.process_tree.0": {"$exists": True},
+                     "edr_telemetry.host_status": {"$ne": "contained"}},
+                    {"$set": {"edr_telemetry.host_status": "contained", "edr_telemetry.contained_at": item["at"]}},
+                )
             self.db["siem_alerts"].update_one(
                 {**scope, "id": data["alert_id"]},
                 {"$set": {"containment_review": data["status"]}},

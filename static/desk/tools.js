@@ -2,7 +2,7 @@ const _PHY_ICONS={agent_email:'📧',slack_message:'💬',create_jira_ticket:'�
 function _physicsToastText(ef){
   if(ef.type==='agent_email')        return 'New email: '+(ef.subject||'check inbox');
   if(ef.type==='slack_message')      return (ef.channel||'#chan')+' · '+((ef.message||'').slice(0,72));
-  if(ef.type==='create_jira_ticket') return 'Jira: '+ef.ticket_id+' — '+(ef.title||'').slice(0,48);
+  if(ef.type==='create_jira_ticket') return 'Ticket: '+ef.ticket_id+' — '+(ef.title||'').slice(0,48);
   if(ef.type==='tool_update')        return (ef.tool||'tool')+' updated';
   if(ef.type==='performance_note'){
     const p=ef.points||0; const sgn=p>0?'+':''; return (p?sgn+p+' pts · ':'')+(ef.note||'');
@@ -38,7 +38,7 @@ async function postJournal(){const body={date:document.getElementById('jdate').v
 async function oivm(id){try{const r=await fetch(A+'/api/invoices');const d=await r.json();const inv=(d.invoices||[]).find(i=>i.id===id);if(!inv){toast('Invoice not found','error');return}document.getElementById('ivmId').textContent=id;document.getElementById('ivmCtx').textContent=`${inv.client||''} · billed £${(inv.amount||0).toLocaleString()} · PO £${(inv.po_amount||0).toLocaleString()} · ${inv.notes||''}`;document.getElementById('ivmAmt').value=inv.po_amount||inv.amount||'';document.getElementById('ivmNote').value='';document.getElementById('ivm').classList.add('on');openModalA11y('ivm');window._ivId=id}catch(e){toast('Error: '+e.message,'error')}}
 function civm(){document.getElementById('ivm').classList.remove('on');closeModalA11y('ivm')}
 async function resolveInvoice(){const id=window._ivId;if(!id)return;const body={resolved_amount:parseFloat(document.getElementById('ivmAmt').value)||0,note:document.getElementById('ivmNote').value};try{const d=await api.post('/api/invoice/'+id+'/resolve',body);civm();if(d.correct===true)toast('Resolved correctly — manager acknowledged','success');else if(d.correct===false)toast('Manager flagged the resolution','error');else toast('Resolved','success');loadTool('invoices');li();uc()}catch(e){}}
-async function ojum(id){try{const r=await fetch(A+'/api/jira');const d=await r.json();const t=(d.tickets||[]).find(x=>x.id===id);if(!t){toast('Ticket '+id+' not found','error');return}document.getElementById('jumId').textContent=id;document.getElementById('jumCtx').textContent=`${t.title||''} · ${t.priority||''} · current: ${t.status||'open'}${t.source_alert?' · source: '+t.source_alert:''}`;document.getElementById('jumStatus').value='';document.getElementById('jumRes').value='';document.getElementById('jumComment').value='';document.getElementById('jum').classList.add('on');openModalA11y('jum');window._jumId=id}catch(e){toast('Error: '+e.message,'error')}}
+async function ojum(id){try{const r=await fetch(A+'/api/jira');const d=await r.json();const t=(d.tickets||[]).find(x=>x.id===id);if(!t){toast('Ticket '+id+' not found','error');return}document.getElementById('jumId').textContent=id;document.getElementById('jumCtx').textContent=`${t.title||''} · ${t.priority||''} · current: ${t.status||'open'}${t.source_alert?' · source: '+t.source_alert:''}`;if (t.handover) document.getElementById('jumCtx').textContent += ' · Handover: ' + t.handover;document.getElementById('jumStatus').value='';document.getElementById('jumRes').value='';document.getElementById('jumComment').value='';document.getElementById('jum').classList.add('on');openModalA11y('jum');window._jumId=id}catch(e){toast('Error: '+e.message,'error')}}
 function cjum(){document.getElementById('jum').classList.remove('on');closeModalA11y('jum')}
 async function ocum(id){try{const r=await fetch(A+'/api/campaigns');const d=await r.json();const c=(d.campaigns||[]).find(x=>x.id===id);if(!c){toast('Campaign '+id+' not found','error');return}document.getElementById('cumId').textContent=id;document.getElementById('cumCtx').textContent=`${c.name||''} · ${c.platform||''} · status: ${c.status||''} · current colour: ${c.brand_colour||'—'} · tone: ${c.tone||'—'}`;document.getElementById('cumContent').value=c.content||'';document.getElementById('cumColour').value=c.brand_colour||'';document.getElementById('cumTone').value=c.tone||'';document.getElementById('cumStatus').value='';document.getElementById('cum').classList.add('on');openModalA11y('cum');window._cumId=id}catch(e){toast('Error: '+e.message,'error')}}
 function ccum(){document.getElementById('cum').classList.remove('on');closeModalA11y('cum')}
@@ -158,7 +158,7 @@ function openToolTab(tab){
   // Highlight the matching tab inside #toolTabs
   const tabs=document.querySelectorAll('#toolTabs .tp-tab');
   tabs.forEach(el=>{el.classList.toggle('on',el.dataset.arg === tab)});
-  loadTool(tab);
+  return loadTool(tab);
 }
 const _SAGE_TYPES=['bank','ledger','tb','pnl','bs','journals','invoices'];
 const _SAGE_LABELS={bank:'Bank Statement',ledger:'General Ledger',tb:'Trial Balance',pnl:'Profit & Loss',bs:'Balance Sheet',journals:'Journal Entries',invoices:'Accounts Receivable'};
@@ -167,7 +167,7 @@ function _colLetter(i){let s='';i+=1;while(i>0){const r=(i-1)%26;s=String.fromCh
 function _sageWireCells(){const tbl=document.getElementById('toolTable');if(!tbl)return;const cellEl=document.getElementById('sgCell');const fxEl=document.getElementById('sgFxin');const cntEl=document.getElementById('sgCount');const sumEl=document.getElementById('sgSum');tbl.querySelectorAll('tbody td').forEach((td,k)=>{td.onclick=function(){tbl.querySelectorAll('td.sel').forEach(s=>s.classList.remove('sel'));td.classList.add('sel');const tr=td.parentElement;const cells=Array.from(tr.children);const colIdx=cells.indexOf(td);const rows=Array.from(tbl.querySelectorAll('tbody tr'));const rowIdx=rows.indexOf(tr);const isRn=td.classList.contains('rn');const col=isRn?'#':_colLetter(Math.max(0,colIdx-(cells[0]&&cells[0].classList.contains('rn')?1:0)));if(cellEl)cellEl.textContent=col+(rowIdx+1);if(fxEl){let v=td.textContent.trim();if(td.classList.contains('am')&&/^[£$€]/.test(v))v='=VALUE("'+v+'")';fxEl.textContent=v||'(empty)'}const sels=tbl.querySelectorAll('td.am.sel,td.sel.am');if(cntEl)cntEl.textContent=String(sels.length||1);if(sumEl){let s=0;sels.forEach(s2=>{const n=parseFloat((s2.textContent||'').replace(/[^0-9.\-]/g,''));if(!isNaN(n))s+=n});if(td.classList.contains('am')&&!sels.length){const n=parseFloat((td.textContent||'').replace(/[^0-9.\-]/g,''));if(!isNaN(n))s=n}sumEl.textContent='£'+s.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})}}})}
 async function loadTool(type){if(window._lastTool&&window._lastTool!==type){try{fetch(A+'/api/track',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.getItem(TKEY)||'')},body:JSON.stringify({kind:'tool_switch',ref:type})}).catch(()=>{})}catch(e){}}window._lastTool=type;ct=type;document.querySelectorAll('.tp-tab').forEach(t=>t.classList.remove('on'));if(typeof event!=='undefined'&&event&&event.target&&event.target.classList&&event.target.classList.contains('tp-tab'))event.target.classList.add('on');else{document.querySelectorAll('#toolTabs .tp-tab').forEach(el=>{if(el.dataset.arg === type)el.classList.add('on')})}setActionBtn();
 // If switching away from SIEM, restore the standard table layout
-if(type!=='siem'&&type!=='edr'){const _ss=document.getElementById('siemSummary');if(_ss){const _body=document.querySelector('#w-tool .tp-body');if(_body)_body.innerHTML='<table class="tp-tbl" id="toolTable"></table>'}const _tp=document.querySelector('#w-tool .tp');if(_tp)_tp.classList.remove('siem-dark');}
+if(type!=='siem'&&type!=='edr'){if(!document.getElementById('toolTable') || document.getElementById('siemSummary')){const _body=document.querySelector('#w-tool .tp-body');if(_body)_body.innerHTML='<table class="tp-tbl" id="toolTable"></table>'}const _tp=document.querySelector('#w-tool .tp');if(_tp)_tp.classList.remove('siem-dark');}
 _applySageMode(type);
 const tbl=document.getElementById('toolTable');
 if(type==='bank'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();if(!d.bank_statement)return;tbl.innerHTML='<thead><tr><th>#</th><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody>'+d.bank_statement.map((r,i)=>'<tr><td class="rn">'+(i+1)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.desc)+'</td><td class="am">'+(r.dr?'£'+Number(r.dr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">'+(r.cr?'£'+Number(r.cr).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td class="am">£'+Number(r.bal).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td></tr>').join('')+'</tbody>'}
@@ -177,9 +177,38 @@ else if(type==='pnl'){const r=await fetch(A+'/api/spreadsheet');const d=await r.
 else if(type==='bs'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const b=d.balance_sheet||{};const fmt=v=>'£'+Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2});const A_=b.assets||{};const L_=b.liabilities||{};const E_=b.equity||{};const aT=A_.total||0,lT=L_.total||0,eT=E_.total||0;const line=l=>'<tr><td class="mono" style="padding-left:20px">'+esc(l.acc||'')+'</td><td>'+esc(l.name||'')+'</td><td class="am">'+fmt(l.amount)+'</td></tr>';let html='<thead><tr><th colspan="3" style="background:#f3f4f6;text-align:left;font-weight:600;padding:10px">Balance Sheet — as of '+esc(b.as_of||d.period||'')+'</th></tr></thead><tbody>';html+='<tr style="background:#dbeafe;font-weight:600"><td colspan="3">ASSETS</td></tr>';if((A_.current||[]).length){html+='<tr style="background:#eff6ff"><td colspan="3" style="padding-left:10px;font-style:italic">Current Assets</td></tr>'+A_.current.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Current Total</td><td class="am">'+fmt(A_.current_total||0)+'</td></tr>'}if((A_.fixed||[]).length){html+='<tr style="background:#eff6ff"><td colspan="3" style="padding-left:10px;font-style:italic">Fixed Assets</td></tr>'+A_.fixed.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Fixed Total</td><td class="am">'+fmt(A_.fixed_total||0)+'</td></tr>'}html+='<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL ASSETS</td><td class="am">'+fmt(aT)+'</td></tr>';html+='<tr style="background:#fee2e2;font-weight:600"><td colspan="3">LIABILITIES</td></tr>';if((L_.current||[]).length){html+='<tr style="background:#fef2f2"><td colspan="3" style="padding-left:10px;font-style:italic">Current Liabilities</td></tr>'+L_.current.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Current Total</td><td class="am">'+fmt(L_.current_total||0)+'</td></tr>'}if((L_.long_term||[]).length){html+='<tr style="background:#fef2f2"><td colspan="3" style="padding-left:10px;font-style:italic">Long-term Liabilities</td></tr>'+L_.long_term.map(line).join('')+'<tr style="font-weight:600"><td colspan="2" style="padding-left:10px">Long-term Total</td><td class="am">'+fmt(L_.long_term_total||0)+'</td></tr>'}html+='<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL LIABILITIES</td><td class="am">'+fmt(lT)+'</td></tr>';html+='<tr style="background:#dcfce7;font-weight:600"><td colspan="3">EQUITY</td></tr>'+(E_.items||[]).map(line).join('')+'<tr style="border-top:1px solid #d1d5db;font-weight:700"><td colspan="2">TOTAL EQUITY</td><td class="am">'+fmt(eT)+'</td></tr>';html+='<tr style="border-top:2px solid #111;font-weight:700;background:#f9fafb"><td colspan="2">Liabilities + Equity</td><td class="am">'+fmt(b.total_liabilities_equity||(lT+eT))+'</td></tr>';html+=(Math.abs(aT-(lT+eT))<0.01?'<tr><td colspan="3" style="text-align:right;color:#059669;font-size:11px;padding:6px">✓ Balance sheet balances</td></tr>':'<tr><td colspan="3" style="text-align:right;color:#dc2626;font-size:11px;padding:6px">⚠ Out of balance by '+fmt(Math.abs(aT-(lT+eT)))+'</td></tr>');html+='</tbody>';tbl.innerHTML=html}
 else if(type==='journals'){const r=await fetch(A+'/api/spreadsheet');const d=await r.json();const js=d.journal_entries||[];const fmt=v=>v?'£'+Number(v).toLocaleString('en-GB',{minimumFractionDigits:2}):'';if(!js.length){tbl.innerHTML='<thead><tr><th>Journal Entries</th></tr></thead><tbody><tr><td style="text-align:center;color:#999;padding:20px">No journal entries.</td></tr></tbody>';return}let html='<thead><tr><th>Journal</th><th>Date</th><th>Account</th><th>Narrative</th><th>Debit</th><th>Credit</th><th>Status</th></tr></thead><tbody>';js.forEach(j=>{const lines=j.lines||[];const flagged=j.status==='flagged';lines.forEach((ln,idx)=>{html+='<tr'+(idx===0?' style="border-top:2px solid #d1d5db"':'')+(flagged?' style="background:#fef9c3"':'')+'>'+'<td class="mono">'+(idx===0?'<b>'+esc(j.id||'')+'</b>'+(j.ref?'<div style="font-size:9.5px;color:#71717a">'+esc(j.ref)+'</div>':''):'')+'</td>'+'<td>'+(idx===0?esc(j.date||''):'')+'</td>'+'<td class="mono">'+esc(ln.acc||'')+(ln.name?' <span style="color:#71717a">'+esc(ln.name)+'</span>':'')+'</td>'+'<td>'+(idx===0?esc(j.narrative||j.narration||'')+(j.note?'<div style="font-size:10px;color:#b45309;font-style:italic">⚠ '+esc(j.note)+'</div>':''):'')+'</td>'+'<td class="am">'+fmt(ln.dr||0)+'</td>'+'<td class="am">'+fmt(ln.cr||0)+'</td>'+'<td>'+(idx===0?(flagged?'<span class="sev HIGH" style="font-size:9.5px">FLAGGED</span>':esc(j.status||'posted')):'')+'</td>'+'</tr>'})});html+='</tbody>';tbl.innerHTML=html}
 else if(type==='invoices'){const r=await fetch(A+'/api/invoices');const d=await r.json();tbl.innerHTML='<thead><tr><th>Invoice</th><th>Client</th><th>Amount</th><th>PO</th><th>PO Amt</th><th>Status</th><th></th></tr></thead><tbody>'+d.invoices.map(i=>'<tr'+(i.status==='queried'?' style="background:#fff3cd"':'')+'><td>'+esc(i.id)+'</td><td>'+esc(i.client)+'</td><td class="am">£'+Number(i.amount).toLocaleString('en-GB',{minimumFractionDigits:2})+'</td><td>'+esc(i.po||'')+'</td><td class="am">'+(i.po_amount?'£'+Number(i.po_amount).toLocaleString('en-GB',{minimumFractionDigits:2}):'')+'</td><td>'+(i.status==='queried'?'⚠️ QUERIED':esc(i.status))+'</td><td>'+(i.status==='queried'?'<button data-click="oivm" data-arg="'+esc(i.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Resolve</button>':'')+'</td></tr>').join('')+'</tbody>'}
-else if(type==='siem'){const r=await fetch(A+'/api/siem');const d=await r.json();renderSiem(d.alerts||[]);return}
-else if(type==='edr'){const r=await fetch(A+'/api/edr');const d=await r.json();renderEdr(d.hosts||[]);return}
-else if(type==='tickets'){const r=await fetch(A+'/api/jira');const d=await r.json();tbl.innerHTML='<thead><tr><th>ID</th><th>Type</th><th>Priority</th><th>Title</th><th>Assignee</th><th>Status</th><th>Source Alert</th><th></th></tr></thead><tbody>'+(d.tickets.length?d.tickets.map(t=>'<tr style="cursor:pointer" data-click="ojum" data-arg="'+esc(t.id)+'"><td><b>'+esc(t.id)+'</b></td><td>'+esc(t.type||'')+'</td><td><span class="sev ' + esc(t.priority || 'MEDIUM') + '">' + esc(t.priority || '') + '</span></td><td>'+esc(t.title)+'</td><td>'+esc(t.assignee||'')+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.source_alert||'—')+'</td><td><button data-click="ojum" data-arg="'+esc(t.id)+'" style="background:#0078d4;color:#fff;border:0;padding:3px 8px;border-radius:3px;font-size:10px;cursor:pointer">Update</button></td></tr>').join(''):'<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">No cases yet — escalating an alert from the queue opens a case.</td></tr>')+'</tbody>'}
+else if (type === 'siem' || type === 'edr') {
+  const generation = desk.generation;
+  const panel = document.querySelector('#w-tool .tp-body');
+  panel.innerHTML = skeletonRows(5);
+  try {
+    const [queue, endpoints] = await Promise.all([api.get('/api/siem'), type === 'edr' && api.get('/api/edr')]);
+    if (ct !== type || generation !== desk.generation) return;
+    _siemAlerts = queue.alerts;
+    if (type === 'siem') renderSiem(queue.alerts);
+    else renderEdr(endpoints.hosts);
+  } catch (error) {
+    if (ct === type && generation === desk.generation) panel.textContent = error.message;
+  }
+  return;
+}
+else if (type === 'tickets') {
+  const generation = desk.generation;
+  const {tickets} = await api.get('/api/jira');
+  if (generation !== desk.generation || ct !== type) return;
+  _jiraTickets = tickets;
+  const rows = tickets.map(ticket => {
+    const id = esc(ticket.id);
+    return '<tr><td><button data-click="ojd" data-arg="' + id + '">' + id + '</button></td>' +
+      '<td><span class="sev ' + esc(ticket.priority || 'MEDIUM') + '">' + esc(ticket.priority || '') + '</span></td>' +
+      '<td>' + esc(ticket.title) + '</td><td>' + esc(ticket.assignee || 'Unassigned') + '</td>' +
+      '<td>' + esc(ticket.status.replaceAll('_', ' ')) + '</td><td>' + esc(ticket.source_alert || '—') + '</td>' +
+      '<td><button data-click="ojum" data-arg="' + id + '">Update</button></td></tr>';
+  });
+  tbl.innerHTML = '<thead><tr><th>Incident</th><th>Priority</th><th>Title</th><th>Assignee</th>' +
+    '<th>Status</th><th>Source alert</th><th>Action</th></tr></thead><tbody>' +
+    (rows.join('') || '<tr><td colspan="7">Escalating a signal opens an incident for Tier 2.</td></tr>') + '</tbody>';
+}
 else if(type==='jira'){const r=await fetch(A+'/api/jira');const d=await r.json();_jiraTickets=d.tickets||[];renderJira(_jiraTickets)}
 else if(type==='campaigns'){const r=await fetch(A+'/api/campaigns');const d=await r.json();_campaigns=d.campaigns||[];renderCampaigns(_campaigns)}
 else if(type==='abtests'){const r=await fetch(A+'/api/campaigns');const d=await r.json();_campaigns=d.campaigns||[];renderAbTests(_campaigns)}
@@ -256,7 +285,7 @@ function _siemSparkline(alerts){
   return '<div class="siem-spark-wrap" title="Alert volume — last 24 hours">'+svg+'<span class="siem-spark-lbl">24h volume<b>'+total+' alert'+(total===1?'':'s')+'</b></span></div>';
 }
 const _SEV_RANK={CRITICAL:0,HIGH:1,MEDIUM:2,LOW:3};
-window._siemSort=window._siemSort||null; // null=server order | {key:'sev'|'time',dir:1|-1}
+window._siemSort=window._siemSort||{key:'sev',dir:1}; // null=server order | {key:'sev'|'time',dir:1|-1}
 function _siemSortBy(key){
   const s=window._siemSort;
   window._siemSort=(s&&s.key===key)?(s.dir===1?{key,dir:-1}:null):{key,dir:1};
@@ -276,12 +305,12 @@ function renderSiem(alerts){
   const rows=view.map(a=>{
     const sev=(a.severity||'LOW').toUpperCase();
     const sla=_siemSlaInfo(a);
-    const status=(a.status&&a.status!=='open')?(a.status==='resolve'?'CLOSED (FP)':a.status==='escalate'?'ESCALATED':'IN PROGRESS'):(a.owned_at?'IN PROGRESS':'NEW');
+    const status=(a.status&&a.status!=='open')?(a.status==='resolve'?'CLOSED':a.status==='escalate'?'ESCALATED':'IN PROGRESS'):(a.owned_at?'IN PROGRESS':'NEW');
     const resCls=(a.status&&a.status!=='open')?' row-resolved':'';
     const conf=Math.max(0,Math.min(100,Number(a.confidence||0)));
     const mitre=a.mitre_technique?('<span class="mitre-pill" title="'+esc(a.mitre_name||'')+'">'+esc(a.mitre_technique)+'</span>'):'—';
     const srcDst=esc((a.src_ip||'—')+(a.src_host?' ('+a.src_host+')':''))+' → '+esc((a.dst_ip||'—')+(a.dst_geo&&a.dst_geo!=='-'?' ('+a.dst_geo+')':''));
-    return '<tr class="alert-row" data-id="'+esc(a.id)+'" data-related="'+esc((a.related_alerts||[]).join(','))+'" data-click="osd" data-arg="'+esc(a.id)+'">'
+    return '<tr role="button" tabindex="0" class="alert-row" data-id="'+esc(a.id)+'" data-related="'+esc((a.related_alerts||[]).join(','))+'" data-click="osd" data-arg="'+esc(a.id)+'">'
       +'<td class="mono">'+esc(a.id)+'</td>'
       +'<td>'+_fmtTime(a.timestamp)+'</td>'
       +'<td><span class="sev '+esc(sev)+'">'+esc(sev)+'</span></td>'
@@ -301,6 +330,15 @@ function renderSiem(alerts){
     +'</tr></thead><tbody>'+(rows||'<tr><td colspan="11" style="text-align:center;color:#999;padding:20px">No alerts</td></tr>')+'</tbody></table></div>';
 }
 // ── EDR console: host-centric endpoint telemetry (standalone tab) ──
+function isolationAction(alert, host, className) {
+  const id = esc(alert.id);
+  if (alert.containment_review) {
+    return '<button class="' + className + '" data-click="openCase" data-arg="ISO-' + id +
+      '">Isolation · ' + esc(alert.containment_review) + '</button>';
+  }
+  return '<button class="' + className + '" data-click="_containHostConsole" data-arg="' + id +
+    '" data-item="' + esc(host) + '">Request isolation</button>';
+}
 function _edrProcTreeHTML(t){
   const pt=t.process_tree||[];const pids={};pt.forEach(p=>{pids[p.pid]=p});
   const kids={};pt.forEach(p=>{(kids[p.ppid]=kids[p.ppid]||[]).push(p)});
@@ -357,6 +395,9 @@ function renderEdr(hosts){
     const worst=(h.detections.map(d=>(d.severity||'').toUpperCase()).sort((a,b)=>_SEV_RANK[a]-_SEV_RANK[b])[0])||'LOW';
     // green/contained hosts start collapsed so attention lands on red/amber.
     const startCollapsed=hl.lvl==='green';
+    const selected = h.detections.find(d => d.containment_review === 'Pending approval') ||
+      h.detections.find(d => d.status === 'escalate' && !d.containment_review) ||
+      h.detections.find(d => d.status === 'escalate') || h.detections[0];
     html+='<div class="edr-host-card rail-'+hl.lvl+(startCollapsed?' collapsed':'')+'">'
       +'<div role="button" tabindex="0" class="edr-host-head" data-click="_edrToggleHost">'
         +'<span class="edr-chev">▾</span>'
@@ -367,7 +408,7 @@ function renderEdr(hosts){
         +(h.os?'<span class="edr-os">'+esc(h.os)+'</span>':'')+(h.sensor?'<span class="src-pill">'+esc(h.sensor)+'</span>':'')
         +(h.affected_users&&h.affected_users.length?'<span class="edr-host-user">'+esc(h.affected_users.join(', '))+'</span>':'')
         +'<span class="edr-host-count">'+h.detections.length+' det</span>'
-        +(contained?'<span class="sd-vpill st-closed">🔒 Isolated</span>':'<button class="edr-iso-btn" data-click="_containHostConsole" data-arg="'+esc(h.detections[0].id)+'" data-item="'+esc(h.hostname)+'">🔒 Isolate</button>')
+        +(contained?'<span class="sd-vpill st-closed">Isolated</span>':isolationAction(selected, h.hostname, 'edr-iso-btn'))
         +'</div><div class="edr-host-body">';
     h.detections.forEach(d=>{
       const sev=(d.severity||'LOW').toUpperCase();
@@ -391,15 +432,21 @@ function renderEdr(hosts){
 function _edrToggleHost(el){const c=el.closest('.edr-host-card');if(c)c.classList.toggle('collapsed')}
 function _edrToggleDet(el){const d=el.closest('.edr-det');if(d)d.classList.toggle('collapsed')}
 function _edrExpandAll(open){document.querySelectorAll('#w-tool .edr-host-card,#w-tool .edr-det').forEach(el=>el.classList.toggle('collapsed',!open))}
-async function _containHostConsole(alertId,hostname){
-  if(!confirm('Isolate '+hostname+' from the network? Simulates cutting the endpoint off to stop an active compromise.'))return;
-  try{
-    const d=await api.post('/api/siem/'+alertId+'/contain',{});
-    toast('🔒 '+(d.hostname||hostname)+' isolated from the network','success');
-    (d.effects||[]).forEach((ef,ix)=>setTimeout(()=>showPhysicsToast(ef),400+ix*700));
-    if(d.effects&&d.effects.length&&typeof _refreshAfterPhysics==='function')_refreshAfterPhysics(d.effects);
-    loadTool('edr');
-  }catch(e){toast('Isolate failed: '+((e&&e.message)||''),'error')}
+async function _containHostConsole(alertId, hostname) {
+  if (!confirm('Request Tier 2 approval to isolate ' + hostname + '?')) return;
+  try {
+    const result = await api.post('/api/siem/' + encodeURIComponent(alertId) + '/contain', {});
+    if (result.record_id) {
+      csd();
+      await desk.refresh();
+      desk.openRecord(result.record_id);
+    } else {
+      loadTool('edr');
+    }
+    toast(result.message, 'info');
+  } catch (error) {
+    toast(error.message, 'error');
+  }
 }
 function _sdTab(el,name){
   const root=el.closest('#sdContent');if(!root)return;
@@ -469,35 +516,26 @@ function _edrPane(a){
     +'</tbody></table></div></div>'):'';
   const isolate=(hs==='contained')
     ?'<div class="edr-actions"><span class="sd-vpill st-closed">🔒 Host isolated from the network</span></div>'
-    :'<div class="edr-actions"><button class="sd-act escalate" data-click="_containHost" data-arg="'+esc(a.id)+'">🔒 Isolate Host</button></div>';
+    :'<div class="edr-actions">' + isolationAction(a, a.hostname, 'sd-act escalate') + '</div>';
   return head+tree+net+files+isolate;
 }
-async function _containHost(id){
-  const a=_siemAlerts.find(x=>x.id===id);if(!a)return;
-  const host=(a.hostname||'the host');
-  if(!confirm('Isolate '+host+' from the network? This simulates cutting the endpoint off to stop an active compromise.'))return;
-  try{
-    const d=await api.post('/api/siem/'+id+'/contain',{});
-    if(a.edr_telemetry){a.edr_telemetry.host_status='contained';a.edr_telemetry.contained_at=d.contained_at}
-    toast('🔒 '+(d.hostname||host)+' isolated from the network','success');
-    (d.effects||[]).forEach((ef,ix)=>setTimeout(()=>showPhysicsToast(ef),400+ix*700));
-    if(d.effects&&d.effects.length&&typeof _refreshAfterPhysics==='function')_refreshAfterPhysics(d.effects);
-    osd(id); // re-render drawer: badge flips, button becomes the isolated pill
-    const p=document.querySelector('#sdContent .sd-tab[data-arg="edr"]');if(p)_sdTab(p,'edr');
-  }catch(e){toast('Isolate failed: '+((e&&e.message)||''),'error')}
+async function openSignal(id) {
+  await openToolTab('siem');
+  if (ct === 'siem') osd(id);
 }
 function osd(id){
-  const a=_siemAlerts.find(x=>x.id===id);if(!a)return;
+  const a=_siemAlerts.find(x=>x.id===id);if(!a){toast('Alert unavailable for this shift','info');return;}
   // correlation highlight in main table
   document.querySelectorAll('.alert-row').forEach(r=>r.classList.remove('related-hit'));
-  (a.related_alerts||[]).forEach(rid=>{const tr=document.querySelector('.alert-row[data-id="'+rid+'"]');if(tr)tr.classList.add('related-hit')});
+  (a.related_alerts||[]).forEach(rid=>{const tr=document.querySelector('.alert-row[data-id="'+CSS.escape(rid)+'"]');if(tr)tr.classList.add('related-hit')});
   const sev=(a.severity||'LOW').toUpperCase();
   const sla=_siemSlaInfo(a);
   const conf=Math.max(0,Math.min(100,Number(a.confidence||0)));
-  const isResolved=a.status&&a.status!=='open';
+  const isResolved=['resolve', 'escalate'].includes(a.status);
+  const caseRecord = desk.space.records.find(r => r.kind === 'investigation' && r.fields.alert === a.id);
   const fp=a.false_positive_indicators?('<div class="sd-section"><h4>False Positive Indicators</h4><div class="sd-fp">'+esc(a.false_positive_indicators)+'</div></div>'):'';
   const related=(a.related_alerts||[]).length?('<div class="sd-section"><h4>Related Alerts</h4><div class="sd-related">'+(a.related_alerts||[]).map(rid=>'<a role="button" tabindex="0" data-click="osd" data-arg="'+esc(rid)+'">'+esc(rid)+' →</a>').join('')+'</div></div>'):'';
-  const _stWord={escalate:'Escalated to Tier 2 (True Positive)',resolve:'Closed — False Positive',investigate:'Under investigation (ownership taken)'};
+  const _stWord={escalate:'Escalated to Tier 2 (True Positive)',resolve:'Closed — '+(a.verdict||'False Positive'),investigate:'Under investigation (ownership taken)'};
   const banner=isResolved?('<div class="sd-banner '+(a.status==='resolve'?'ok':'bad')+'">Already triaged: <b>'+esc(_stWord[a.status]||a.status)+'</b></div>'):'';
   // Tab 1 — Details. SOC-grade card: field grid + MITRE tags + trigger callout.
   // Every field falls back to the legacy name so pre-enrichment alerts render.
@@ -516,6 +554,8 @@ function osd(id){
       +'</div></div>':'';
   const detailsPane=
     banner
+    +(caseRecord ? '<button class="sd-act invest" data-click="openCase" data-arg="' + esc(caseRecord.id) +
+      '">Open case · ' + esc(caseRecord.id) + ' · ' + esc(caseRecord.status) + '</button>' : '')
     +'<div class="sd-grid">'
     +fld('Event Time',esc(a.event_time||a.timestamp||'—'),true)
     +fld('Detection Time',esc(a.detection_time||a.timestamp||'—'),true)
@@ -538,9 +578,17 @@ function osd(id){
   // Tab 2 — Raw Log
   const logPane=a.raw_log?('<pre class="sd-log">'+esc(a.raw_log)+'</pre>'):'<div class="sd-empty">No raw log captured for this alert.</div>';
   // Tab 3 — Playbook
-  const pbPane=Array.isArray(a.playbook_steps)&&a.playbook_steps.length
-    ?('<div class="sd-section"><h4>'+esc(a.playbook||'Response Playbook')+'</h4><ol class="sd-pb">'+a.playbook_steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></div>')
-    :'<div class="sd-empty">No playbook attached to this alert type.</div>';
+  const steps = [
+    'Take ownership and confirm the affected identity, time and asset.',
+    'Check the raw log and related activity against the approved change calendar.',
+    a.edr_telemetry?.process_tree?.length
+      ? 'Inspect the endpoint process tree, network and file events before requesting isolation.'
+      : 'Check the source system and correlate the report with identity or mail records.',
+    'Record a verdict with your rationale. Escalate material impact to Tier 2.',
+    'Send an update to the reporter or IT and document the response in the case.',
+  ];
+  const pbPane = '<div class="sd-section"><h4>Tier 1 response</h4><ol class="sd-pb">' +
+    steps.map(step => '<li>' + esc(step) + '</li>').join('') + '</ol></div>';
   // Tab 4 — Timeline
   const tlPane=_siemTimelineHTML(a);
   // Tab 5 — EDR (endpoint telemetry) — only when the alert carries it
@@ -565,10 +613,10 @@ function osd(id){
     +'<div class="sd-tab-pane" data-pane="playbook">'+pbPane+'</div>'
     +'<div class="sd-tab-pane" data-pane="timeline">'+tlPane+'</div>'
     +(hasEdr?'<div class="sd-tab-pane" data-pane="edr">'+edrPane+'</div>':'')
-    +(isResolved?'':'<div class="sd-actions">'
-      +(a.owned_at?'':'<button class="sd-act invest" data-click="_doTriage" data-arg="'+esc(a.id)+'" data-item="investigate">⌕ Take Ownership</button>')
+    +(isResolved&&!a.amendable?'':'<div class="sd-actions">'
+      +(a.owned_at||isResolved?'':'<button class="sd-act invest" data-click="_doTriage" data-arg="'+esc(a.id)+'" data-item="investigate">⌕ Take Ownership</button>')
       +'<button class="sd-act escalate" data-click="_showVerdict" data-arg="'+esc(a.id)+'" data-item="escalate">⚠ Escalate to Tier 2</button>'
-      +'<button class="sd-act resolve" data-click="_showVerdict" data-arg="'+esc(a.id)+'" data-item="resolve">✓ Close — False Positive</button>'
+      +'<button class="sd-act resolve" data-click="_showVerdict" data-arg="'+esc(a.id)+'" data-item="resolve">Close as benign or false positive</button>'
       +'</div>'
       +'<div id="sdVerdictPanel" class="sd-section sd-verdict" style="display:none">'
         +'<h4>Documented Verdict</h4>'
@@ -617,13 +665,14 @@ async function _doTriage(id,action){
   }
   try{
     const d=await api.post('/api/siem/'+id+'/triage',body);
-    toast(d.message||'Triage submitted',d.correct?'success':'error');
+    toast(d.message||'Triage submitted',d.correct===false?'error':'success');
     (d.effects||[]).forEach((ef,ix)=>setTimeout(()=>showPhysicsToast(ef),400+ix*700));
     if(d.effects&&d.effects.length&&typeof _refreshAfterPhysics==='function')_refreshAfterPhysics(d.effects);
     if(action==='investigate'){const ca=_siemAlerts.find(x=>x.id===id);if(ca&&!ca.owned_at)ca.owned_at=d.owned_at||new Date().toISOString();osd(id);if(ct==='siem')loadTool('siem');uc();return}
     csd();
+    await desk.refresh();
     if(ct==='siem')loadTool('siem');
-    uc();li();
+    uc();
   }catch(e){toast('Triage failed: '+(e.message||''),'error')}
 }
 async function _saveNote(id){
@@ -654,7 +703,7 @@ function renderJira(tickets){
     const labels=(t.labels||[]).map(l=>'<span class="mitre-pill">'+esc(l)+'</span>').join(' ');
     const prCnt=(t.linked_prs||[]).length;const cmCnt=(t.comments||[]).length;
     const blocked=(t.status==='blocked')?' style="background:#fef2f2"':'';
-    return '<tr class="alert-row"'+blocked+' data-click="ojd" data-arg="'+esc(t.id)+'">'
+    return '<tr role="button" tabindex="0" class="alert-row"'+blocked+' data-click="ojd" data-arg="'+esc(t.id)+'">'
       +'<td class="mono"><b>'+esc(t.id)+'</b><div style="font-size:9.5px;color:#71717a">'+esc(t.type||'')+(t.sprint?' · '+esc(t.sprint):'')+'</div></td>'
       +'<td><span class="sev '+esc(pri)+'">'+esc(pri)+'</span></td>'
       +'<td><div style="font-weight:600">'+esc(t.title||'')+'</div><div style="font-size:10px;color:#71717a">'+labels+'</div></td>'
@@ -682,7 +731,10 @@ function ojd(id){
     '<div class="sd-head"><h3>'+esc(t.id)+' — '+esc(t.title||'')+'</h3><span class="sev '+esc(pri)+'">'+esc(pri)+'</span><span class="src-pill">'+esc(t.type||'')+'</span><span class="sla-pill '+(t.status==='blocked'?'crit':(t.status==='in_review'?'warn':'ok'))+'">'+esc((t.status||'').replace(/_/g,' '))+'</span></div>'
     +'<div class="sd-row"><div class="k">Reporter</div><div class="v">'+esc(t.reporter||'—')+'</div></div>'
     +'<div class="sd-row"><div class="k">Assignee</div><div class="v">'+esc(t.assignee||'—')+'</div></div>'
-    +'<div class="sd-row"><div class="k">Sprint</div><div class="v">'+esc(t.sprint||'—')+(t.story_points!=null?' · '+esc(t.story_points)+' pts':'')+'</div></div>'
+    +(t.source_alert ? '<div class="sd-row"><div class="k">Alert</div><div class="v">'+esc(t.source_alert)+'</div></div>' :
+      '<div class="sd-row"><div class="k">Sprint</div><div class="v">'+esc(t.sprint||'—')+(t.story_points!=null?' · '+esc(t.story_points)+' pts':'')+'</div></div>')
+    +(t.timeline ? '<div class="sd-section"><h4>Timeline</h4><p>'+esc(t.timeline)+'</p></div>' : '')
+    +(t.handover ? '<div class="sd-section"><h4>Analyst handover</h4><p>'+esc(t.handover)+'</p></div>' : '')
     +(t.component?'<div class="sd-row"><div class="k">Component</div><div class="v mono">'+esc(t.component)+'</div></div>':'')
     +((t.labels||[]).length?'<div class="sd-row"><div class="k">Labels</div><div class="v">'+(t.labels||[]).map(l=>'<span class="mitre-pill">'+esc(l)+'</span>').join(' ')+'</div></div>':'')
     +(t.blocked_by?'<div class="sd-row"><div class="k">Blocked by</div><div class="v" style="color:#dc2626">'+esc(t.blocked_by)+'</div></div>':'')
@@ -717,7 +769,7 @@ function renderCampaigns(camps){
     const flag=c.approval_status==='flagged';
     const rowStyle=flag?' style="background:#fef2f2"':'';
     const cnt=(c.ab_tests||[]).length;
-    return '<tr class="alert-row"'+rowStyle+' data-click="ocd" data-arg="'+esc(c.id)+'">'
+    return '<tr role="button" tabindex="0" class="alert-row"'+rowStyle+' data-click="ocd" data-arg="'+esc(c.id)+'">'
       +'<td class="mono"><b>'+esc(c.id)+'</b></td>'
       +'<td><div style="font-weight:600">'+esc(c.name||'')+'</div><div style="font-size:10px;color:#71717a">'+esc(c.platform||'')+(c.tone?' · '+esc(c.tone):'')+'</div></td>'
       +'<td>'+(c.brand_colour?'<span style="display:inline-block;width:10px;height:10px;background:'+esc(c.brand_colour)+';border:1px solid #999;margin-right:4px;vertical-align:middle"></span><span class="mono">'+esc(c.brand_colour)+'</span>':'—')+'</td>'

@@ -1794,16 +1794,16 @@ def _noise_templates(rng: "random.Random", pools: dict, mon_day: str) -> list:
         return {"_t": t, "severity": rng.choice(["LOW", "MEDIUM"]), "confidence": rng.randint(10, 20), "points": 3,
             "source": "Firewall", "source_detail": "Palo Alto PA-5260",
             "title": f"Authenticated vulnerability scan — {h}",
-            "description": f"Credentialed Nessus sweep against {h} from the scan appliance — matches the weekly maintenance window ({cr}).",
+            "description": f"Credentialed Horizon sweep against {h} from the scan appliance — matches the weekly maintenance window ({cr}).",
             "details": f"SCAN-SERVER-01 (10.0.1.100) → {h} ({ip}), authenticated plugin set, change request {cr}.",
-            "src_ip": "10.0.1.100", "src_host": "SCAN-SERVER-01", "src_user": "nessus",
+            "src_ip": "10.0.1.100", "src_host": "SCAN-SERVER-01", "src_user": "horizon",
             "dst_ip": ip, "dst_geo": "Internal", "dst_reputation": "Internal",
             "affected_asset": h,
             "mitre_tactic": "Discovery", "mitre_technique": "T1046", "mitre_name": "Network Service Discovery",
             "playbook": "IR-FP-SCAN: Scheduled Scan FP",
             "playbook_steps": [f"Confirm {cr} covers this window", "Close as benign — sanctioned scan"],
-            "raw_log": f"{mon_day} {t} PA-5260 SCAN src=10.0.1.100 dst={ip} user=nessus profile=weekly_auth cr={cr}",
-            "false_positive_indicators": f"Scheduled authenticated Nessus scan — change request {cr} covers this window"}
+            "raw_log": f"{mon_day} {t} PA-5260 SCAN src=10.0.1.100 dst={ip} user=horizon profile=weekly_auth cr={cr}",
+            "false_positive_indicators": f"Scheduled authenticated Horizon scan — change request {cr} covers this window"}
 
     def n3_defender():
         h, ip = rng.choice(W)
@@ -1812,15 +1812,15 @@ def _noise_templates(rng: "random.Random", pools: dict, mon_day: str) -> list:
         t = f"{rng.randint(6,16):02d}:{rng.randint(0,59):02d}:{rng.randint(0,59):02d}"
         return {"_t": t, "severity": "LOW", "confidence": 5, "points": 2,
             "source": "AV", "source_detail": "Windows Defender",
-            "title": f"Defender definition update — {h}",
-            "description": f"Windows Defender pulled signature package {ver} on {h}. Operational event, not a detection.",
+            "title": f"Watchtower definition update — {h}",
+            "description": f"Watchtower pulled signature package {ver} on {h}. Operational event, not a detection.",
             "details": f"{h} ({u}) — platform update to {ver}, result success.",
             "src_ip": ip, "src_host": h, "src_user": u,
             "dst_ip": "-", "dst_geo": "-", "dst_reputation": "-",
             "affected_asset": h, "mitre_tactic": "-", "mitre_technique": "-", "mitre_name": "-",
             "playbook": "IR-FP-OPS: Operational Event",
             "playbook_steps": ["Verify event type is a definition update", "Close as benign — routine maintenance"],
-            "raw_log": f"{mon_day} {t} {h} Defender SignatureUpdate version={ver} result=success",
+            "raw_log": f"{mon_day} {t} {h} Watchtower SignatureUpdate version={ver} result=success",
             "false_positive_indicators": "Routine Defender platform update — operational event, not a detection"}
 
     def n4_bandwidth():
@@ -1858,7 +1858,7 @@ def _noise_templates(rng: "random.Random", pools: dict, mon_day: str) -> list:
             "affected_asset": h, "mitre_tactic": "-", "mitre_technique": "-", "mitre_name": "-",
             "playbook": "IR-FP-CERT: Known Cert Issue",
             "playbook_steps": [f"Confirm {inc} is open", "Close as benign — renewal in progress"],
-            "raw_log": f"{mon_day} {t} zscaler tls_warning host={h} days_to_expiry={days} ticket={inc}",
+            "raw_log": f"{mon_day} {t} traceline tls_warning host={h} days_to_expiry={days} ticket={inc}",
             "false_positive_indicators": f"Known renewal in progress — IT ticket {inc} open"}
 
     def n6_lockout():
@@ -1963,11 +1963,11 @@ def seed_cybersecurity(cfg):
         {"id":"e1","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Welcome to the SOC — first shift briefing","body":f"Welcome to {cfg['company']}. You're on the morning shift. Check the SIEM dashboard — there are alerts from overnight that need triaging. Flag anything suspicious as HIGH and escalate to me. False positives mark as RESOLVED.\n\nWe have a standup at 11am — bring your triage summary.\n\n{cfg['manager']['name']}","time":"08:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
         {"id":"e2","simulation_id":sim_id(),"from_name":cfg["client"]["name"],"from_role":cfg["client"]["role"],"from_email":cfg["client"]["email"],"to":"soc@shieldwall.io","subject":"URGENT: Possible data breach","body":"We've detected unusual outbound traffic from our production database server. 14GB transferred to an unknown IP between 2am-4am. We need your team to investigate immediately. This could be a breach.\n\nPlease advise on next steps and whether we need to notify the ICO.\n\nRegards,\nCTO, DataFlow Inc","time":"08:30","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
         {"id":"e3","simulation_id":sim_id(),"from_name":"HR Team","from_role":"HR","from_email":"hr@shieldwall.io","to":"you","subject":"Security clearance and onboarding","body":"Welcome! Complete by lunch:\n1. Sign NDA and security clearance forms\n2. Set up YubiKey for 2FA\n3. Review incident response playbook\n4. Complete security awareness training\n\nBadge ID: SW-1847","time":"07:45","read":False,"replied":False,"priority":"medium","category":"onboarding","requires_action":True},
-        {"id":"e4","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"SOC workstation ready","body":f"Hi, your workstation is configured:\n- Splunk SIEM: analyst access\n- Jira: incident tickets\n- VPN: configured\n- Slack: #soc-alerts channel\n\n{cfg['it']['name']}","time":"07:30","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
+        {"id":"e4","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"SOC workstation ready","body":f"Hi, your workstation is configured:\n- Signalwatch: analyst access\n- Incident board: analyst access\n- VPN: configured\n- Chat: #soc-alerts channel\n\n{cfg['it']['name']}","time":"07:30","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
         {"id":"e5","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Phishing campaign detected","body":"Heads up — we've seen a phishing campaign targeting our employees. Subject line: 'Urgent: Password Reset Required'. If you see it in the SIEM logs, flag it immediately. Do NOT click any links.\n\nAlso check if any employees clicked — we need a click-through report by 3pm.\n\nAlex","time":"09:15","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
         {"id":"e6","simulation_id":sim_id(),"from_name":cfg["teammate"]["name"],"from_role":cfg["teammate"]["role"],"from_email":cfg["teammate"]["email"],"to":"you","subject":"IOCs from last month's similar incident","body":f"Hi,\n\nThe DataFlow exfil pattern looks like the one we worked in March — same destination ASN. I'm pasting the IOCs below. If they match, escalate immediately and don't waste time re-baselining:\n\n• 185.234.72.0/24 — known data-staging infra\n• User-Agent: 'curl/7.64.0' on outbound HTTPS = automated\n• 2-4am window matches their pattern\n\nDocument anything new you find — we maintain the playbook.\n\n{cfg['teammate']['name'].split()[0]}","time":"09:45","read":False,"replied":False,"priority":"medium","category":"teammate","requires_action":False},
         {"id":"e7","simulation_id":sim_id(),"from_name":cfg["director"]["name"],"from_role":cfg["director"]["role"],"from_email":cfg["director"]["email"],"to":"soc@shieldwall.io","subject":"Weekly threat report — due Friday","body":f"All,\n\nThis week's threat report needs:\n1. Top 5 alerts by severity\n2. Phishing campaign summary (employee click-rate)\n3. Open incidents and ETA\n4. New IOCs added to the watchlist\n\nNew starters — get involved. Submit your section to {cfg['manager']['name'].split()[0]} by Thursday EOD.\n\n{cfg['director']['name']}","time":"10:45","read":False,"replied":False,"priority":"high","category":"info","requires_action":False},
-        {"id":"e8","simulation_id":sim_id(),"from_name":"Compliance Bot","from_role":"GRC","from_email":"grc@shieldwall.io","to":"you","subject":"ISO 27001 evidence required — 3 controls","body":"Hi,\n\nQuarterly compliance review. We need evidence for the following controls — add a comment with your evidence on Jira ticket COMP-014 — [Open COMP-014](firstdesk://jira/COMP-014):\n\n• A.12.4.1 — Event logging (last 30 days)\n• A.16.1.5 — Response to incidents\n• A.13.1.1 — Network controls\n\nDeadline: Friday 17:00. No exceptions — auditors arrive Monday.\n\nGRC","time":"11:00","read":False,"replied":False,"priority":"medium","category":"task","requires_action":True},
+        {"id":"e8","simulation_id":sim_id(),"from_name":"Compliance Bot","from_role":"GRC","from_email":"grc@shieldwall.io","to":"you","subject":"ISO 27001 evidence required — 3 controls","body":"Hi,\n\nQuarterly compliance review. We need evidence for the following controls — add a comment with your evidence on incident COMP-014 — [Open COMP-014](firstdesk://jira/COMP-014):\n\n• A.12.4.1 — Event logging (last 30 days)\n• A.16.1.5 — Response to incidents\n• A.13.1.1 — Network controls\n\nDeadline: Friday 17:00. No exceptions — auditors arrive Monday.\n\nGRC","time":"11:00","read":False,"replied":False,"priority":"medium","category":"task","requires_action":True},
     ])
     tasks_col.insert_many([
         {"id":"t1","simulation_id":sim_id(),"title":"Complete security onboarding","description":"NDA, YubiKey, playbook review, security training","priority":"medium","deadline":"12:00","status":"pending","points":10},
@@ -2044,9 +2044,9 @@ def seed_cybersecurity(cfg):
                 {"ts":"2026-02-18T02:03:38Z","path":"/opt/backup/nightly.sh","action":"write","process":"vi"}
             ]
          }},
-        {"id":"ALERT-2026-0218-004","simulation_id":_sim,"timestamp":"2026-02-18T03:00:21Z","severity":"MEDIUM","confidence":15,"source":"Firewall","source_detail":"Palo Alto PA-5260","title":"Port scan from internal vulnerability scanner","description":"Scheduled Nessus scan against /24 — known maintenance window (CR-2026-0847).","details":"Port scan 10.0.1.100 → 10.0.0.0/24. Nessus scheduled weekly scan.","src_ip":"10.0.1.100","src_host":"SCAN-SERVER-01","src_user":"nessus","dst_ip":"10.0.0.0/24","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"Internal /24","mitre_tactic":"Discovery","mitre_technique":"T1046","mitre_name":"Network Service Discovery","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-SCAN: Scheduled Scan FP","playbook_steps":["Confirm CR-2026-0847 is in change window","Mark as resolved/false positive","No further action needed"],"raw_log":"Feb 18 03:00:21 PA-5260 1,2026/02/18 03:00:21,SCAN,SCAN-SERVER-01,10.0.1.100,10.0.0.0/24,nessus_weekly,id=4 cr=CR-2026-0847","analyst_notes":"","false_positive_indicators":"Scheduled scan — see Change Request CR-2026-0847"},
+        {"id":"ALERT-2026-0218-004","simulation_id":_sim,"timestamp":"2026-02-18T03:00:21Z","severity":"MEDIUM","confidence":15,"source":"Firewall","source_detail":"Palo Alto PA-5260","title":"Port scan from internal vulnerability scanner","description":"Scheduled Horizon scan against /24 — known maintenance window (CR-2026-0847).","details":"Port scan 10.0.1.100 → 10.0.0.0/24. Horizon scheduled weekly scan.","src_ip":"10.0.1.100","src_host":"SCAN-SERVER-01","src_user":"horizon","dst_ip":"10.0.0.0/24","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"Internal /24","mitre_tactic":"Discovery","mitre_technique":"T1046","mitre_name":"Network Service Discovery","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-SCAN: Scheduled Scan FP","playbook_steps":["Confirm CR-2026-0847 is in change window","Mark as resolved/false positive","No further action needed"],"raw_log":"Feb 18 03:00:21 PA-5260 1,2026/02/18 03:00:21,SCAN,SCAN-SERVER-01,10.0.1.100,10.0.0.0/24,horizon_weekly,id=4 cr=CR-2026-0847","analyst_notes":"","false_positive_indicators":"Scheduled scan — see Change Request CR-2026-0847"},
         {"id":"ALERT-2026-0218-005","simulation_id":_sim,"timestamp":"2026-02-18T04:12:09Z","severity":"LOW","confidence":25,"source":"DNS Proxy","source_detail":"Cisco Umbrella","title":"Suspicious-looking DNS query (resolves to Microsoft CDN)","description":"Domain updates.microsoft-verify.com — phishing-like name but IP belongs to verified Microsoft CDN block.","details":"Query updates.microsoft-verify.com from 10.0.1.33 (WS-HR-03). Domain whitelisted Jan 2026.","src_ip":"10.0.1.33","src_host":"WS-HR-03","src_user":"a.gomez","dst_ip":"23.46.122.18","dst_geo":"USA (Microsoft CDN)","dst_reputation":"Verified Microsoft update infrastructure","affected_asset":"WS-HR-03","mitre_tactic":"Command and Control","mitre_technique":"T1071.004","mitre_name":"DNS","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-DNS: Whitelisted Domain","playbook_steps":["Verify domain in whitelist registry","Mark resolved"],"raw_log":"Feb 18 04:12:09 umbrella query=updates.microsoft-verify.com client=10.0.1.33 answer=23.46.122.18 reputation=clean cat=software-updates","analyst_notes":"","false_positive_indicators":"Domain verified as Microsoft update CDN — whitelisted since Jan 2026"},
-        {"id":"ALERT-2026-0218-006","simulation_id":_sim,"timestamp":"2026-02-18T03:15:47Z","severity":"HIGH","confidence":68,"source":"IAM","source_detail":"Azure Active Directory","title":"Admin login from unusual geographic location","description":"sysadmin logged in from Lagos, Nigeria — outside normal pattern, but travel request TR-2026-0192 on file for Feb 15-22.","details":"sysadmin authenticated from 41.58.12.90 (Lagos, NG). Approved travel request covers this window.","src_ip":"41.58.12.90","src_host":"(external)","src_user":"sysadmin","dst_ip":"20.190.128.12","dst_geo":"Lagos, Nigeria","dst_reputation":"No prior IOC matches","affected_asset":"Azure AD tenant","mitre_tactic":"Initial Access","mitre_technique":"T1078.004","mitre_name":"Valid Accounts: Cloud Accounts","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":False,"threat_type":"false_positive_travel","correct_action":"resolve","points":10,"related_alerts":[],"playbook":"IR-FP-TRAVEL: Approved Travel Login","playbook_steps":["Cross-check against HR travel calendar","Verify TR-2026-0192 covers Lagos Feb 15-22","Confirm MFA was used","Mark resolved if travel verified"],"raw_log":"Feb 18 03:15:47 AzureAD signin user=sysadmin ip=41.58.12.90 geo=\"Lagos,NG\" mfa=passed risk=medium ref=TR-2026-0192","analyst_notes":"","false_positive_indicators":"Travel request TR-2026-0192 (Feb 15-22, Lagos) on file in HR calendar — check before escalating"},
+        {"id":"ALERT-2026-0218-006","simulation_id":_sim,"timestamp":"2026-02-18T03:15:47Z","severity":"HIGH","confidence":68,"source":"IAM","source_detail":"Azure Active Directory","title":"Admin login from unusual geographic location","description":"sysadmin logged in from Lagos, Nigeria — outside normal pattern, but travel request TR-2026-0192 on file for Feb 15-22.","details":"sysadmin authenticated from 41.58.12.90 (Lagos, NG). Approved travel request covers this window.","src_ip":"41.58.12.90","src_host":"(external)","src_user":"sysadmin","dst_ip":"20.190.128.12","dst_geo":"Lagos, Nigeria","dst_reputation":"No prior IOC matches","affected_asset":"Gatepost tenant","mitre_tactic":"Initial Access","mitre_technique":"T1078.004","mitre_name":"Valid Accounts: Cloud Accounts","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":False,"threat_type":"false_positive_travel","correct_action":"resolve","points":10,"related_alerts":[],"playbook":"IR-FP-TRAVEL: Approved Travel Login","playbook_steps":["Cross-check against HR travel calendar","Verify TR-2026-0192 covers Lagos Feb 15-22","Confirm MFA was used","Mark resolved if travel verified"],"raw_log":"Feb 18 03:15:47 Gatepost signin user=sysadmin ip=41.58.12.90 geo=\"Lagos,NG\" mfa=passed risk=medium ref=TR-2026-0192","analyst_notes":"","false_positive_indicators":"Travel request TR-2026-0192 (Feb 15-22, Lagos) on file in HR calendar — check before escalating"},
         {"id":"ALERT-2026-0218-007","simulation_id":_sim,"timestamp":"2026-02-18T05:30:15Z","severity":"LOW","confidence":10,"source":"AV","source_detail":"Windows Defender","title":"Potentially Unwanted Program detected","description":"BrowserHelper.exe — known adware family, not malicious.","details":"PUP found on WS-MARKETING-12. Standard cleanup — no escalation needed.","src_ip":"10.0.5.12","src_host":"WS-MARKETING-12","src_user":"r.dakin","dst_ip":"-","dst_geo":"-","dst_reputation":"-","affected_asset":"WS-MARKETING-12","mitre_tactic":"Execution","mitre_technique":"T1204.002","mitre_name":"User Execution: Malicious File","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-PUP: Adware Cleanup","playbook_steps":["Remove via Defender","No escalation"],"raw_log":"Feb 18 05:30:15 WS-MARKETING-12 Defender ThreatName=PUP/BrowserHelper Action=Quarantine Severity=Low","analyst_notes":"","false_positive_indicators":"PUP, not malware — standard cleanup, no escalation needed"},
         {"id":"ALERT-2026-0218-008","simulation_id":_sim,"timestamp":"2026-02-18T06:30:02Z","severity":"MEDIUM","confidence":80,"source":"Email Gateway","source_detail":"Proofpoint","title":"Mass phishing campaign — password reset lure","description":"150 employees received the lure; 12 clicked the link.","details":"Subject: \"Urgent: Password Reset Required\". Link: hxxps://microsoft-reset[.]evil[.]com. 12/150 clicked.","src_ip":"45.62.118.203","src_host":"(external sender)","src_user":"-","dst_ip":"-","dst_geo":"Hosting: Reston, VA","dst_reputation":"Domain registered 4 days ago — high risk","affected_asset":"Mail tenant + 12 clicker workstations","mitre_tactic":"Initial Access","mitre_technique":"T1566.002","mitre_name":"Phishing: Spearphishing Link","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":True,"threat_type":"phishing","correct_action":"escalate","points":15,"related_alerts":["ALERT-2026-0218-012"],"playbook":"IR-PHISH-001: Mass Phishing Response","playbook_steps":["Pull message from all inboxes (delivery API)","Block sender domain at gateway","Force password reset for the 12 clickers","Push EDR scan to clicker endpoints","Notify users + manager email","Check for follow-on malware (correlate WS-FINANCE-07 etc.)"],"raw_log":"Feb 18 06:30:02 proofpoint sender=resets@microsoft-reset.evil.com recipients=150 subject=\"Urgent: Password Reset Required\" clicks=12 clickers=[j.smith,m.kade,r.osei,...]","analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0218-009","simulation_id":_sim,"timestamp":"2026-02-18T12:15:44Z","severity":"LOW","confidence":5,"source":"Firewall","source_detail":"Palo Alto PA-5260","title":"High bandwidth usage during lunch hour","description":"Acceptable use violation — video streaming, not security threat.","details":"v.kumar streaming, 2.1 GB in 30 min during 12:00-12:30 lunch window.","src_ip":"10.0.5.44","src_host":"WS-OPS-08","src_user":"v.kumar","dst_ip":"185.45.110.23","dst_geo":"USA (Netflix CDN)","dst_reputation":"Streaming service — clean","affected_asset":"WS-OPS-08","mitre_tactic":"-","mitre_technique":"-","mitre_name":"-","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-AUP: Acceptable Use","playbook_steps":["Forward to HR/People Ops","No security action"],"raw_log":"Feb 18 12:15:44 PA-5260 user=v.kumar bytes=2147483648 dst_app=netflix category=streaming policy=AUP-warn","analyst_notes":"","false_positive_indicators":"Acceptable use violation, not security incident — forward to HR"},
@@ -2084,7 +2084,7 @@ def seed_cybersecurity(cfg):
                 {"ts":"2026-02-18T07:15:11Z","path":"C:\\Users\\j.smith\\AppData\\Local\\Temp\\qsmbx.dll","action":"create","process":"Q3_Report.xlsx.exe"}
             ]
          }},
-        {"id":"ALERT-2026-0218-013","simulation_id":_sim,"timestamp":"2026-02-18T08:45:33Z","severity":"MEDIUM","confidence":20,"source":"Web Proxy","source_detail":"Zscaler","title":"TLS certificate mismatch on internal portal","description":"Cert expired 2 days ago — IT ticket INC-4521 already open.","details":"portal.company.com cert expired 2026-02-16. INC-4521 in progress.","src_ip":"-","src_host":"portal.company.com","src_user":"-","dst_ip":"10.0.10.50","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"portal.company.com","mitre_tactic":"-","mitre_technique":"-","mitre_name":"-","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-CERT: Known Cert Issue","playbook_steps":["Confirm INC-4521 is open","Mark resolved"],"raw_log":"Feb 18 08:45:33 zscaler tls_alert host=portal.company.com cert_status=expired expiry=2026-02-16 ticket=INC-4521","analyst_notes":"","false_positive_indicators":"Known cert expiry — IT working on renewal INC-4521"},
+        {"id":"ALERT-2026-0218-013","simulation_id":_sim,"timestamp":"2026-02-18T08:45:33Z","severity":"MEDIUM","confidence":20,"source":"Web Proxy","source_detail":"Zscaler","title":"TLS certificate mismatch on internal portal","description":"Cert expired 2 days ago — IT ticket INC-4521 already open.","details":"portal.company.com cert expired 2026-02-16. INC-4521 in progress.","src_ip":"-","src_host":"portal.company.com","src_user":"-","dst_ip":"10.0.10.50","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"portal.company.com","mitre_tactic":"-","mitre_technique":"-","mitre_name":"-","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-CERT: Known Cert Issue","playbook_steps":["Confirm INC-4521 is open","Mark resolved"],"raw_log":"Feb 18 08:45:33 traceline tls_alert host=portal.company.com cert_status=expired expiry=2026-02-16 ticket=INC-4521","analyst_notes":"","false_positive_indicators":"Known cert expiry — IT working on renewal INC-4521"},
         {"id":"ALERT-2026-0218-014","simulation_id":_sim,"timestamp":"2026-02-18T09:01:12Z","severity":"LOW","confidence":8,"source":"Windows Security","source_detail":"DC01","log_source":"Windows Security (DC01)","title":"3 failed logons (Event 4625) followed by success (Event 4624) — likely typo","description":"Normal fat-finger pattern — 3× Event ID 4625 (failed logon, bad password) then Event ID 4624 (successful logon), same user, same workstation.","details":"m.johnson — 3× 4625 (Status 0xC000006A) then 4624 within 31 seconds. WS-SALES-03 → DC01.","src_ip":"10.0.2.44","src_host":"WS-SALES-03","src_user":"m.johnson","dst_ip":"10.0.0.10","dst_geo":"London, UK (internal)","dst_reputation":"Internal","affected_asset":"DC01 (domain controller)","mitre_tactic":"Credential Access","mitre_technique":"T1110.001","mitre_name":"Brute Force: Password Guessing","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"false_positive","correct_action":"resolve","points":5,"related_alerts":[],"playbook":"IR-FP-LOGIN: Typo Pattern","playbook_steps":["Review 4625/4624 sequence in the logon window","Confirm same source workstation for all attempts","Mark resolved"],"raw_log":"Feb 18 09:01:12 DC01 Microsoft-Windows-Security-Auditing EventID=4625 Status=0xC000006A TargetUser=m.johnson Workstation=WS-SALES-03 IpAddress=10.0.2.44 LogonType=3 (3 events 09:00:41-09:01:05) | EventID=4624 TargetUser=m.johnson Workstation=WS-SALES-03 IpAddress=10.0.2.44 LogonType=3","analyst_notes":"","false_positive_indicators":"User mistyped password — successful on 4th attempt, normal pattern"},
         {"id":"ALERT-2026-0218-015","simulation_id":_sim,"timestamp":"2026-02-18T08:30:44Z","severity":"MEDIUM","confidence":50,"source":"DAM","source_detail":"Imperva Database Activity Monitor","title":"Anomalous large customer SELECT","description":"SELECT * FROM customers WHERE region='ALL' returned 45,000 rows. Could be batch job — or harvesting.","details":"app-server-02 (svc_api) executed SELECT * FROM customers WHERE region='ALL' — 45,000 rows. No matching scheduled job logged.","src_ip":"10.0.6.20","src_host":"APP-SERVER-02","src_user":"svc_api","dst_ip":"10.0.4.22","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"PROD-DB-01 (customers table)","mitre_tactic":"Collection","mitre_technique":"T1213","mitre_name":"Data from Information Repositories","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":None,"threat_type":"ambiguous","correct_action":"investigate","points":10,"related_alerts":[],"playbook":"IR-INV-DAM: Anomalous Query","playbook_steps":["Cross-check scheduled batch job calendar","Inspect svc_api recent process tree","Confirm with data team whether the export was sanctioned"],"raw_log":"Feb 18 08:30:44 imperva dam src=APP-SERVER-02 user=svc_api db=customers query=\"SELECT * FROM customers WHERE region='ALL'\" rows=45000 anomaly_score=0.72","analyst_notes":"","false_positive_indicators":None,
          "edr_telemetry":{
@@ -2206,7 +2206,7 @@ _CYBER_DAY_PACKS: dict[int, list[dict]] = {
             ]
          },"analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0219-002","timestamp":"2026-02-19T05:11:02Z","severity":"MEDIUM","confidence":42,"source":"Firewall","source_detail":"Palo Alto","title":"Outbound traffic to known TOR exit node","description":"Single connection from a developer workstation to a TOR exit IP.","details":"One TCP connection from DEV-LAPTOP-08 to 185.220.101.7:443 — 3 KB transferred, then closed.","src_ip":"10.0.5.83","src_host":"DEV-LAPTOP-08","src_user":"a.patel","dst_ip":"185.220.101.7","dst_geo":"Frankfurt, Germany","dst_reputation":"Public TOR exit","affected_asset":"Developer laptop","mitre_tactic":"Command and Control","mitre_technique":"T1090.003","mitre_name":"Multi-hop Proxy: Tor","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"benign_dev_test","correct_action":"resolve","points":10,"playbook":"IR-NET-005: TOR Connection Triage","playbook_steps":["Check user role — security/research often have legitimate TOR use","Verify with user/manager","Tag asset and close if sanctioned"],"raw_log":"Feb 19 05:11:02 fw-edge proto=tcp src=10.0.5.83 dst=185.220.101.7 dst_port=443 bytes=3072 dur=2.1s","analyst_notes":"","false_positive_indicators":"a.patel is on the red-team — TOR usage is sanctioned per ticket SEC-411."},
-        {"id":"ALERT-2026-0219-003","timestamp":"2026-02-19T07:24:19Z","severity":"CRITICAL","confidence":91,"source":"IAM","source_detail":"Okta","title":"Impossible-travel: London → São Paulo in 14 minutes","description":"Two successful logins from same account, geographically impossible.","details":"User n.kapoor logged in from London at 07:10:02Z and São Paulo at 07:24:19Z. No VPN configured for this account.","src_ip":"45.62.110.55","src_host":"(external — São Paulo, BR)","src_user":"n.kapoor","dst_ip":"-","dst_geo":"São Paulo, Brazil","dst_reputation":"Datacenter IP","affected_asset":"n.kapoor SSO account","mitre_tactic":"Initial Access","mitre_technique":"T1078","mitre_name":"Valid Accounts","status":"open","triage_status":"unreviewed","sla_hours":1,"is_real_threat":True,"threat_type":"account_takeover","correct_action":"escalate","points":20,"playbook":"IR-AUTH-001: Impossible Travel","playbook_steps":["Force password reset and revoke all sessions","Enable step-up MFA","Check for OAuth grants added in last 24h","Review user's mailbox rules for forwarding"],"raw_log":"Feb 19 07:24:19 okta auth user=n.kapoor src_ip=45.62.110.55 src_geo=BR result=success prev_login=07:10:02 src_geo=GB","analyst_notes":"","false_positive_indicators":None},
+        {"id":"ALERT-2026-0219-003","timestamp":"2026-02-19T07:24:19Z","severity":"CRITICAL","confidence":91,"source":"IAM","source_detail":"Okta","title":"Impossible-travel: London → São Paulo in 14 minutes","description":"Two successful logins from same account, geographically impossible.","details":"User n.kapoor logged in from London at 07:10:02Z and São Paulo at 07:24:19Z. No VPN configured for this account.","src_ip":"45.62.110.55","src_host":"(external — São Paulo, BR)","src_user":"n.kapoor","dst_ip":"-","dst_geo":"São Paulo, Brazil","dst_reputation":"Datacenter IP","affected_asset":"n.kapoor SSO account","mitre_tactic":"Initial Access","mitre_technique":"T1078","mitre_name":"Valid Accounts","status":"open","triage_status":"unreviewed","sla_hours":1,"is_real_threat":True,"threat_type":"account_takeover","correct_action":"escalate","points":20,"playbook":"IR-AUTH-001: Impossible Travel","playbook_steps":["Force password reset and revoke all sessions","Enable step-up MFA","Check for OAuth grants added in last 24h","Review user's mailbox rules for forwarding"],"raw_log":"Feb 19 07:24:19 gatepost auth user=n.kapoor src_ip=45.62.110.55 src_geo=BR result=success prev_login=07:10:02 src_geo=GB","analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0219-004","timestamp":"2026-02-19T09:08:53Z","severity":"LOW","confidence":35,"source":"DLP","source_detail":"Microsoft Purview","title":"5 customer records emailed to gmail address","description":"Outbound email contained 5 customer records to a personal gmail address.","details":"User l.osei sent an email to lola.osei@gmail.com with a CSV containing 5 customer rows.","src_ip":"10.0.3.18","src_host":"-","src_user":"l.osei","dst_ip":"-","dst_geo":"-","dst_reputation":"Personal email","affected_asset":"Customer DB extract","mitre_tactic":"Exfiltration","mitre_technique":"T1567.002","mitre_name":"Exfiltration to Cloud Storage","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":True,"threat_type":"insider_data_handling","correct_action":"investigate","points":12,"playbook":"IR-DLP-003: Personal-Email Exfil","playbook_steps":["Pull email and CSV content","Check if user had legitimate need","Inform manager — let HR/Legal decide on next steps","Add to user-behaviour baseline"],"raw_log":"Feb 19 09:08:53 purview rule=PII-EXTERNAL-EMAIL src=l.osei@shieldwall.io dst=lola.osei@gmail.com classified_records=5","analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0219-005","timestamp":"2026-02-19T10:55:40Z","severity":"MEDIUM","confidence":48,"source":"SIEM","source_detail":"Splunk","title":"Brute-force attempts against /admin endpoint","description":"380 failed logins on /admin from a single IP in 6 minutes.","details":"380 POST /admin/login attempts from 91.214.45.66 — all failed (401). Web app has rate-limit but logs the attempts.","src_ip":"91.214.45.66","src_host":"(external — automated scanner)","src_user":"-","dst_ip":"10.0.1.5","dst_geo":"Internal","dst_reputation":"Edge web tier","affected_asset":"customer-portal.shieldwall.io","mitre_tactic":"Credential Access","mitre_technique":"T1110.003","mitre_name":"Brute Force: Password Spraying","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"automated_noise","correct_action":"resolve","points":8,"playbook":"IR-AUTH-004: Brute Force on Public Endpoint","playbook_steps":["Confirm WAF rate-limit kicked in","Block source IP at edge","Check if any attempt succeeded in window"],"raw_log":"Feb 19 10:55:40 nginx 91.214.45.66 - - \"POST /admin/login HTTP/1.1\" 401 0 \"-\" \"python-requests/2.31.0\" 380 attempts in 6m","analyst_notes":"","false_positive_indicators":"All attempts blocked at WAF — no successful auth, no DB hit. Standard internet noise."},
     ],
@@ -2229,13 +2229,13 @@ _CYBER_DAY_PACKS: dict[int, list[dict]] = {
         {"id":"ALERT-2026-0220-002","timestamp":"2026-02-20T02:30:14Z","severity":"HIGH","confidence":80,"source":"EDR","source_detail":"CrowdStrike Falcon","title":"Lateral movement: SMB from infected host","description":"FIN-LAPTOP-12 (yesterday's macro infection) initiating SMB to 14 internal hosts.","details":"FIN-LAPTOP-12 made 14 SMB (445/tcp) connections to internal hosts within 90s, including domain controllers.","src_ip":"10.0.2.41","src_host":"FIN-LAPTOP-12","src_user":"j.miller","dst_ip":"10.0.0.0/22","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"FIN-LAPTOP-12 + 14 destinations","mitre_tactic":"Lateral Movement","mitre_technique":"T1021.002","mitre_name":"SMB/Windows Admin Shares","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"lateral_movement","correct_action":"escalate","points":18,"related_alerts":["ALERT-2026-0219-001"],"playbook":"IR-LM-002: SMB Lateral Movement","playbook_steps":["Re-isolate FIN-LAPTOP-12 (was it ever properly contained?)","Pull SMB session logs from each destination","Check for new admin accounts created","Coordinate with AD team for domain-wide credential reset"],"raw_log":"Feb 20 02:30:14 cs_falcon src=FIN-LAPTOP-12 dst_count=14 dst_port=445 user=j.miller (SYSTEM) duration=90s","analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0220-003","timestamp":"2026-02-20T08:12:41Z","severity":"MEDIUM","confidence":55,"source":"Email Gateway","source_detail":"Proofpoint","title":"Phishing wave — 142 employees, lookalike domain","description":"142 emails from sh1eldwall.io (note: '1' for 'i') with credential-harvest link.","details":"Subject 'Your VPN access expires in 24h — re-authenticate'. Link points to sh1eldwall-login.com (parked, looks identical to login portal).","src_ip":"-","src_host":"-","src_user":"phisher@sh1eldwall.io","dst_ip":"-","dst_geo":"-","dst_reputation":"Lookalike domain","affected_asset":"142 mailboxes","mitre_tactic":"Initial Access","mitre_technique":"T1566.002","mitre_name":"Spearphishing Link","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":True,"threat_type":"credential_phish","correct_action":"escalate","points":15,"playbook":"IR-PHISH-001: Mass Phishing","playbook_steps":["Pull all 142 messages from inboxes (purge)","Block sender domain at gateway","Flag any users who clicked — force password reset","Add lookalike domain to DNS sinkhole","Send all-staff notice"],"raw_log":"Feb 20 08:12:41 proofpoint rule=lookalike-domain matched=142 messages from=phisher@sh1eldwall.io subject=\"VPN access expires in 24h\"","analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0220-004","timestamp":"2026-02-20T09:45:07Z","severity":"LOW","confidence":30,"source":"VPN","source_detail":"Cisco AnyConnect","title":"VPN connection from new country (user travelling)","description":"User m.alvarez connected from Lisbon — first time from PT for this account.","details":"Single VPN session, valid MFA, no other anomalies. User has approved travel notice in HR system.","src_ip":"212.55.18.91","src_host":"(external — Lisbon, PT)","src_user":"m.alvarez","dst_ip":"-","dst_geo":"Lisbon, Portugal","dst_reputation":"Residential ISP","affected_asset":"VPN session","mitre_tactic":"Initial Access","mitre_technique":"T1078","mitre_name":"Valid Accounts","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"benign_travel","correct_action":"resolve","points":6,"playbook":"IR-VPN-002: New Country Login","playbook_steps":["Cross-check HR travel notice","Confirm with user via known channel","Close if sanctioned"],"raw_log":"Feb 20 09:45:07 anyconnect user=m.alvarez src_ip=212.55.18.91 src_geo=PT mfa=passed prev_country=GB","analyst_notes":"","false_positive_indicators":"HR ticket TRAVEL-91 approves Lisbon trip 19–24 Feb."},
-        {"id":"ALERT-2026-0220-005","timestamp":"2026-02-20T11:38:22Z","severity":"HIGH","confidence":78,"source":"Web Proxy","source_detail":"Zscaler","title":"DNS tunnelling pattern detected","description":"Unusual high-volume TXT record queries from infected host.","details":"FIN-LAPTOP-12 made 1,840 DNS TXT queries to *.dnscat.example over 12 minutes — classic DNS-tunnel C2 pattern.","src_ip":"10.0.2.41","src_host":"FIN-LAPTOP-12","src_user":"j.miller","dst_ip":"-","dst_geo":"-","dst_reputation":"Suspicious DNS","affected_asset":"FIN-LAPTOP-12","mitre_tactic":"Command and Control","mitre_technique":"T1071.004","mitre_name":"DNS","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"c2_dns_tunnel","correct_action":"escalate","points":16,"related_alerts":["ALERT-2026-0219-001","ALERT-2026-0220-002"],"playbook":"IR-C2-002: DNS Tunnel","playbook_steps":["Sinkhole the parent domain at internal DNS","Pull pcap for the host","Confirm host is fully isolated","Update threat-intel feed with subdomains"],"raw_log":"Feb 20 11:38:22 zscaler dns_query host=FIN-LAPTOP-12 type=TXT subdomain=*.dnscat.example count=1840 duration=12m","analyst_notes":"","false_positive_indicators":None},
+        {"id":"ALERT-2026-0220-005","timestamp":"2026-02-20T11:38:22Z","severity":"HIGH","confidence":78,"source":"Web Proxy","source_detail":"Zscaler","title":"DNS tunnelling pattern detected","description":"Unusual high-volume TXT record queries from infected host.","details":"FIN-LAPTOP-12 made 1,840 DNS TXT queries to *.dnscat.example over 12 minutes — classic DNS-tunnel C2 pattern.","src_ip":"10.0.2.41","src_host":"FIN-LAPTOP-12","src_user":"j.miller","dst_ip":"-","dst_geo":"-","dst_reputation":"Suspicious DNS","affected_asset":"FIN-LAPTOP-12","mitre_tactic":"Command and Control","mitre_technique":"T1071.004","mitre_name":"DNS","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"c2_dns_tunnel","correct_action":"escalate","points":16,"related_alerts":["ALERT-2026-0219-001","ALERT-2026-0220-002"],"playbook":"IR-C2-002: DNS Tunnel","playbook_steps":["Sinkhole the parent domain at internal DNS","Pull pcap for the host","Confirm host is fully isolated","Update threat-intel feed with subdomains"],"raw_log":"Feb 20 11:38:22 traceline dns_query host=FIN-LAPTOP-12 type=TXT subdomain=*.dnscat.example count=1840 duration=12m","analyst_notes":"","false_positive_indicators":None},
     ],
     4: [
-        {"id":"ALERT-2026-0221-001","timestamp":"2026-02-21T04:02:55Z","severity":"HIGH","confidence":82,"source":"Cloud","source_detail":"AWS GuardDuty","title":"IAM access key used from new region","description":"Long-lived access key for prod-deploy used from us-west-1 — first time.","details":"Access key AKIA... (svc-prod-deploy) used from EC2 instance in us-west-1. Service is normally invoked from eu-west-2 only.","src_ip":"54.241.18.6","src_host":"(external — AWS us-west-1)","src_user":"svc-prod-deploy","dst_ip":"-","dst_geo":"us-west-1","dst_reputation":"AWS internal","affected_asset":"prod AWS account","mitre_tactic":"Defense Evasion","mitre_technique":"T1535","mitre_name":"Unused/Unsupported Cloud Regions","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"key_compromise","correct_action":"escalate","points":18,"playbook":"IR-CLOUD-001: IAM Key Misuse","playbook_steps":["Disable the access key immediately","Rotate the key and update CI/CD","Pull CloudTrail for past 7 days for this key","Identify how the key leaked (Git history? Slack DM? Laptop?)"],"raw_log":"Feb 21 04:02:55 guardduty finding_type=Recon:IAMUser/UnusualRegion principal=svc-prod-deploy src_ip=54.241.18.6 region=us-west-1 normal_region=eu-west-2","analyst_notes":"","false_positive_indicators":None},
+        {"id":"ALERT-2026-0221-001","timestamp":"2026-02-21T04:02:55Z","severity":"HIGH","confidence":82,"source":"Cloud","source_detail":"AWS GuardDuty","title":"IAM access key used from new region","description":"Long-lived access key for prod-deploy used from us-west-1 — first time.","details":"Access key AKIA... (svc-prod-deploy) used from EC2 instance in us-west-1. Service is normally invoked from eu-west-2 only.","src_ip":"54.241.18.6","src_host":"(external — Stratus us-west-1)","src_user":"svc-prod-deploy","dst_ip":"-","dst_geo":"us-west-1","dst_reputation":"Stratus internal","affected_asset":"prod Stratus account","mitre_tactic":"Defense Evasion","mitre_technique":"T1535","mitre_name":"Unused/Unsupported Cloud Regions","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"key_compromise","correct_action":"escalate","points":18,"playbook":"IR-CLOUD-001: IAM Key Misuse","playbook_steps":["Disable the access key immediately","Rotate the key and update CI/CD","Pull CloudTrail for past 7 days for this key","Identify how the key leaked (Git history? Slack DM? Laptop?)"],"raw_log":"Feb 21 04:02:55 guardduty finding_type=Recon:IAMUser/UnusualRegion principal=svc-prod-deploy src_ip=54.241.18.6 region=us-west-1 normal_region=eu-west-2","analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0221-002","timestamp":"2026-02-21T07:18:33Z","severity":"MEDIUM","confidence":50,"source":"EDR","source_detail":"CrowdStrike Falcon","title":"PsExec used from non-admin host","description":"PsExec invoked from MKT-LAPTOP-04 against MKT-LAPTOP-09.","details":"Sales user moved a file using PsExec — unusual for a non-IT host.","src_ip":"10.0.7.14","src_host":"MKT-LAPTOP-04","src_user":"r.green","dst_ip":"10.0.7.21","dst_geo":"Internal","dst_reputation":"Internal","affected_asset":"Marketing laptops","mitre_tactic":"Execution","mitre_technique":"T1569.002","mitre_name":"Service Execution","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"benign_admin_tooling","correct_action":"investigate","points":10,"playbook":"IR-EXEC-005: PsExec Triage","playbook_steps":["Confirm with user what they were doing","Check whether the destination accepted the file","Tag pattern in user behaviour","Educate user on approved alternatives"],"raw_log":"Feb 21 07:18:33 cs_falcon src=MKT-LAPTOP-04 user=r.green proc=PsExec.exe args=\"\\\\MKT-LAPTOP-09 -c report.docx\"","analyst_notes":"","false_positive_indicators":"User confirmed sharing a presentation. PsExec was downloaded from official Sysinternals site, scanned clean."},
-        {"id":"ALERT-2026-0221-003","timestamp":"2026-02-21T10:45:12Z","severity":"CRITICAL","confidence":89,"source":"WAF","source_detail":"Cloudflare","title":"SQL injection probe matching active CVE","description":"Probe targeting CVE-2026-1811 against customer-portal API.","details":"15 requests with payload variations of CVE-2026-1811 (auth-bypass) against /api/v2/account.","src_ip":"103.78.221.40","src_host":"(external — SQLi source)","src_user":"-","dst_ip":"203.0.113.55","dst_geo":"Edge","dst_reputation":"Public-facing API","affected_asset":"customer-portal.shieldwall.io","mitre_tactic":"Initial Access","mitre_technique":"T1190","mitre_name":"Exploit Public-Facing Application","status":"open","triage_status":"unreviewed","sla_hours":1,"is_real_threat":True,"threat_type":"web_exploit","correct_action":"escalate","points":20,"playbook":"IR-WEB-001: Active CVE Probe","playbook_steps":["Confirm WAF blocking — verify rule is active","Patch status: is the underlying app patched?","Pull access logs for any 2xx responses to suspicious payloads","Notify product team — coordinate emergency patch if needed"],"raw_log":"Feb 21 10:45:12 cloudflare action=block rule=cve-2026-1811-sqli src=103.78.221.40 path=/api/v2/account count=15","analyst_notes":"","false_positive_indicators":None},
-        {"id":"ALERT-2026-0221-004","timestamp":"2026-02-21T13:21:45Z","severity":"LOW","confidence":40,"source":"NIDS","source_detail":"Suricata","title":"Port scan detected from internal scanner","description":"Wide port scan from 10.0.10.5 — known authorised vuln scanner.","details":"Standard weekly Tenable Nessus scan — full port range across the corporate range. Expected on Wednesdays.","src_ip":"10.0.10.5","src_host":"NESSUS-01","src_user":"-","dst_ip":"10.0.0.0/16","dst_geo":"Internal","dst_reputation":"Internal sanctioned scanner","affected_asset":"Corporate network","mitre_tactic":"Discovery","mitre_technique":"T1046","mitre_name":"Network Service Discovery","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"sanctioned_scan","correct_action":"resolve","points":6,"playbook":"IR-NET-009: Internal Scan","playbook_steps":["Verify against vuln-mgmt schedule","Confirm scanner identity","Close as expected"],"raw_log":"Feb 21 13:21:45 suricata src=10.0.10.5 sig=ET-SCAN-Nessus dst_count=2348 dst_ports=1-65535","analyst_notes":"","false_positive_indicators":"Scanner is registered in the asset DB (NESSUS-01). Weekly Wednesday window 13:00–15:00 is approved."},
+        {"id":"ALERT-2026-0221-003","timestamp":"2026-02-21T10:45:12Z","severity":"CRITICAL","confidence":89,"source":"WAF","source_detail":"Cloudflare","title":"SQL injection probe matching active CVE","description":"Probe targeting CVE-2026-1811 against customer-portal API.","details":"15 requests with payload variations of CVE-2026-1811 (auth-bypass) against /api/v2/account.","src_ip":"103.78.221.40","src_host":"(external — SQLi source)","src_user":"-","dst_ip":"203.0.113.55","dst_geo":"Edge","dst_reputation":"Public-facing API","affected_asset":"customer-portal.shieldwall.io","mitre_tactic":"Initial Access","mitre_technique":"T1190","mitre_name":"Exploit Public-Facing Application","status":"open","triage_status":"unreviewed","sla_hours":1,"is_real_threat":True,"threat_type":"web_exploit","correct_action":"escalate","points":20,"playbook":"IR-WEB-001: Active CVE Probe","playbook_steps":["Confirm WAF blocking — verify rule is active","Patch status: is the underlying app patched?","Pull access logs for any 2xx responses to suspicious payloads","Notify product team — coordinate emergency patch if needed"],"raw_log":"Feb 21 10:45:12 breakwater action=block rule=cve-2026-1811-sqli src=103.78.221.40 path=/api/v2/account count=15","analyst_notes":"","false_positive_indicators":None},
+        {"id":"ALERT-2026-0221-004","timestamp":"2026-02-21T13:21:45Z","severity":"LOW","confidence":40,"source":"NIDS","source_detail":"Suricata","title":"Port scan detected from internal scanner","description":"Wide port scan from 10.0.10.5 — known authorised vuln scanner.","details":"Standard weekly Horizon scan — full port range across the corporate range. Expected on Wednesdays.","src_ip":"10.0.10.5","src_host":"SCAN-01","src_user":"-","dst_ip":"10.0.0.0/16","dst_geo":"Internal","dst_reputation":"Internal sanctioned scanner","affected_asset":"Corporate network","mitre_tactic":"Discovery","mitre_technique":"T1046","mitre_name":"Network Service Discovery","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"sanctioned_scan","correct_action":"resolve","points":6,"playbook":"IR-NET-009: Internal Scan","playbook_steps":["Verify against vuln-mgmt schedule","Confirm scanner identity","Close as expected"],"raw_log":"Feb 21 13:21:45 traceline src=10.0.10.5 sig=ET-SCAN-Horizon dst_count=2348 dst_ports=1-65535","analyst_notes":"","false_positive_indicators":"Scanner is registered in the asset DB (SCAN-01). Weekly Wednesday window 13:00–15:00 is approved."},
         {"id":"ALERT-2026-0221-005","timestamp":"2026-02-21T16:08:57Z","severity":"HIGH","confidence":76,"source":"DLP","source_detail":"Microsoft Purview","title":"Bulk customer export downloaded by departing employee","description":"d.thomas (notice period ends Friday) exported 12,400 customer rows from CRM.","details":"User downloaded full customer list from Salesforce report — far above their normal export volume.","src_ip":"10.0.6.55","src_host":"DEV-LAPTOP-21","src_user":"d.thomas","dst_ip":"-","dst_geo":"-","dst_reputation":"-","affected_asset":"Salesforce customer DB","mitre_tactic":"Collection","mitre_technique":"T1213","mitre_name":"Data from Information Repositories","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"insider_data_theft","correct_action":"escalate","points":17,"playbook":"IR-INS-001: Departing Employee Data","playbook_steps":["Pause user access without alerting them","Pull download history for past 30 days","Coordinate with HR/Legal","Check whether user has personal cloud storage configured"],"raw_log":"Feb 21 16:08:57 purview rule=BULK-CRM-EXPORT user=d.thomas records=12400 normal_avg=240","analyst_notes":"","false_positive_indicators":None},
     ],
     5: [
@@ -2253,9 +2253,9 @@ _CYBER_DAY_PACKS: dict[int, list[dict]] = {
             ]
          },"analyst_notes":"","false_positive_indicators":None},
         {"id":"ALERT-2026-0222-002","timestamp":"2026-02-22T06:14:33Z","severity":"HIGH","confidence":81,"source":"SIEM","source_detail":"Splunk","title":"New domain admin account created at 03:11Z","description":"Account 'svc_helpdesk_x' added to Domain Admins by adm_backup overnight.","details":"User adm_backup added a new account svc_helpdesk_x (created 02:58Z) to Domain Admins at 03:11Z. No change ticket exists.","src_ip":"10.0.0.10","src_host":"DC-01","src_user":"adm_backup","dst_ip":"-","dst_geo":"Internal","dst_reputation":"-","affected_asset":"Active Directory","mitre_tactic":"Persistence","mitre_technique":"T1136.002","mitre_name":"Create Account: Domain Account","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"persistence","correct_action":"escalate","points":20,"related_alerts":["ALERT-2026-0222-001"],"playbook":"IR-PERS-002: Rogue Domain Admin","playbook_steps":["Disable svc_helpdesk_x and remove from Domain Admins","Audit DA membership end-to-end","Check ServicePrincipalName changes in last 7 days","Tie to LSASS dump investigation"],"raw_log":"Feb 22 03:11:08 dc-01 sec_event_id=4728 actor=adm_backup target=svc_helpdesk_x group=\"Domain Admins\"","analyst_notes":"","false_positive_indicators":None},
-        {"id":"ALERT-2026-0222-003","timestamp":"2026-02-22T09:42:09Z","severity":"MEDIUM","confidence":48,"source":"NIDS","source_detail":"Suricata","title":"Beaconing pattern to research-lab IP","description":"Regular 60s beacons from RES-LAB-04 to a known sandbox IP.","details":"Steady 60s-interval beacons over 4h to 198.51.100.12 — matches malware sandbox VM that the research team operates.","src_ip":"10.0.12.18","src_host":"RES-LAB-04","src_user":"k.tanaka","dst_ip":"198.51.100.12","dst_geo":"Internal-routed lab","dst_reputation":"Sanctioned sandbox","affected_asset":"Research lab host","mitre_tactic":"Command and Control","mitre_technique":"T1071","mitre_name":"Application Layer Protocol","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"benign_research","correct_action":"resolve","points":8,"playbook":"IR-NET-007: Beaconing Triage","playbook_steps":["Cross-check destination IP against asset DB","Confirm with research team","Close as sanctioned and document baseline"],"raw_log":"Feb 22 09:42:09 suricata src=10.0.12.18 dst=198.51.100.12 interval=60s duration=4h proto=https","analyst_notes":"","false_positive_indicators":"198.51.100.12 is the research team's sandbox VM (asset RES-SBX-01). Interval matches their telemetry agent."},
+        {"id":"ALERT-2026-0222-003","timestamp":"2026-02-22T09:42:09Z","severity":"MEDIUM","confidence":48,"source":"NIDS","source_detail":"Suricata","title":"Beaconing pattern to research-lab IP","description":"Regular 60s beacons from RES-LAB-04 to a known sandbox IP.","details":"Steady 60s-interval beacons over 4h to 198.51.100.12 — matches malware sandbox VM that the research team operates.","src_ip":"10.0.12.18","src_host":"RES-LAB-04","src_user":"k.tanaka","dst_ip":"198.51.100.12","dst_geo":"Internal-routed lab","dst_reputation":"Sanctioned sandbox","affected_asset":"Research lab host","mitre_tactic":"Command and Control","mitre_technique":"T1071","mitre_name":"Application Layer Protocol","status":"open","triage_status":"unreviewed","sla_hours":4,"is_real_threat":False,"threat_type":"benign_research","correct_action":"resolve","points":8,"playbook":"IR-NET-007: Beaconing Triage","playbook_steps":["Cross-check destination IP against asset DB","Confirm with research team","Close as sanctioned and document baseline"],"raw_log":"Feb 22 09:42:09 traceline src=10.0.12.18 dst=198.51.100.12 interval=60s duration=4h proto=https","analyst_notes":"","false_positive_indicators":"198.51.100.12 is the research team's sandbox VM (asset RES-SBX-01). Interval matches their telemetry agent."},
         {"id":"ALERT-2026-0222-004","timestamp":"2026-02-22T12:30:44Z","severity":"HIGH","confidence":74,"source":"Email Gateway","source_detail":"Proofpoint","title":"BEC attempt: CEO impersonation, wire transfer","description":"Email from 'Alex Kim' (real CEO) to CFO requesting £210k wire to new vendor.","details":"Sender domain is shieIdwall.io (capital I masquerading as l). Subject 'Urgent — confidential acquisition wire'. CFO is on holiday.","src_ip":"-","src_host":"-","src_user":"alex.kim@shieIdwall.io","dst_ip":"-","dst_geo":"-","dst_reputation":"Lookalike","affected_asset":"CFO mailbox","mitre_tactic":"Initial Access","mitre_technique":"T1566.002","mitre_name":"Spearphishing Link","status":"open","triage_status":"unreviewed","sla_hours":2,"is_real_threat":True,"threat_type":"bec","correct_action":"escalate","points":17,"playbook":"IR-BEC-001: CEO Wire Fraud","playbook_steps":["Pull message from CFO mailbox before they read it","Confirm with real CEO via voice (NOT email)","Block lookalike domain","Notify finance — no wires until verified","Add example to staff awareness next week"],"raw_log":"Feb 22 12:30:44 proofpoint header_from=\"Alex Kim <alex.kim@shieIdwall.io>\" envelope_from=alex@randommail.tk subject=\"Urgent — confidential acquisition wire\"","analyst_notes":"","false_positive_indicators":None},
-        {"id":"ALERT-2026-0222-005","timestamp":"2026-02-22T15:17:01Z","severity":"LOW","confidence":28,"source":"Web Proxy","source_detail":"Zscaler","title":"User accessed gambling site during work hours","description":"User browsed two gambling sites for 12 minutes total.","details":"Acceptable-use policy violation. Not a security threat — flagged for HR awareness.","src_ip":"10.0.7.31","src_host":"MKT-LAPTOP-08","src_user":"p.dawson","dst_ip":"-","dst_geo":"-","dst_reputation":"Gambling category","affected_asset":"Marketing laptop","mitre_tactic":"-","mitre_technique":"-","mitre_name":"Acceptable Use","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"aup_violation","correct_action":"resolve","points":5,"playbook":"IR-AUP-001: Acceptable Use","playbook_steps":["Tag and forward to HR per policy","Do not personally engage user","Close ticket"],"raw_log":"Feb 22 15:17:01 zscaler user=p.dawson category=gambling sites=2 duration=12m action=allowed","analyst_notes":"","false_positive_indicators":"Not a security event — AUP issue, HR territory."},
+        {"id":"ALERT-2026-0222-005","timestamp":"2026-02-22T15:17:01Z","severity":"LOW","confidence":28,"source":"Web Proxy","source_detail":"Zscaler","title":"User accessed gambling site during work hours","description":"User browsed two gambling sites for 12 minutes total.","details":"Acceptable-use policy violation. Not a security threat — flagged for HR awareness.","src_ip":"10.0.7.31","src_host":"MKT-LAPTOP-08","src_user":"p.dawson","dst_ip":"-","dst_geo":"-","dst_reputation":"Gambling category","affected_asset":"Marketing laptop","mitre_tactic":"-","mitre_technique":"-","mitre_name":"Acceptable Use","status":"open","triage_status":"unreviewed","sla_hours":8,"is_real_threat":False,"threat_type":"aup_violation","correct_action":"resolve","points":5,"playbook":"IR-AUP-001: Acceptable Use","playbook_steps":["Tag and forward to HR per policy","Do not personally engage user","Close ticket"],"raw_log":"Feb 22 15:17:01 traceline user=p.dawson category=gambling sites=2 duration=12m action=allowed","analyst_notes":"","false_positive_indicators":"Not a security event — AUP issue, HR territory."},
     ],
 }
 
@@ -3097,14 +3097,14 @@ def _grc_controls_seed() -> list[dict]:
          "description":"Automated daily backups of production databases; a restore test is performed and documented each quarter.",
          "framework_refs":["SOC 2 CC7.5","ISO 27001 A.8.13"],"owner":"Sam Osei","owner_role":"Platform Engineer","frequency":"Quarterly",
          "status":"passing","last_tested":"2026-01-30","evidence_due_day":None,
-         "in_scope_systems":["AWS RDS","AWS Backup"],
+         "in_scope_systems":["Stratus RDS","Stratus Backup"],
          "test_history":[{"period":"Q1","result":"pass"},{"period":"Q2","result":"pass"},{"period":"Q3","result":"pass"}],
          "evidence_items":[]},
         {"doc_type":"control","control_id":"VUL-01","title":"Vulnerability Management",
          "description":"Infrastructure and dependencies are scanned weekly; critical vulnerabilities are remediated within 30 days.",
          "framework_refs":["SOC 2 CC7.1","ISO 27001 A.8.8"],"owner":"Sam Osei","owner_role":"Platform Engineer","frequency":"Weekly",
          "status":"passing","last_tested":"2026-02-09","evidence_due_day":None,
-         "in_scope_systems":["Snyk","AWS Inspector"],
+         "in_scope_systems":["Snyk","Stratus Inspector"],
          "test_history":[{"period":"Q1","result":"pass"},{"period":"Q2","result":"pass"},{"period":"Q3","result":"pass"}],
          "evidence_items":[]},
         # ── 2 FAILING ─────────────────────────────────────────────
@@ -3112,7 +3112,7 @@ def _grc_controls_seed() -> list[dict]:
          "description":"Multi-factor authentication is enforced for all administrative and production access. No admin account may bypass MFA.",
          "framework_refs":["SOC 2 CC6.1","SOC 2 CC6.6"],"owner":"Marcus Vale","owner_role":"Engineering Manager","frequency":"Continuous",
          "status":"failing","last_tested":"2026-01-28","evidence_due_day":4,
-         "in_scope_systems":["Okta","AWS IAM"],
+         "in_scope_systems":["Gatepost","Stratus IAM"],
          "test_history":[{"period":"Q1","result":"pass"},{"period":"Q2","result":"pass"},{"period":"Q3","result":"fail"}],
          "evidence_items":[]},
         {"doc_type":"control","control_id":"HR-03","title":"Security Awareness Training",
@@ -3127,7 +3127,7 @@ def _grc_controls_seed() -> list[dict]:
          "description":"Access to production systems is reviewed quarterly by system owners; inappropriate access is removed within 5 business days.",
          "framework_refs":["SOC 2 CC6.1","SOC 2 CC6.2","ISO 27001 A.5.15"],"owner":"Marcus Vale","owner_role":"Engineering Manager","frequency":"Quarterly",
          "status":"needs_evidence","last_tested":"2026-01-14","evidence_due_day":3,
-         "in_scope_systems":["AWS Production","PostgreSQL","Okta"],
+         "in_scope_systems":["Stratus Production","PostgreSQL","Gatepost"],
          "test_history":[{"period":"Q1","result":"pass"},{"period":"Q2","result":"pass"},{"period":"Q3","result":"not_performed"}],
          "evidence_items":[
             # FLAWED — wrong_period: every review_date is JUNE (Q2). Request is Q3 (Jul 1–Sep 30). Nothing states it.
@@ -3136,11 +3136,11 @@ def _grc_controls_seed() -> list[dict]:
              "artifact":{"type":"export","filename":"access_review_export.csv",
                 "columns":["username","role","system","last_login","reviewed_by","review_date"],
                 "rows":[
-                    ["m.vale","admin","AWS Production","2025-06-28","M. Vale","2025-06-30"],
-                    ["s.osei","developer","AWS Production","2025-06-25","M. Vale","2025-06-30"],
-                    ["l.okoro","developer","AWS Production","2025-06-12","M. Vale","2025-06-30"],
+                    ["m.vale","admin","Stratus Production","2025-06-28","M. Vale","2025-06-30"],
+                    ["s.osei","developer","Stratus Production","2025-06-25","M. Vale","2025-06-30"],
+                    ["l.okoro","developer","Stratus Production","2025-06-12","M. Vale","2025-06-30"],
                     ["p.nair","read-only","PostgreSQL","2025-06-29","M. Vale","2025-06-30"],
-                    ["j.smith","developer","AWS Production","2025-06-27","M. Vale","2025-06-30"]]},
+                    ["j.smith","developer","Stratus Production","2025-06-27","M. Vale","2025-06-30"]]},
              "is_flawed":True,"flaw_type":"wrong_period","correct_verdict":"reject","correct_reject_reason":"wrong_period","points_correct":15,"points_wrong":-20},
             # CLEAN — dates are Q3 (Jul–Sep), reviewed_by present, review_date within period.
             {"ev_id":"EV-0044","label":"Q3 Access Review export (corrected)","submitted_by":"Marcus Vale","submitted_day":1,
@@ -3148,39 +3148,39 @@ def _grc_controls_seed() -> list[dict]:
              "artifact":{"type":"export","filename":"access_review_q3_final.csv",
                 "columns":["username","role","system","last_login","reviewed_by","review_date"],
                 "rows":[
-                    ["m.vale","admin","AWS Production","2025-09-24","M. Vale","2025-09-30"],
-                    ["s.osei","developer","AWS Production","2025-09-27","M. Vale","2025-09-30"],
-                    ["l.okoro","developer","AWS Production","2025-08-30","M. Vale","2025-09-30"],
+                    ["m.vale","admin","Stratus Production","2025-09-24","M. Vale","2025-09-30"],
+                    ["s.osei","developer","Stratus Production","2025-09-27","M. Vale","2025-09-30"],
+                    ["l.okoro","developer","Stratus Production","2025-08-30","M. Vale","2025-09-30"],
                     ["p.nair","read-only","PostgreSQL","2025-09-19","M. Vale","2025-09-30"],
-                    ["j.smith","developer","AWS Production","2025-09-29","M. Vale","2025-09-30"]]},
+                    ["j.smith","developer","Stratus Production","2025-09-29","M. Vale","2025-09-30"]]},
              "is_flawed":False,"flaw_type":"none","correct_verdict":"accept","correct_reject_reason":None,"points_correct":15,"points_wrong":-20},
          ]},
         {"doc_type":"control","control_id":"CFG-01","title":"MFA Configuration Evidence",
          "description":"Configuration evidence demonstrating MFA sign-on policy is enforced for administrators in the identity provider.",
          "framework_refs":["SOC 2 CC6.1","SOC 2 CC6.6"],"owner":"Sam Osei","owner_role":"Platform Engineer","frequency":"Quarterly",
          "status":"needs_evidence","last_tested":"2026-01-20","evidence_due_day":4,
-         "in_scope_systems":["Okta"],
+         "in_scope_systems":["Gatepost"],
          "test_history":[{"period":"Q1","result":"pass"},{"period":"Q2","result":"pass"},{"period":"Q3","result":"not_performed"}],
          "evidence_items":[
             # FLAWED — insufficient_source: cropped screenshot, no URL bar / timestamp / logged-in user context.
-            {"ev_id":"EV-0042","label":"Okta MFA policy screenshot","submitted_by":"Sam Osei","submitted_day":1,
+            {"ev_id":"EV-0042","label":"Gatepost MFA policy screenshot","submitted_by":"Sam Osei","submitted_day":1,
              "artifact_type":"screenshot","status":"awaiting_review",
-             "artifact":{"type":"screenshot","system":"Okta Admin Console","url_bar":None,"captured_at":None,"logged_in_as":None,
+             "artifact":{"type":"screenshot","system":"Gatepost Admin Console","url_bar":None,"captured_at":None,"logged_in_as":None,
                 "page_title":"Sign-On Policies","content_lines":["MFA: Required","Applies to: Admins"]},
              "is_flawed":True,"flaw_type":"insufficient_source","correct_verdict":"reject","correct_reject_reason":"insufficient_source","points_correct":15,"points_wrong":-20},
             # CLEAN — full context: URL bar, capture timestamp, logged-in super admin, full policy detail.
-            {"ev_id":"EV-0045","label":"Okta MFA policy screenshot (full)","submitted_by":"Sam Osei","submitted_day":1,
+            {"ev_id":"EV-0045","label":"Gatepost MFA policy screenshot (full)","submitted_by":"Sam Osei","submitted_day":1,
              "artifact_type":"screenshot","status":"awaiting_review",
-             "artifact":{"type":"screenshot","system":"Okta Admin Console","url_bar":"admin.okta.com/policies/sign-on",
+             "artifact":{"type":"screenshot","system":"Gatepost Admin Console","url_bar":"admin.gatepost.example/policies/sign-on",
                 "captured_at":"2026-02-17 09:41 UTC","logged_in_as":"s.osei (Super Admin)",
-                "page_title":"Sign-On Policies — Admin MFA","content_lines":["MFA: Required for all admins","Factor: Okta Verify / WebAuthn","Applies to: Administrators group (12 users)","Status: Active","Last modified: 2026-01-20 by s.osei"]},
+                "page_title":"Sign-On Policies — Admin MFA","content_lines":["MFA: Required for all admins","Factor: Gatepost Verify / WebAuthn","Applies to: Administrators group (12 users)","Status: Active","Last modified: 2026-01-20 by s.osei"]},
              "is_flawed":False,"flaw_type":"none","correct_verdict":"accept","correct_reject_reason":None,"points_correct":15,"points_wrong":-20},
          ]},
         {"doc_type":"control","control_id":"GV-01","title":"Governance — Policy & Change Approvals",
          "description":"Security policies are reviewed and formally approved annually; governed changes carry an independent approver.",
          "framework_refs":["SOC 2 CC1.4","ISO 27001 A.5.1"],"owner":"Priya Nair","owner_role":"People Operations","frequency":"Annual",
          "status":"needs_evidence","last_tested":"2025-12-15","evidence_due_day":3,
-         "in_scope_systems":["Policy Portal","GitHub"],
+         "in_scope_systems":["Policy Portal","Branchline"],
          "test_history":[{"period":"Q1","result":"pass"},{"period":"Q2","result":"pass"},{"period":"Q3","result":"not_performed"}],
          "evidence_items":[
             # FLAWED — missing_approver: policy PDF with an EMPTY approval block (no approver, no date).
@@ -3206,7 +3206,7 @@ def _grc_pbc_seed() -> list[dict]:
         {"doc_type":"pbc","pbc_id":"PBC-003","request":"Information Security Policy with documented annual approval","control_ids":["GV-01"],"due_day":2,"status":"requested","chase_state":1,"chase_log":[{"day":1,"action":"requested"}],"owner":"Priya Nair"},
         {"doc_type":"pbc","pbc_id":"PBC-007","request":"Q3+Q4 access reviews with reviewer sign-off","control_ids":["AC-02"],"due_day":3,"status":"chasing","chase_state":2,"chase_log":[{"day":1,"action":"requested"},{"day":1,"action":"reminded"}],"owner":"Marcus Vale"},
         {"doc_type":"pbc","pbc_id":"PBC-009","request":"Q4 vulnerability scan report with remediation status","control_ids":["VUL-01"],"due_day":5,"status":"received","chase_state":1,"chase_log":[{"day":1,"action":"requested"}],"owner":"Sam Osei"},
-        {"doc_type":"pbc","pbc_id":"PBC-011","request":"Okta MFA enforcement screenshot for admin group","control_ids":["AC-01","CFG-01"],"due_day":4,"status":"under_review","chase_state":1,"chase_log":[{"day":1,"action":"requested"}],"owner":"Sam Osei"},
+        {"doc_type":"pbc","pbc_id":"PBC-011","request":"Gatepost MFA enforcement screenshot for admin group","control_ids":["AC-01","CFG-01"],"due_day":4,"status":"under_review","chase_state":1,"chase_log":[{"day":1,"action":"requested"}],"owner":"Sam Osei"},
         {"doc_type":"pbc","pbc_id":"PBC-015","request":"25 sampled change tickets with approval trail","control_ids":["CM-01"],"due_day":8,"status":"submitted","chase_state":1,"chase_log":[{"day":1,"action":"requested"}],"owner":"Sam Osei"},
         {"doc_type":"pbc","pbc_id":"PBC-019","request":"Termination sample — access revocation evidence for 5 selected leavers","control_ids":["AC-02","HR-03"],"due_day":6,"status":"not_started","chase_state":0,"chase_log":[],"owner":"Priya Nair"},
         {"doc_type":"pbc","pbc_id":"PBC-022","request":"Encryption-at-rest configuration export (KMS)","control_ids":["EN-01"],"due_day":7,"status":"submitted","chase_state":1,"chase_log":[{"day":1,"action":"requested"}],"owner":"Sam Osei"},
@@ -4447,7 +4447,12 @@ def _alert_to_ticket(p: dict):
     if not cfg:
         return
     if action == "escalate":
-        tid = f"INC-{uuid.uuid4().hex[:4].upper()}"
+        if alert.get("linked_ticket"):
+            jira_col.update_one({"simulation_id": sim_id(), "id": alert["linked_ticket"]},
+                                {"$set": {"status": "open"}})
+            return
+        tid = f"INC-{uuid.uuid4().hex[:8].upper()}"
+        alert["linked_ticket"] = tid
         jira_col.insert_one({
             "id": tid, "simulation_id": sim_id(),
             "type": "incident", "title": f"[SIEM→INC] {alert.get('title','Unknown alert')}",
@@ -6030,7 +6035,11 @@ _SIEM_ANSWER_KEYS = (
 )
 
 def _siem_public(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k not in _SIEM_ANSWER_KEYS and k != "_id"}
+    result = {k: v for k, v in doc.items() if k not in _SIEM_ANSWER_KEYS and k != "_id"}
+    workplace.soc.present_source(result)
+    if doc.get("status") in ("escalate", "resolve"):
+        result["amendable"] = doc["status"] != doc.get("correct_action")
+    return result
 
 def _invoice_public(doc: dict) -> dict:
     """Drop the answer key and any note that states the correction.
@@ -6249,10 +6258,15 @@ _SIEM_MTTR_TARGET_MIN = {"CRITICAL": 15, "HIGH": 30, "MEDIUM": 120, "LOW": 240}
 
 @app.post("/api/siem/{alert_id}/triage")
 async def api_siem_triage(alert_id: str, body: SiemTriageReq):
-    alert = siem_col.find_one({"id": alert_id, "simulation_id": sim_id()}, {"_id": 0})
+    alert = siem_col.find_one({"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}}, {"_id": 0})
     if not alert:
         raise HTTPException(404, "Alert not found")
     action = body.action
+    if alert.get("status") in ("escalate", "resolve"):
+        if alert["status"] == action:
+            return {"ok": True, "message": "Verdict already recorded.", "points": 0}
+        if action == "investigate" or alert["status"] == alert.get("correct_action"):
+            raise HTTPException(409, "This alert already has a final verdict.")
     now_iso = datetime.utcnow().isoformat() + "Z"
 
     # ── Take Ownership: stamp owned_at, keep the alert open for a final verdict ──
@@ -6260,7 +6274,7 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
         upd = {"triage_status": "investigating"}
         if not alert.get("owned_at"):
             upd["owned_at"] = now_iso
-        siem_col.update_one({"id": alert_id, "simulation_id": sim_id()}, {"$set": upd})
+        siem_col.update_one({"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}}, {"$set": upd})
     else:
         # ── Documented close: escalate/resolve require verdict + rationale ──
         rationale = (body.rationale or body.note or "").strip()
@@ -6270,6 +6284,8 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
                 "message": "Closing an alert requires a documented verdict: rationale of at least 20 characters.",
             })
         verdict = body.verdict or ("True Positive" if action == "escalate" else "False Positive")
+        if (action == "escalate") != (verdict == "True Positive"):
+            raise HTTPException(400, "Escalate true positives. Close benign or false positives.")
         ioc_list = [s.strip() for s in re.split(r"[,\n;]+", body.iocs or "") if s.strip()][:20]
         upd = {
             "status": action, "triage_status": "reviewed",
@@ -6284,15 +6300,20 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
                 upd["mttr_sec"] = max(0, int((datetime.utcnow() - owned).total_seconds()))
             except Exception:
                 pass
-        siem_col.update_one({"id": alert_id, "simulation_id": sim_id()}, {"$set": upd})
+        siem_col.update_one({"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}}, {"$set": upd})
     if body.note:
         siem_col.update_one(
-            {"id": alert_id, "simulation_id": sim_id()},
+            {"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}},
             {"$set": {"analyst_notes": body.note}},
         )
     if body.rationale or body.note:
         _workspace(lambda w: conduct.assess(w, "\n".join(filter(None, [body.rationale, body.note])),
                                              "Tool comment", ref=alert_id))
+    if action == "investigate":
+        _touch_activity()
+        return {"ok": True, "points": 0, "message": "Investigation assigned to you.",
+                "owned_at": alert.get("owned_at") or now_iso}
+    alert.update(upd)
     sessions_col.update_one(
         {"session_id": session_id()},
         {"$addToSet": {"alerts_triaged": alert_id}},
@@ -6411,13 +6432,13 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
                 "analyst_notes": (body.rationale or body.note or "")[:300],
                 "false_positive_reason": alert.get("false_positive_indicators") or "known benign pattern",
                 "user_name": sess.get("user_name") or sess.get("name") or "the analyst",
-            }, skip_types={"performance_note"})
+            }, skip_types={"performance_note", "create_jira_ticket"})
         except Exception as ex:
             log.warning("siem.physics.fail key=%s err=%s", key, ex)
 
     sev_target = _SIEM_MTTR_TARGET_MIN.get(sev, 240)
     return {"ok": True, "correct": correct, "points": pts + bonus_total, "base_points": pts,
-            "bonus_points": bonus_total, "bonuses": bonuses, "message": msg, "expected": correct_action,
+            "bonus_points": bonus_total, "bonuses": bonuses, "message": msg,
             "effects": physics_effects, "owned_at": alert.get("owned_at") or upd.get("owned_at"),
             "mttr_target_min": sev_target}
 
@@ -6427,11 +6448,13 @@ class SiemNoteReq(BaseModel):
 @app.post("/api/siem/{alert_id}/note")
 async def api_siem_note(alert_id: str, body: SiemNoteReq):
     res = siem_col.update_one(
-        {"id": alert_id, "simulation_id": sim_id()},
+        {"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}},
         {"$set": {"analyst_notes": body.note}},
     )
     if res.matched_count == 0:
         raise HTTPException(404, "Alert not found")
+    if body.note:
+        _workspace(lambda w: conduct.assess(w, body.note, "Tool comment", ref=alert_id))
     bonus = 0
     if body.note and len(body.note.strip()) >= 20:
         already = evals_col.find_one({
@@ -6443,55 +6466,27 @@ async def api_siem_note(alert_id: str, body: SiemNoteReq):
                 "alert_id": alert_id, "points": 5,
             })
             bonus = 5
-    _workspace(lambda w: conduct.assess(w, body.note, "Tool comment", ref=alert_id))
     return {"ok": True, "bonus_points": bonus}
 
 @app.post("/api/siem/{alert_id}/contain")
 async def api_siem_contain(alert_id: str):
-    """Isolate the endpoint referenced by an alert. Mirrors the triage
-    pattern: mutates the same siem_col doc (edr_telemetry.host_status ->
-    'contained', stamps contained_at). Only valid on alerts that actually
-    carry endpoint telemetry. State-change only — no scoring, no physics
-    cascade (containment has no authored physics rule yet)."""
-    alert = siem_col.find_one({"id": alert_id, "simulation_id": sim_id()}, {"_id": 0})
-    if not alert:
-        raise HTTPException(404, "Alert not found")
-    if not (alert.get("edr_telemetry") or {}).get("process_tree"):
-        raise HTTPException(400, detail={"error": "no_telemetry",
-            "message": "This alert has no endpoint telemetry — nothing to isolate."})
-    already_contained = (alert.get("edr_telemetry") or {}).get("host_status") == "contained"
-    now_iso = datetime.utcnow().isoformat() + "Z"
-    siem_col.update_one(
-        {"id": alert_id, "simulation_id": sim_id()},
-        {"$set": {"edr_telemetry.host_status": "contained",
-                  "edr_telemetry.contained_at": now_iso}},
-    )
-    hostname = alert.get("hostname") or (alert.get("edr_telemetry") or {}).get("os") or "the host"
+    """Request Tier 2 review. Only an approved outbox item can change the sensor."""
+    with workplace.simulation_lock(sim_id()):
+        alert = siem_col.find_one({"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}})
+        if not alert:
+            raise HTTPException(404, "Alert not found")
+        sensor = alert.get("edr_telemetry") or {}
+        if not sensor.get("process_tree"):
+            raise HTTPException(400, detail={"error": "no_telemetry",
+                "message": "This alert has no endpoint telemetry."})
+        if sensor.get("host_status") == "contained":
+            return {"ok": True, "host_status": "contained", "hostname": alert["hostname"],
+                    "contained_at": sensor.get("contained_at"), "message": "Already isolated."}
+        _, request = _workspace(lambda w: workplace.soc.request_isolation(w, alert))
+        return {"ok": True, "host_status": "contained" if request["status"] == "Isolated" else "active",
+                "hostname": alert["hostname"], "review": request["status"], "record_id": request["id"],
+                "message": f"Tier 2 · {request['status']}. Follow the request in Cases."}
 
-    # ── Physics cascade — fire once (re-containing a host is a no-op) ──
-    physics_effects: list[dict] = []
-    if not already_contained:
-        try:
-            sess = sessions_col.find_one({"session_id": session_id()}, {"_id": 0}) or {}
-            cfg = CAREER_CONFIGS.get(get_career() or "cybersecurity", CAREER_CONFIGS["cybersecurity"])
-            engine = WorkplacePhysicsEngine(
-                emails_col=emails_col, tasks_col=tasks_col, tools_col=tools_col,
-                slack_col=slack_col, evals_col=evals_col, jira_col=jira_col,
-                sessions_col=sessions_col, career_config=cfg,
-                sim_id=sim_id(), session_id=session_id(),
-                user_id=sess.get("user_id") or "anon",
-                user_name=sess.get("user_name") or sess.get("name") or "the analyst",
-            )
-            physics_effects = engine.process("siem.host_contained", {
-                "hostname": hostname,
-                "alert_id": alert.get("alert_id") or alert_id,
-                "alert_title": alert.get("title") or "",
-            })
-        except Exception as ex:
-            log.warning("siem.contain.physics.fail err=%s", ex)
-
-    return {"ok": True, "host_status": "contained", "contained_at": now_iso,
-            "hostname": hostname, "effects": physics_effects}
 
 @app.get("/api/edr")
 async def api_edr():
@@ -6506,6 +6501,7 @@ async def api_edr():
         {"_id": 0}))
     hosts: dict[str, dict] = {}
     for a in rows:
+        workplace.soc.present_source(a)
         t = a.get("edr_telemetry") or {}
         hn = a.get("hostname") or "unknown"
         h = hosts.get(hn)
@@ -6531,6 +6527,7 @@ async def api_edr():
             "severity": a.get("severity"), "severity_label": a.get("severity_label"),
             "event_time": a.get("event_time") or a.get("timestamp"),
             "status": a.get("status", "open"), "verdict": a.get("verdict"),
+            "containment_review": a.get("containment_review"),
             "day": a.get("day"),
             "edr_telemetry": t,
         })
@@ -6549,7 +6546,7 @@ async def api_edr():
 # the answers straight from the API otherwise). Stripped from every
 # evidence item before /api/grc returns.
 _GRC_GT_KEYS = ("is_flawed", "flaw_type", "correct_verdict", "correct_reject_reason",
-                "points_correct", "points_wrong", "pending_exception_day")
+                "points_correct", "points_wrong", "pending_exception_day", "correction_owed_day", "reconsider_day")
 
 def _grc_public_control(doc: dict, current_day: int) -> dict:
     """Client-safe copy of a control: recompute due_soon against the live
@@ -6577,7 +6574,7 @@ async def api_grc():
     cur = _current_day()
     docs = list(grc_col.find({"simulation_id": sim_id(), "day": {"$lte": cur}}, {"_id": 0}))
     controls = [_grc_public_control(d, cur) for d in docs if d.get("doc_type") == "control"]
-    pbc = [d for d in docs if d.get("doc_type") == "pbc"]
+    pbc = [{k: v for k, v in d.items() if k != "evidence_owed_day"} for d in docs if d.get("doc_type") == "pbc"]
     meta = next((d for d in docs if d.get("doc_type") == "audit_meta"), {})
     return {
         "controls": controls,
@@ -6591,10 +6588,12 @@ async def api_grc():
 
 # ── ComplianceHub write-backs (mirror /triage and /note) ──────────
 def _grc_find_control(control_id: str):
-    return grc_col.find_one({"simulation_id": sim_id(), "doc_type": "control", "control_id": control_id})
+    return grc_col.find_one({"simulation_id": sim_id(), "doc_type": "control", "control_id": control_id,
+                             "day": {"$lte": _current_day()}})
 
 def _grc_find_pbc(pbc_id: str):
-    return grc_col.find_one({"simulation_id": sim_id(), "doc_type": "pbc", "pbc_id": pbc_id})
+    return grc_col.find_one({"simulation_id": sim_id(), "doc_type": "pbc", "pbc_id": pbc_id,
+                             "day": {"$lte": _current_day()}})
 
 def _grc_recompute_control_status(ctrl: dict, cur: int) -> str:
     """A control passes once it has a genuinely-accepted evidence item (one
@@ -6609,27 +6608,6 @@ def _grc_recompute_control_status(ctrl: dict, cur: int) -> str:
     if edd is not None and (edd - cur) <= 2:
         return "due_soon"
     return "needs_evidence"
-
-def _grc_fire_physics(key: Optional[str], ctx: dict) -> list[dict]:
-    """Fire a workplace-physics cascade for a GRC action. Rules land in Step 7;
-    until then engine.process returns [] for unknown keys (graceful no-op).
-    performance_note triggers are skipped — these endpoints score their own points."""
-    if not key:
-        return []
-    try:
-        sess = sessions_col.find_one({"session_id": session_id()}, {"_id": 0}) or {}
-        cfg = CAREER_CONFIGS.get(get_career() or "grc", CAREER_CONFIGS["grc"])
-        engine = WorkplacePhysicsEngine(
-            emails_col=emails_col, tasks_col=tasks_col, tools_col=tools_col,
-            slack_col=slack_col, evals_col=evals_col, jira_col=jira_col,
-            sessions_col=sessions_col, career_config=cfg,
-            sim_id=sim_id(), session_id=session_id(),
-            user_id=sess.get("user_id") or "anon",
-            user_name=sess.get("user_name") or sess.get("name") or "the analyst")
-        return engine.process(key, ctx, skip_types={"performance_note"})
-    except Exception as ex:
-        log.warning("grc.physics.fail key=%s err=%s", key, ex)
-        return []
 
 def _grc_score(control_id: str, ev_id: str, verdict: str, reason, correct: bool, pts: int):
     evals_col.insert_one({
@@ -6648,7 +6626,7 @@ class GrcVerdictReq(BaseModel):
     verdict: str = Field(..., pattern=r"^(accept|reject)$")
     reject_reason: Optional[str] = Field(None, pattern=r"^(wrong_period|missing_approver|insufficient_source|wrong_scope)$")
     rationale: SafeStr = Field("", max_length=2000)
-    criteria_checked: list[str] = Field(default_factory=list)
+    criteria_checked: list[SafeStr] = Field(default_factory=list, max_length=8)
 
 @app.post("/api/grc/{control_id}/evidence/{ev_id}/verdict")
 async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
@@ -6658,6 +6636,8 @@ async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
     ev = next((e for e in ctrl.get("evidence_items", []) if e.get("ev_id") == ev_id), None)
     if not ev:
         raise HTTPException(404, "Evidence not found")
+    if any(len(criterion) > 120 for criterion in body.criteria_checked):
+        raise HTTPException(400, "Each criterion must be at most 120 characters.")
     if len((body.rationale or "").strip()) < 20:
         raise HTTPException(400, detail={"error": "rationale_required",
             "message": "A documented rationale of at least 20 characters is required to disposition evidence."})
@@ -6673,9 +6653,10 @@ async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
     correct_reason = ev.get("correct_reject_reason")
     pc = int(ev.get("points_correct") or 0)
     cur = _current_day()
-    physics_key = None
+    pushback = ""
     _workspace(lambda w: conduct.assess(w, body.rationale, "Tool comment", ref=ev_id))
     ev["verdict_rationale"] = (body.rationale or "").strip()
+    ev.pop("verdict_reason", None)
     ev["verdict_criteria"] = list(body.criteria_checked or [])[:8]
     ev["verdict_day"] = cur
 
@@ -6684,7 +6665,7 @@ async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
         ev["verdict"] = "accept"
         if is_flawed:
             # ACCEPT-FLAWED — do nothing visible; arm the delayed exception (Step 6 detonates).
-            ev["pending_exception_day"] = cur + 2
+            ev["pending_exception_day"] = min(5, cur + 2)
             # no eval, no score, no email — silence is the mechanic.
         else:
             # ACCEPT-CLEAN — reward + readiness ticks up.
@@ -6697,27 +6678,29 @@ async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
             if body.reject_reason == correct_reason:
                 # REJECT-CORRECT (right reason) — full points; owner sends corrected evidence at rollover.
                 _grc_score(control_id, ev_id, "reject", body.reject_reason, True, pc)
-                ev["correction_owed_day"] = cur + 1
+                ev["correction_owed_day"] = min(5, cur + 1)
             else:
                 # REJECT-CORRECT (wrong reason) — half points; auditor nudge deferred to rollover.
                 _grc_score(control_id, ev_id, "reject", body.reject_reason, True, max(1, pc // 2))
+                pushback = "The rationale doesn't match this exhibit. Check the supporting file again."
         else:
             # REJECT-CLEAN — the evidence was fine; small penalty + owner pushes back now.
             _grc_score(control_id, ev_id, "reject", body.reject_reason, False, -5)
-            physics_key = "grc.evidence_rejected_clean"
+            pushback = "Please reconsider the original evidence. I believe it meets the request."
+            ev["reconsider_day"] = min(5, cur + 1)
 
     new_ctrl_status = _grc_recompute_control_status(ctrl, cur)
     grc_col.update_one({"_id": ctrl["_id"]},
                        {"$set": {"evidence_items": ctrl["evidence_items"], "status": new_ctrl_status}})
 
-    effects = _grc_fire_physics(physics_key, {
-        "ev_id": ev_id, "control_id": control_id, "control_title": ctrl.get("title"),
-        "owner": ctrl.get("owner"), "reject_reason": body.reject_reason or ""})
+    docs = list(grc_col.find({"simulation_id": sim_id(), "day": {"$lte": cur}}, {"_id": 0}))
+    emit("grc_verdict", {"id": ev_id, "docs": docs, "decision": body.verdict, "rationale": body.rationale,
+                         "owner": ctrl["owner"], "pushback": pushback})
 
     # Diegetic response — never states correct/wrong. Consequences arrive in-world.
     return {"ok": True, "verdict": body.verdict, "evidence_status": ev["status"],
             "control_status": new_ctrl_status, "readiness_pct": _grc_current_readiness(),
-            "effects": effects, "message": ("Evidence accepted and attached to " + control_id + "."
+            "effects": [], "message": ("Evidence accepted and attached to " + control_id + "."
                                             if body.verdict == "accept" else
                                             "Evidence rejected. A correction request has been logged.")}
 
@@ -6732,6 +6715,7 @@ async def api_grc_request(pbc_id: str):
     grc_col.update_one({"_id": p["_id"]},
         {"$set": {"chase_state": 1, "status": "requested"},
          "$push": {"chase_log": {"day": cur, "action": "requested"}}})
+    emit("grc_request", {"id": pbc_id, "request": p, "step": "Request"})
     return {"ok": True, "chase_state": 1, "status": "requested", "effects": []}
 
 @app.post("/api/grc/{pbc_id}/remind")
@@ -6743,13 +6727,16 @@ async def api_grc_remind(pbc_id: str):
     if st < 1:
         raise HTTPException(400, detail={"error": "not_requested",
             "message": "Request this item before reminding — you can't chase something you never asked for."})
+    require(p["status"] in ("requested", "chasing"), "The owner has already replied.")
+    if st >= 2:
+        return {"ok": True, "chase_state": st, "status": p["status"], "effects": []}
     cur = _current_day()
     new_st = max(st, 2)
     grc_col.update_one({"_id": p["_id"]},
         {"$set": {"chase_state": new_st, "status": "chasing"},
          "$push": {"chase_log": {"day": cur, "action": "reminded"}}})
-    eff = _grc_fire_physics("grc.reminder_sent", {"pbc_id": pbc_id, "owner": p.get("owner"), "request": p.get("request")})
-    return {"ok": True, "chase_state": new_st, "status": "chasing", "effects": eff}
+    emit("grc_request", {"id": pbc_id, "request": p, "step": "Reminder"})
+    return {"ok": True, "chase_state": new_st, "status": "chasing", "effects": []}
 
 @app.post("/api/grc/{pbc_id}/escalate")
 async def api_grc_escalate(pbc_id: str):
@@ -6758,18 +6745,21 @@ async def api_grc_escalate(pbc_id: str):
         raise HTTPException(404, "PBC item not found")
     st = p.get("chase_state") or 0
     cur = _current_day()
-    ctx = {"pbc_id": pbc_id, "owner": p.get("owner"), "request": p.get("request")}
+    require(p["status"] in ("not_started", "requested", "chasing"), "The owner has already replied.")
+    if st >= 3:
+        return {"ok": True, "outcome": "escalated_properly", "chase_state": st, "effects": []}
     if st < 2:
         # Escalated before chasing properly — the follow-up-cadence lesson.
-        _grc_score_chase(pbc_id, "escalate_too_early", False, -5)
-        eff = _grc_fire_physics("grc.escalated_too_early", ctx)
+        if not evals_col.find_one({"simulation_id": sim_id(), "type": "grc_chase", "pbc_id": pbc_id}):
+            _grc_score_chase(pbc_id, "escalate_too_early", False, -5)
+            _workspace(lambda w: w.chat("manager", f"Please chase {pbc_id} with its owner before escalating."))
         return {"ok": True, "outcome": "escalated_too_early", "chase_state": st,
-                "message": "Escalated before chasing. Chase the owner properly first.", "effects": eff}
+                "message": "Escalated before chasing. Chase the owner properly first.", "effects": []}
     grc_col.update_one({"_id": p["_id"]},
-        {"$set": {"chase_state": 3, "status": "chasing", "evidence_owed_day": cur + 1},
+        {"$set": {"chase_state": 3, "status": "chasing", "evidence_owed_day": min(5, cur + 1)},
          "$push": {"chase_log": {"day": cur, "action": "escalated"}}})
-    eff = _grc_fire_physics("grc.escalated_properly", ctx)
-    return {"ok": True, "outcome": "escalated_properly", "chase_state": 3, "effects": eff}
+    emit("grc_request", {"id": pbc_id, "request": p, "step": "Escalation"})
+    return {"ok": True, "outcome": "escalated_properly", "chase_state": 3, "effects": []}
 
 def _grc_score_chase(pbc_id: str, action: str, correct: bool, pts: int):
     evals_col.insert_one({
@@ -7059,7 +7049,7 @@ async def api_score():
 def simulation_review():
     """Save the review opened from the desktop, including the final day."""
     with workplace.simulation_lock(sim_id()):
-        _workspace()
+        _workspace(lambda w: workplace.audit.final_returns(w, db, closing=True))
         result = _compute_eod()
         key = {k: result[k] for k in ("simulation_id", "run_id", "type", "day")}
         evals_col.replace_one(key, dict(result), upsert=True)
