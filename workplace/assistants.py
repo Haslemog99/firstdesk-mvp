@@ -198,7 +198,7 @@ def pay_context(row, label):
     return None
 
 
-def private_line(label, before, after, amount, preceding, has_period):
+def private_line(label, before, after, amount, preceding, has_period, source_field):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
     # Resolve the local row first. Only unlabelled table rows inherit an
     # earlier heading. A future row cannot change a previous field's source.
@@ -206,16 +206,19 @@ def private_line(label, before, after, amount, preceding, has_period):
     after = ROW.split(BOUNDARY.split(after, 1)[0], 1)[0]
     if label == "tax" and re.search(SALES_TAX_PREFIX + r"\Z", before):
         return False
-    row = before + label + after
+    # The value offsets refer to the stripped column. Keep the source row
+    # intact for context, including qualifiers such as "withheld (2026)".
+    source_field = ROW.split(BOUNDARY.split(source_field, 1)[0], 1)[0]
+    row = before + label + source_field
     # A comparison may give each amount its own source. A conjunction
     # between instructions ("check my payslip and use tax") shares one.
     if label == "tax" and re.search(r"\buse[ -]\Z", before):
         label = "use tax"
         if COMPARE.search(before):
-            row = COMPARISON_SIDE.split(before)[-1] + "tax" + COMPARISON_SIDE.split(after, 1)[0]
+            row = COMPARISON_SIDE.split(before)[-1] + "tax" + COMPARISON_SIDE.split(source_field, 1)[0]
         context = row
     else:
-        context = CLAUSE.split(before)[-1] + label + CLAUSE.split(after, 1)[0]
+        context = CLAUSE.split(before)[-1] + label + CLAUSE.split(source_field, 1)[0]
     if (not preceding and not amount["unit"] and not re.match(PAY_UNITS, after[amount.end():])
             and not TO_DATE.match(after, amount.end())):
         suffix = after[amount.end():]
@@ -228,7 +231,7 @@ def private_line(label, before, after, amount, preceding, has_period):
         bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
         if not has_period and bare and label == "tax" and YEAR.fullmatch(amount["number"]):
             return False
-    if re.search(r"\bmy\s+$", before):
+    if label == "paye" or re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
         private = pay_context(source, label)
@@ -253,6 +256,7 @@ def pay_disclosure(text):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
             after = text[label.end():label.end() + 80]
+            source_field = after
             has_period = False
             if label.group() in FISCAL_LABELS or pattern == PAY_DOCUMENT:
                 after, has_period = after_period(after, before)
@@ -279,7 +283,7 @@ def pay_disclosure(text):
             if not amount and not preceding:
                 continue
             if pattern == LINE_ITEM:
-                if private_line(label.group(), before, after, amount, preceding, has_period):
+                if private_line(label.group(), before, after, amount, preceding, has_period, source_field):
                     return True
                 continue
             if preceding or amount["unit"]:

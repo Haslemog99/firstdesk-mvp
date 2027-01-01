@@ -211,6 +211,8 @@ def assessment():
                     "Payslip PAYE 2022 to 2023: 270",
                     "PAYE (£270)", "PAYE — £270", "PAYE: (270)", "PAYE – GBP 270",
                     "PAYE withheld (2026): 200", "PAYE withheld: (2026)", "PAYE withheld (2026) GBP",
+                    "PAYE withheld (2026): 270 from my earnings", "Tax withheld (2026) 270 this quarter",
+                    "Tax deducted 2025/26: 250 in April",
                     "PAYE for 2023/24 — (£270)", "My payslip PAYE 2023/24: (£270)",
                     "My payslip tax 2023/24: 2022", "My payslip tax paid for 2022 to 2023: 1990",
                     "Payslip 2023/24: 2022",
