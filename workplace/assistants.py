@@ -33,7 +33,7 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\bpay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)\b")
+STATEMENT = re.compile(r"\b(?:pay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)|p45|p60|w-?2)\b")
 BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
@@ -51,6 +51,7 @@ PAYROLL_AUDIENCE = re.compile(
     rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
+TAX_EXAMPLE = re.compile(r"\b(?:example|hypothetical|illustration|below|under|within)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
                  r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
@@ -180,6 +181,11 @@ def pay_context(row, label):
             source = re.sub(r"\bpayroll (?:team|dept|department|office)\b", "sender", source)
     if PAYROLL_HEADING.search(source) or re.search(r"\b(?:my|our|your|their|his|her|employee's) payroll\b", source):
         return True
+    # PAYE specifically identifies payroll. VAT or an adjacent invoice
+    # cannot establish a commercial source for this amount.
+    illustrative = TAX_RULE.search(source) and TAX_EXAMPLE.search(source)
+    if label == "paye" and not illustrative:
+        return True
     if TRANSACTION.search(source):
         return False
     if label in ("tax", "use tax", "paye"):
@@ -187,10 +193,10 @@ def pay_context(row, label):
             return True
         if label != "use tax" and TAX_PAYER.search(source):
             return True
+        if DEDUCTION.search(source) and not illustrative:
+            return True
         if TAX_RULE.search(source):
             return False
-        if re.search(r"\b(?:withheld|deducted)\b", source):
-            return True
     if ACCOUNTING.search(source) or TRANSACTION_TAX.search(source):
         return False
     if re.search(r"\bpayroll\b", source):
@@ -228,7 +234,7 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             return False
         # "Tax 2022" can label the year. A field such as "Tax amount
         # 2022" is explicit even when the next column is a report title.
-        bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
+        bare = amount.group().strip() == amount["number"]
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
             return False
     if re.search(r"\bmy\s+$", before):
@@ -241,7 +247,7 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
-    if label == "paye" or preceding or amount["unit"]:
+    if preceding or amount["unit"]:
         return True
     return label in FISCAL_LABELS and bool(
         re.match(rf"[)\]]?(?:\s*[,.;?!\n]|$|\s+[-–—]|\s*{CURRENCY_NAME})", after[amount.end():]))
