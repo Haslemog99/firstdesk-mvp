@@ -7511,11 +7511,20 @@ def _meeting_grounding(career: str) -> dict:
         }
     return g
 
+def _claims_all_clear(summary):
+    for clause in re.split(r"[.!?;,\n]|\b(?:but|however)\b", summary.lower().replace("’", "'")):
+        if re.search(r"\b(?:not|never|cannot|without|whether)\b|n't\b", clause):
+            continue
+        if re.search(r"\b(all (?:alerts )?(?:are )?(?:resolved|closed|done)|no open alerts)\b", clause):
+            return True
+    return False
+
+
 def _meeting_react(sess, m, summary, grounding):
     """Score the update against observable work, never a generated verdict."""
     facts = grounding
     outstanding = facts.get("still_open_count", 0) + len(facts.get("owned_still_open_ids", []))
-    overstated = outstanding and re.search(r"\b(all (?:alerts )?(?:resolved|closed|done)|no open alerts)\b", summary, re.I)
+    overstated = outstanding and _claims_all_clear(summary)
     evidence = set(facts.get("escalated_ids", []) + facts.get("owned_still_open_ids", []))
     evidence.update(t["id"] for t in tasks_col.find(
         {"simulation_id": sim_id(), "review_status": "approved"}, {"id": 1}))
