@@ -34,6 +34,8 @@ COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
 STATEMENT = re.compile(r"\b(?:pay[ -]?(?:slips?|statements?|stubs?|checks?|cheques?)|p45|p60|w-?2)\b")
+BLANK_STATEMENT = re.compile(r"\b(?:blank|unfilled|empty|sample|specimen|dummy) (?:form )?" + STATEMENT.pattern)
+HEADING = re.compile(r"\b(?:heading|header|column title|field name|label)\b")
 BOUNDARY = re.compile(r"(?<!approx)[.!?](?=\s)|\n\s*\n")
 ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data|analytics)"
@@ -51,11 +53,13 @@ PAYROLL_AUDIENCE = re.compile(
     rf"(?!\s+{PAYROLL_SOURCE}\b)")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 TAX_RULE = re.compile(r"\b(?:personal allowance|(?:tax|income) (?:bands?|brackets?|thresholds?|rates?)|tax[- ]free allowance)\b")
-TAX_EXAMPLE = re.compile(r"\b(?:example|hypothetical|illustration|below|under|within)\b")
+TAX_EXAMPLE = re.compile(
+    r"\b(?:example|hypothetical|illustration)\b|"
+    r"\b(?:above|over|beyond|exceeding|below|under|within|up to|at) (?:the |a |this )?" + TAX_RULE.pattern)
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base) )?"
                  r"(?:pay|wages?|earnings|salary|bonus(?:es)?|(?:sales )?commissions?)")
 PERSONAL_TAX = re.compile(
-    rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:deductions?|(?:income )?tax|{PAY_COMPONENT})|"
+    rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|"
     r"take[ -]home)\b")
 PAY_SOURCE = re.compile(rf"\b(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
@@ -66,7 +70,7 @@ COMPARISON_SIDE = re.compile(r"\b(?:with|versus|vs|against|to)\b")
 COMPARE = re.compile(r"\b(?:compar\w+|against|versus|vs|reconcil\w+|match\w+|difference between|contrast\w+)\b")
 TRANSACTION = re.compile(
     r"\b(?:invoices?|bills?|quotes?|receipts?|purchases?|vat|expenses?|orders?|"
-    r"retailers?|merchants?|vendors?|sellers?|shops?|stores?|checkout|marketplaces?)\b")
+    r"retailers?|merchants?|vendors?|sellers?|shops?|stores?|checkout|marketplaces?|royalt(?:y|ies))\b")
 TAX_PAYER = re.compile(
     r"\b(?:my tax|(?:i(?:['’]m| am| was| have|['’]ve)?|am i|was i) (?:owe|paid|pay|paying|charged))\b")
 CLAUSE = re.compile(r"\b(?:but|and (?:why|how|when|explain|check|my|i))\b")
@@ -166,7 +170,7 @@ def remove_date(match):
 
 def pay_context(row, label):
     """An explicit source on the amount's own row wins over any inherited header."""
-    source = PAYROLL_PRODUCT.sub("expense", row)
+    source = BLANK_STATEMENT.sub("blank form", PAYROLL_PRODUCT.sub("expense", row))
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
     if label in ("tax", "use tax", "paye"):
@@ -235,6 +239,8 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         # "Tax 2022" can label the year. A field such as "Tax amount
         # 2022" is explicit even when the next column is a report title.
         bare = amount.group().strip() == amount["number"]
+        if HEADING.search(before):
+            bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
             return False
     if re.search(r"\bmy\s+$", before):
