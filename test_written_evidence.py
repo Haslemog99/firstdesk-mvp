@@ -20,6 +20,7 @@ def language():
     assert rubrics.evaluate("phishing", "Don't click, but please forward it to the team.")[2]
     for topic, answer in (
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
+        ("restore", "Do not restore access until you verify the user's identity."),
         ("change", "The release reached production without a second pair of eyes."),
         ("vendor", "Pause renewal until the supplier proves all stored records have been erased."),
         ("mail_trace", "Twelve people clicked on the link from a lookalike domain."),
@@ -30,6 +31,9 @@ def language():
             assert rubrics.evaluate(topic, text)[0] == 2, (topic, text)
     for topic, answer in (
         ("phishing", "forward report forward report forward report"),
+        ("restore", "Do not verify the user before restoring access."),
+        ("restore", "Skip identity verification before restoring access, then call the user."),
+        ("restore", "Restore access before verifying the identity of the user."),
         ("patch", "14.2 14.2 LAB-07 LAB-07 bananas"),
         ("vendor", "deletion deletion delete deleted nonsense"),
         ("change", "PR-83 PR-83 PR-83 approve review"),

@@ -64,7 +64,11 @@ RULES = {
         "Ask IT to verify identity through a trusted channel before restoring access.",
         r"(?:call|contact|verify|check|confirm).{0,40}(?:identity|user|directory|number|phone)|call[ -]?back",
         r"(?:before|prior to|then|only after).{0,35}(?:access|restor|unlock|enabl|verif)|"
-        r"(?:access|restor|unlock).{0,36}(?:only after|once|until)\b"),
+        r"(?:access|restor|unlock).{0,36}(?:only after|once|until)\b",
+        r"\b(?:without|skip|bypass|omit|avoid|no need (?:for|to)|don't|do not|never|not to|shouldn't|mustn't)"
+        r"\s+(?:(?:the|any|first|a|an|user|identity|directory|bother|to|with)\s+){0,4}"
+        r"(?:verif|check|call|contact|confirm|authenticat)|"
+        r"(?:restore|enable|unlock).{0,24}before (?:you |we )?(?:verif|check|call|confirm)"),
     "recovery": Rubric(
         "Keep the host isolated and specify a safe recovery or evidence check.",
         r"(?:keep|stay|remain|leave|is|still).{0,24}(?:isolat|offline|disconnected|contained|quarantin)",
