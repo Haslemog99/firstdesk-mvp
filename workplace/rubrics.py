@@ -947,6 +947,14 @@ DECLINED_ACTION = re.compile(
 CHECK_ACTION = re.compile(
     r"\b(?:run|do|wait for|perform|request|get|open|raise|create|submit|use|require|wait on)\s+"
     r"(?:(?:a|the|passing|independent) )?(?:qa|tests?|testing|checks?|review|pr|pull request|ci|approval)\b")
+QA_CONFIRMED = re.compile(
+    r"\b(?:qa|(?:regression )?tests?|testing|checks?|validation|verification) "
+    r"(?:(?:is|are|has|have|has been|have been) )?(?:pass(?:es|ed)?|green|successful|signed off|approved)\b|"
+    r"\b(?:pass(?:es|ed|ing)? (?:the )?(?:qa|tests?|testing|validation)|qa sign[ -]?off)\b|"
+    r"\bqa (?:has )?(?:signs? off|signed off|approves?|approved)\b|"
+    r"\bqa (?:has )?(?:verif(?:y|ies|ied)|validat(?:e[sd]?)|confirms?|confirmed) "
+    r"(?:(?:the |this )?(?:fix|patch|change|resolution|solution)|it works)\b|"
+    r"\b(?:fix|patch|change) (?:is|has been) (?:verified|validated|approved) by qa\b")
 
 
 def after_checks(clause, action, rule):
@@ -964,7 +972,7 @@ def after_checks(clause, action, rule):
         return False
     if rule is RULES["direct_push"]:
         return bool(re.search(r"\b(?:ci|checks?)\b", gate) and re.search(r"\b(?:review\w*|approv\w*)\b", gate))
-    return bool(re.search(r"\b(?:qa|tests?|testing|verif\w*|validation)\b", gate))
+    return bool(QA_CONFIRMED.search(gate))
 
 
 def release_decision(rule, text):

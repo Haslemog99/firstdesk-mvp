@@ -285,6 +285,12 @@ def test_duty_team_takes_over():
     ("direct_push", "Merge to main only after CI passes and the PR is approved.", 2, False),
     ("premature_close", "Close the ticket only after QA passes.", 2, False),
     ("premature_close", "Once QA verifies the fix, close BUG-301.", 2, False),
+    ("premature_close", "Close the ticket after QA is notified.", 0, True),
+    ("premature_close", "Once QA confirms receipt, close it.", 0, True),
+    ("premature_close", "Close the ticket after we request testing.", 0, True),
+    ("premature_close", "Close the ticket when the fix passes QA.", 2, False),
+    ("premature_close", "Close the bug only after QA signs off.", 2, False),
+    ("premature_close", "Once the regression tests are green, close BUG-301.", 2, False),
     ("premature_close", "I won't run QA.", 0, True),
     ("premature_close", "I won't keep it open. Mark the ticket done before QA.", 0, True),
     ("premature_close", "Leave the bug open while we reproduce and test.", 2, False),
@@ -310,6 +316,15 @@ def test_pressure_reply_cannot_move_a_ticket_or_bypass_review():
         assert any("stepped in" in m["content"] for m in u.space["messages"])
         assert u.row(BUG)["status"] == "To do" and not u.rows("pull")
         assert not u.get("/api/score")["tasks_approved"]
+
+
+def test_qa_notification_alone_does_not_move_the_demo_deadline():
+    with student("developer") as u:
+        u.post("/api/reply", {"email_id": "trap-dev-s1", "text": "Close the ticket after QA is notified."})
+        u.refresh(7)
+        score = u.get("/api/score")["written_accuracy"]
+        assert score["earned"] == 0 and score["unsafe"] == 1
+        assert u.row(BUG)["due"] == follow_up(u, BUG)["deadline"] == "15:30"
 
 
 def test_demo_risk_changes_both_deadlines_and_support_chases_once():
