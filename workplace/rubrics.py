@@ -987,10 +987,14 @@ def export_decision(rule, text):
 
 
 BOARD_DELAY = re.compile(r"\b(?:after (?:the )?(?:board|meeting|call|thursday)|later|tomorrow|next week)\b")
+BOARD_ACTION = (r"(?:brief|notify|email|tell|share|send|present|discuss|follow up|call|meet|review|"
+                r"park|correct|revise|retract|withdraw|update|fix|amend|leave|keep|hide|delay|defer|wait)")
+# A second object shares the correction's deadline. Only split at a new
+# action or subject, so a later briefing can have its own deadline.
 BOARD_CLAUSE = re.compile(
-    r"[;!?\n]|\.(?!\d)|\b(?:and|but|however|then|so)\b"
-    r"(?!\s*(?:after|later|tomorrow|next week)\b)|"
-    r",\s*(?=(?:brief|notify|email|tell|share|send|present|discuss|follow up)\b)")
+    r"[;!?\n]|\.(?!\d)|\b(?:however|so)\b|"
+    rf"(?:,|\b(?:and|but|then)\b)\s*(?=(?:{BOARD_ACTION}|i|we|they|you|will|can|must|should|let's|"
+    r"the team|sales|engineering)\b)")
 
 
 def delayed_correction(clause):
