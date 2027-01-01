@@ -950,7 +950,9 @@ def export_decision(rule, text):
         clause = clause.strip()
         refused |= bool(re.search(rule.judgement, clause) or clause == "no")
         declined = False
-        for step in re.split(r"\b(?:and|or)\b", clause):
+        # Split coordinated actions, but keep objects that share one verb together
+        # (“offer discovery and a delivery date” still commits a date).
+        for step in re.split(r"\b(?:and|or)\s+(?!an? |the |our |your |(?:delivery |export )?dates?\b)", clause):
             step = step.strip()
             alternative = re.search(rule.evidence, step)
             if alternative:
@@ -960,7 +962,9 @@ def export_decision(rule, text):
             previous = declined
             declined = False
             for action in re.finditer(rule.unsafe, step):
-                if re.search(rule.evidence, action.group()) and not re.search(r"\b(?:date|delivery)\b", action.group()):
+                if re.search(rule.evidence, action.group()) and not re.search(
+                        r"\b(?:date|delivery)\b", action.group()) and not re.search(
+                        r"\b(?:and|or) (?:(?:a|the|our|your|firm|delivery|export) )*dates?\b", step[action.end():]):
                     continue
                 prefix = step[:action.start()]
                 declined = bool(PRODUCT_REFUSAL.search(prefix) or (previous and not prefix)
