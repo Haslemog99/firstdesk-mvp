@@ -71,17 +71,22 @@ PERSONAL_TAX = re.compile(
 PAY_SOURCE = re.compile(
     r"\b(?P<link>from|on|against) (?:(?:the|this|that|an?|each|our|my|your|their|his|her|its) )?"
     rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')? {PAY_COMPONENT}|"
-    r"(?:employees?|workers?|staff)(?=$|[.,;!?]|\s+(?:who|for|in|at|last|this|on|and|during|below|above)\b))\b"
-    r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b)")
+    r"(?:employees?|workers?|staff)(?![\w']| (?:[\w-]+ ){1,3}(?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b))\b"
+    r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales|handbooks?|manuals?|guides?|polic(?:y|ies))\b)")
 ACTUAL_TAX = re.compile(
     r"\b(?:actual|confirmed|recorded|last (?:week|month|quarter|year)|"
     r"this (?:week|month|quarter)|yesterday)\b")
+REPORTED_TAX = re.compile(
+    r"\b(?:payroll|employer|pension provider) (?:has |had )?"
+    r"(?:shows|showed|reports|reported|recorded|confirmed|took|deducted|withheld)\b|"
+    r"\b(?:taken|deducted|withheld|reported|recorded|confirmed) by "
+    r"(?:(?:the|an|my|our|your|their|his|her) )?(?:employer|payroll|pension provider)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
 DEDUCTED_VALUE = re.compile(
     r"\s*(?:, *|[-–—] *)?(?:(?:which|that) )?"
     r"(?:(?:(?:my|our|your|the|their|his|her) )?(?:employer|company|payroll|firm|they|we|i) )?"
     r"(?:(?:was|is|has|have|had|been|being|already|also|actually|directly) )*"
-    r"(?:withheld|deducted|taken|took|paid)\b"
+    r"(?P<verb>withheld|deducted|taken|took|paid)\b"
     r"(?! (?:(?:the|a|my|our|their|your|too|more|less|some|no|income|additional) )*"
     r"(?:tax|paye|national insurance|contributions?|deductions?|it|an amount|money)\b| [£$€]|"
     r" \d+(?!\d| (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|times?)\b))")
@@ -108,6 +113,9 @@ VALUE = re.compile(
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"{FIELD_SEPARATOR}[(\[]?\s*(?P<unit>{CURRENCY})?\s*[-−+]?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
+INSTALMENTS = re.compile(
+    rf"\binstal{{1,2}}ments?\b\s*(?:of|:|=|at)?\s*{CURRENCY}?\s*{NUMBER}|"
+    rf"{CURRENCY}?\s*{NUMBER}\s+(?:each|per instal{{1,2}}ment)\b")
 MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
          r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 # "Per the handbook" cites a source. Only a rate with a pay interval
@@ -207,6 +215,8 @@ def pay_context(row, label):
                 return False
         if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
             return True
+        if REPORTED_TAX.search(source) and (not TRANSACTION.search(source) or DEDUCTION.search(source)):
+            return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
         for pay in PAY_SOURCE.finditer(source):
@@ -229,8 +239,7 @@ def pay_context(row, label):
     if TRANSACTION.search(source):
         return False
     if label in ("tax", "use tax", "paye"):
-        if DEDUCTION.search(source) and re.search(r"\b(?:(?:my|our|your|their|his|her) employer|"
-                                                  r"employer (?:took|deducted|withheld))\b", source):
+        if DEDUCTION.search(source) and re.search(r"\b(?:my|our|your|their|his|her) employer\b", source):
             return True
         if label != "use tax" and TAX_PAYER.search(source):
             return True
@@ -279,15 +288,21 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         if HEADING.search(before):
             bare = amount.group().strip(" \t:=#–-\n") == amount["number"]
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
+            # A year heading can still introduce a monetary breakdown.
+            if label == "paye" and INSTALMENTS.search(suffix):
+                return True
             # The verb must describe this value. A later question about
             # how PAYE is deducted does not turn a year into an amount.
             pay = PAY_SOURCE.match(suffix.lstrip())
             document = BLANK_STATEMENT.sub("", row)
-            if HEADING.search(before) and not DEDUCTED_VALUE.match(suffix):
-                return False
-            return bool(DEDUCTED_VALUE.match(suffix) or pay and (
-                pay["link"] == "from" or STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
-                or PERSONAL_TAX.search(document) or TAX_OWNER.search(document)))
+            personal = (STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
+                        or PERSONAL_TAX.search(document) or TAX_OWNER.search(document))
+            deduction = DEDUCTED_VALUE.match(suffix)
+            if deduction:
+                # An annual liability may be paid late. Withholding and
+                # deductions identify a payroll value even without an owner.
+                return deduction["verb"] != "paid" or bool(personal)
+            return bool(pay and not HEADING.search(before) and (pay["link"] == "from" or personal))
     if re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
