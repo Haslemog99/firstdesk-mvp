@@ -197,7 +197,11 @@ def pay_context(row, label):
                 return False
         if PERSONAL_TAX.search(source) or TAX_OWNER.search(ownership):
             return True
-        if PAY_SOURCE.search(source) and (DEDUCTION.search(source) or not TAX_RULE.search(source)):
+        # In general guidance "on income" describes the basis of the
+        # calculation. A deduction from pay still identifies a payment.
+        pay = PAY_SOURCE.search(source)
+        if pay and (not TAX_RULE.search(source) or
+                    DEDUCTION.search(source) and (pay[0].startswith("from ") or not TAX_EXAMPLE.search(source))):
             return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
@@ -314,7 +318,8 @@ def pay_disclosure(text):
             # rule decide whether that is a general example or personal.
             preceding = any(
                 re.fullmatch(r"[^\S\n]*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
-                and not (pattern == COMPENSATION and re.search(r"\btax\s*[:=]?\s*$", before[:m.start()]))
+                and not (pattern == COMPENSATION and re.search(
+                    r"\b(?:tax|paye)(?: (?:withheld|deducted))?\s*[:=]?\s*$", before[:m.start()]))
                 for m in MONEY.finditer(before))
             if not amount and not preceding:
                 continue
