@@ -46,8 +46,9 @@ CALLBACK_NUMBER = (
     r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
 CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
 VOICEMAIL = (
-    r"(?:leav(?:e|ing)|left|went (?:straight )?to|reached|got) "
-    r"(?:(?:a|their|the|only|short|brief|quick|detailed|urgent) ){0,3}(?:voice[ -]?mail|recorded message)\b")
+    r"(?:leav(?:e|ing)|left|(?:went|go|goes) (?:straight )?to|reach(?:ed|es|ing)?|got|get) "
+    rf"(?:(?:a|their|the|only|short|brief|quick|detailed|urgent) ){{0,3}}"
+    rf"(?:(?:{DESK}|(?:the )?{PERSON})(?:'s)? )?(?:voice[ -]?mail|recorded message)\b")
 CALL_OUTCOME = re.compile(
     r",? (?:(?:and|to|then|but|only|just|it|we|i|\w+ly) ){0,5}(?P<outcome>" + VOICEMAIL + ")")
 OTHER_RECIPIENT = re.compile(
