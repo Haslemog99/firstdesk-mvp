@@ -310,7 +310,8 @@ MISSING_RECEIPT = re.compile(
     r"\b(?:if|when|unless|where|in case)\b[^.;!?]{0,60}"
     r"(?:\b(?:missing|lost|unavailable|absent|misplaced|no|lack|cannot|can't|don't have|unable to) "
     r"(?:(?:find|provide|send|obtain|supply|produce|locate|get|attach|have|upload) )?"
-    r"(?:(?!(?:on|from|in|of|with|for|at|and|or|date|time|reference|amount)\b)[\w-]+ ){0,6}receipts?\b|"
+    r"(?:(?:an?|the|your|original|official|required|valid|paper|digital|itemi[sz]ed|detailed) )*"
+    r"(?:(?!(?:on|from|in|of|with|for|at|and|or|date|time|reference|amount|when|if|while)\b)[\w-]+ ){0,2}receipts?\b|"
     r"\breceipts?\b (?:is |are |was |were |has been )?"
     r"(?:missing|lost|unavailable|absent|misplaced|not available|not provided)\b"
     r"(?! (?:the |a |its )?(?:payment |transaction |purchase )?(?:date|time|reference|amount)\b))")
