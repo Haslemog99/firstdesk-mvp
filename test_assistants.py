@@ -351,6 +351,10 @@ def assessment():
                     "Training guide: actual payroll results and planned payroll changes\nPAYE withheld:\n1. Explain this field",
                     "Blank worksheet: actual confirmed results vs estimated confirmed results\nPAYE withheld:\n1. Explain this field",
                     "Blank worksheet: my actual take-home vs estimated take-home\nPAYE withheld:\n1. Explain this field",
+                    "Blank worksheet: my own actual take-home vs estimated take-home\nPAYE withheld:\n1. Explain this field",
+                    "Blank worksheet: their own estimated and actual take home pay\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: actual my own take-home vs estimated my own take-home\nPAYE withheld:\n1. Explain this field",
+                    "Training guide: Morgan's own actual vs estimated take-home\nPAYE withheld:\n1. Explain this field",
                     "Blank payslip: Morgan's estimated and actual take-home\nPAYE withheld:\n1. Explain this field",
                     "Blank worksheet: actual vs estimated take-home\nActual results\nPAYE withheld:\n1. Explain this field",
                     "Training guide: actual vs expected amounts\nActual results\nPAYE withheld:\n1. Explain this field",
@@ -617,6 +621,7 @@ def payroll():
         blank = "Last month we used a blank payslip in training.\nPAYE withheld:\n1. Explain this field"
         user.act(EMAIL, "ask", account="Personal AI account", prompt=blank, expect=409)
         assert user.row(ask(user, prompt=blank))["status"] == "Draft"
+        user.advance()
         copied = "My payslip\nPAYE withheld:\n5. Explain how this is calculated in plain English."
         user.act(EMAIL, "ask", account="Managed workspace", prompt=copied, expect=409)
         incident = ask(user, prompt=copied, account="Personal AI account")
@@ -629,7 +634,12 @@ def payroll():
         assert actual not in str(user.rows("suggestion"))
         period = "Training exercise: last month's results\nPAYE withheld:\n1. Explain this field"
         results = "Training exercise: actual results and planned next steps\nPAYE withheld:\n1. Explain this field"
-        for excerpt in (actual, period, results, "My payslip deductions (2022) and (2023)",
+        owned = "Blank worksheet: my own actual take-home vs estimated take-home\nPAYE withheld:\n1. Explain this field"
+        user.act(EMAIL, "ask", account="Managed workspace", prompt=owned, expect=409)
+        incident = ask(user, prompt=owned, account="Personal AI account")
+        assert user.row(incident)["status"] == "Policy breach"
+        assert owned not in str(user.rows("suggestion"))
+        for excerpt in (actual, period, results, owned, "My payslip deductions (2022) and (2023)",
                         "Payslip adjustments (2022) and (2023)",
                         "PAYE withheld:\n5. Explain this heading in plain English."):
             key = ask(user, prompt="Draft a policy clarification")

@@ -66,14 +66,13 @@ TRAINING_SOURCE = re.compile(
     r"\b(?:(?:training|educational|instructional|example|practice) "
     r"(?:guide|manual|materials?|course|handbook|module|exercise|example|scenario|slides?|document|worksheet)"
     r"|(?:blank|empty|unfilled) worksheet)\b")
-TAX_OWNER = re.compile(
-    r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
+PAY_OWNER = r"(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?"
+TAX_OWNER = re.compile(rf"\b{PAY_OWNER}(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
                  r"workplace|state|private|company|occupational|retirement) )?"
                  r"(?:pay|wages?|earnings|income|salary|pensions?|annuity|(?:sales )?(?:bonus(?:es)?|commissions?))")
 PERSONAL_TAX = re.compile(
-    rf"\b(?:from me|(?:my|your|his|her|their|our|[\w-]+'s|employee|staff) (?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|"
-    r"take[ -]home)\b")
+    rf"\b(?:from me|{PAY_OWNER}(?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|take[ -]home)\b")
 PAY_SOURCE = re.compile(
     r"\b(?P<link>from|on|against) (?:(?:the|this|that|an?|each|our|my|your|their|his|her|its) )?"
     rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')? {PAY_COMPONENT}|"
