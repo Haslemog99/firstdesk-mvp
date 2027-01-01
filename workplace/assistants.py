@@ -77,11 +77,8 @@ def pay_context(row, label):
     source = PAYROLL_PRODUCT.sub("expense", row)
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
-    if label == "tax":
-        if SALES_TAX.search(source):
-            return False
-        if PERSONAL_TAX.search(source):
-            return True
+    if label == "tax" and PERSONAL_TAX.search(source):
+        return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
         source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b", r"\1sender", source)
@@ -133,7 +130,9 @@ def private_line(label, before, after, amount, preceding):
 
 
 def pay_disclosure(text):
-    # Remove only the addressee. Later fields in the same sentence still count.
+    # Exclude the transaction tax label itself. A second figure in the same
+    # sentence can still describe a personal deduction.
+    text = SALES_TAX.sub("levy", text)
     text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
