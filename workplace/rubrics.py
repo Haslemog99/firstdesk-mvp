@@ -25,6 +25,7 @@ HANDOVERS = ("phishing", "restore", "recovery", "tune", "impact")
 REPORT_DESK = r"(?:security|soc|(?:help|service)[ -]?desk)\b"
 REPORT_CHANNEL = rf"(?:report(?:ing)?|phish(?:ing)?|{REPORT_DESK} (?:incident|report))\b"
 REPORT_ACTION = (
+    r"file (?:an? |the |this |that )?(?:(?:security|phish(?:ing)?|incident) )?(?:incident|report|ticket|case)\b|"
     rf"(?:report|flag|submit|notify|alert|contact|tell|raise|log(?! (?:in|into|on|onto|out|off)\b))\b"
     rf"[^.,;!?]{{0,36}}\b(?:it|them|phish(?:ing)?|emails?|messages?|{REPORT_DESK}|button|incidents?|team|suspicious|spam)\b"
     r"|(?:report|flag) (?:this|that|any|the|further)\b")
