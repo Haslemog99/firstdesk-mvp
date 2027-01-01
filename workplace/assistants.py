@@ -90,9 +90,6 @@ REPORTED_TAX = re.compile(
     r"\b(?:shown|taken|deducted|withheld|reported|recorded|confirmed) by "
     r"(?:(?:the|an|my|our|your|their|his|her) )?(?:employer|payroll|pension provider)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
-DEDUCTION_HEADER = re.compile(
-    rf"^ (?:withheld|deducted|taken) (?:on|from) (?:my|your|our|his|her|their) {PAY_COMPONENT}\b"
-    rf"(?: (?:above|below|over|under|within) (?:the )?(?:uk )?{TAX_RULE.pattern})?")
 DEDUCTED_VALUE = re.compile(
     r"\s*(?:, *|[-–—] *)?(?:(?:which|that) )?"
     r"(?:(?:(?:my|our|your|the|their|his|her) )?(?:employer|company|payroll|firm|they|we|i) )?"
@@ -117,6 +114,13 @@ CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 CURRENCY_NAME = r"(?:pounds?|dollars?|euros?|gbp|usd|eur)\b"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*{CURRENCY_NAME}")
+# A stated allowance ("of £12,570" or "(£12,570)") belongs to the
+# threshold. A subsequent value column still describes the deduction.
+THRESHOLD_VALUE = rf"(?:{CURRENCY} *)?{NUMBER}(?: {CURRENCY_NAME})?"
+DEDUCTION_HEADER = re.compile(
+    rf"^ (?:withheld|deducted|taken) (?:on|from) (?:my|your|our|his|her|their) {PAY_COMPONENT}\b"
+    rf"(?: (?:above|below|over|under|within) (?:the )?(?:uk )?{TAX_RULE.pattern}"
+    rf"(?: (?:of|set at) {THRESHOLD_VALUE}| *\( *{THRESHOLD_VALUE} *\))?)?")
 ILLUSTRATIVE_AMOUNT = re.compile(
     r"\b(?:hypothetical|fictional|illustrative|example(?: of(?: an?)?)?|imaginary) "
     rf"(?:(?:{MONEY.pattern}) )?(?:income )?$")
@@ -368,7 +372,8 @@ def pay_disclosure(text):
             # Preserve introductory qualifiers through the employer and
             # reporting verb. private_line scopes this to a sentence and row.
             before = text[max(0, label.start() - (180 if pattern == LINE_ITEM else 50)):label.start()]
-            after = text[label.end():label.end() + 80]
+            width = 120 if label.group() in ("tax", "paye") else 80
+            after = text[label.end():label.end() + width]
             source_field = after
             has_period = False
             if label.group() in FISCAL_LABELS or pattern == PAY_DOCUMENT:
