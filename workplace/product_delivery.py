@@ -325,7 +325,7 @@ def close(w, row, rate, prevention, summary):
 
 
 MOBILE_DEVICE = r"\b(?:mobile(?! (?:data|networks?|signals?|connections?)\b)|phones?|small screens?|small viewports?)\b"
-MOBILE_TEST = r"\b(?:check|test|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
+MOBILE_TEST = r"\b(?:check|test(?![ -]mode\b)|verify|replay|validate|exercise|confirm|ensure|simulate|include)\b"
 CLOSED_KEYBOARD = r"(?:closed|hidden|dismissed|gone|disappeared)"
 VISIBLE_KEYBOARD = r"(?:open|shown|visible|displayed|raised|up)\b"
 KEYBOARD_TRANSITION = rf"{CLOSED_KEYBOARD} (?:and|then) {VISIBLE_KEYBOARD}"
@@ -499,9 +499,12 @@ DESKTOP_EXCLUSION = re.compile(
     rf"desktop\b(?! (?:and|or) {MOBILE_DEVICE})"
     rf".*?(?=\s+and (?:{MOBILE_TEST}|{OPEN_KEYBOARD_ACTION}|on (?:a )?{MOBILE_DEVICE}|{EXCLUSION})|"
     rf"{STEP_BOUNDARY.pattern}|{DEVICE_RESTRICTION}|$)")
+# "Instead, verify ..." introduces another plan. "Use test mode
+# instead" qualifies this one and may precede its keyboard condition.
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
-    rf"\b(?:but|however|instead)\b(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
+    rf"\b(?:but|however|instead(?=[, ]+{NEXT_INSTRUCTION}))\b"
+    rf"(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 # A trailing instruction not to test a different field cannot supply
 # coverage or undo a completed payment check. Keep exclusions about the
