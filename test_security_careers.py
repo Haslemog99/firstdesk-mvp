@@ -29,6 +29,16 @@ SHIFTS = [
 
 def soc(page):
     page.on("dialog", lambda dialog: dialog.accept())
+    open_app(page, "inbox")
+    page.locator(".desk-list .desk-row").filter(has_text="ISO 27001 evidence required").press("Enter")
+    page.get_by_role("button", name="Incident board · COMP-014", exact=True).press("Enter")
+    expect(page.locator("#jdContent")).to_contain_text("COMP-014")
+    expect(page.locator('#jd [data-click="editTicket"]')).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator('#jd [data-click="cjd"]')).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#jd")).not_to_be_visible()
+    page.locator("#w-tool [aria-label=Close]").press("Enter")
     for day, (first, second, rationale, response, message) in enumerate(SHIFTS, 1):
         ref = f"SOC-20{day}"
         record(page, "cases", ref)
@@ -39,15 +49,17 @@ def soc(page):
                               "MSG-207 had 12 clicks according to the mail trace.", shot="lookout")
             record(page, "cases", ref)
         click(page, "Open alert")
-        panel = page.locator("#sdContent")
-        panel.locator("[data-arg=log]").click()
+        panel = page.locator("#sd.on #sdContent")
+        expect(panel.locator('[data-arg=details]')).to_be_focused()
+        panel.locator("[data-arg=log]").press("Enter")
         expect(panel.locator(".sd-log")).to_be_visible()
-        panel.locator("[data-item=investigate]").click()
+        panel.locator("[data-item=investigate]").press("Space")
         expect(panel.locator("#sdMttr")).to_be_visible()
         action = "resolve" if day == 4 else "escalate"
-        panel.locator(f"[data-item={action}]").click()
+        panel.locator(f"[data-item={action}]").press("Enter")
+        expect(page.get_by_label("Rationale", exact=True)).to_be_focused()
         page.locator("#sdRationale").fill(rationale)
-        page.locator("#sdVerdictGo").click()
+        page.locator("#sdVerdictGo").press("Enter")
         expect(page.locator("#sd")).not_to_be_visible()
         tool = page.locator("#w-tool")
         if day == 3:
@@ -89,8 +101,9 @@ EVIDENCE = [
 
 def exhibit(page, key):
     open_app(page, "compliance")
-    click(page, "Evidence")
-    page.locator(f'.desk-row[data-id="{key}"]').click()
+    page.locator("#deskMain").get_by_role("button", name="Evidence", exact=True).press("Enter")
+    page.locator(f'.desk-row[data-id="{key}"]').press("Space")
+    check(page, key)
 
 
 def audit(page):

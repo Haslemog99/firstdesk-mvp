@@ -250,10 +250,11 @@ function registerModal(modalId,closeFn){
 function openModalA11y(modalId){
   const m=document.getElementById(modalId);if(!m)return;
   const reg=_modalRegistry.get(modalId);if(reg)reg.lastFocus=document.activeElement;
-  setTimeout(()=>{
-    const focusable=m.querySelectorAll('input,textarea,select,button,[tabindex]:not([tabindex="-1"])');
-    if(focusable.length)focusable[0].focus();
-  },10);
+  // Focus on opening. A delayed focus can redirect the next keystroke
+  // to a different action after the user has already moved within the dialog.
+  const controls=m.querySelectorAll('input,textarea,select,button,[tabindex]:not([tabindex="-1"])');
+  const first=Array.from(controls).find(el=>!el.disabled && el.getClientRects().length);
+  first?.focus();
 }
 function closeModalA11y(modalId){
   const reg=_modalRegistry.get(modalId);
