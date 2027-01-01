@@ -99,10 +99,22 @@ DATED_VALUE = re.compile(
     rf"(?P<money>{MONEY.pattern})|"
     r"\b(?:(?:on|as of|for|dated)[ \t]+)?"
     rf"(?:(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?[ /.-]+{MONTH}\b(?! (?:be|have|need|apply)\b)"
-    r"(?:(?:,? +|[./-])'?(?:\d{4}|\d{2})\b"
-    rf"(?![.,]\d|{PAY_UNITS}))?"
+    r"(?:(?:,? +|[./-])'?(?P<year>\d{4}|\d{2})\b(?![.,]\d))?"
     r"|(?:19|20)\d{2}-\d{2}-\d{2}\b)"
 )
+
+
+def remove_date(match):
+    """Keep an amount after a month, including when it resembles a year."""
+    if match["money"]:
+        return match["money"]
+    if match["year"]:
+        suffix = match.string[match.end():].lstrip(" \t")
+        # In "6/Apr/26 GBP 270" GBP starts the next column. In
+        # "6-Apr-83 GBP" the unit qualifies 83 instead.
+        if re.match(PAY_UNITS, suffix) and not MONEY.match(suffix):
+            return " " + match["year"]
+    return " "
 
 
 def pay_context(row, label):
@@ -188,7 +200,7 @@ def private_line(label, before, after, amount, preceding):
 def pay_disclosure(text):
     # Remove the date column, so the value search can still reach the
     # actual amount in entries like "Tax on 6/Apr/2026: £270".
-    text = DATED_VALUE.sub(lambda match: match["money"] or " ", text)
+    text = DATED_VALUE.sub(remove_date, text)
     text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
