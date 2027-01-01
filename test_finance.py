@@ -205,6 +205,15 @@ def test_claim_request_scope():
     assert rubrics.evaluate("claim", instructions)[0] == 0
 
 
+def test_claim_limit():
+    instruction = "For expenses over £25.00 please attach an itemised receipt."
+    for limit in ("£25", "£25.00", "twenty-five"):
+        assert rubrics.evaluate("claim", f"Below {limit} a bank statement is fine. " + instruction)[0] == 2
+    for limit in ("£25.50", "£25,000", "£125"):
+        assert rubrics.evaluate("claim", f"Below {limit} a bank statement is fine. " + instruction)[0] == 0
+        assert rubrics.evaluate("claim", instruction.replace("£25.00", limit))[0] == 1
+
+
 if __name__ == "__main__":
     test_accounting()
     print("PASS · invoice capture, segregated releases, GL, expenses, remittance and signed close")

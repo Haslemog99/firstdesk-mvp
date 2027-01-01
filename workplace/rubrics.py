@@ -92,9 +92,10 @@ REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
 
 
+RECEIPT_LIMIT = r"(?<![\d.,])(?:25(?:\.0{1,2})?|twenty[ -]five)\b(?![.,]\d)"
 LOWER_BAND = re.compile(
-    r"\b(?:below|under|up to|less than|at or below|not exceeding)\s*£?\s*(?:25|twenty.five)\b|"
-    r"\b(?:25|twenty.five) (?:or (?:less|below|under)|and below)\b")
+    rf"\b(?:below|under|up to|less than|at or below|not exceeding)\s*£?\s*{RECEIPT_LIMIT}|"
+    rf"{RECEIPT_LIMIT} (?:or (?:less|below|under)|and below)\b")
 OPTIONAL_PROOF = re.compile(
     r"\b(?:optional|if (?:available|possible|handy|you (?:have (?:it|one|a receipt|the receipt)|can|want|like|wish))|"
     r"when available|feel free|may (?:also )?(?:send|attach|upload|submit))\b")
@@ -138,8 +139,8 @@ def proof_in_clause(text):
 RULES = {
     "claim": Rubric(
         "Explain the receipt threshold and ask for an itemised receipt.",
-        r"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?(?:25(?:\.00)?\b(?![.,]\d)|twenty.five)|"
-        r"\b(?:25|twenty.five).{0,15}(?:limit|threshold|rule)",
+        rf"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?{RECEIPT_LIMIT}|"
+        rf"{RECEIPT_LIMIT}.{{0,15}}(?:limit|threshold|rule)",
         "",  # The requested and excluded documents must be checked together.
         r"\b(?:will|can|shall|please|go ahead and) (?:approve|reimburse|pay).{0,20}without"),
     "variance": Rubric(
