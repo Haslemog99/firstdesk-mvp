@@ -1,4 +1,6 @@
 """Branchline operations: release health, change control and incident learning."""
+import re
+
 from tool_dispatch import Input, choice, memo, operation, require
 from .decisions import check
 from .engine import on
@@ -132,16 +134,44 @@ def postmortem(w):
             "Propose a preventive change with a QA owner. Get sign-off and publish the runbook update.", "15:30")
 
 
+def timeline_matches(summary, release):
+    """Check named revisions against the deployment record, including duty-team recoveries."""
+    failed, recovered = release["revision"], release["active"]
+    text = summary.casefold()
+    if not re.search(r"\b(?:roll(?:ed|ing)? ?back|revert\w*|restor\w*|recover\w*)\b", text):
+        return False
+    for mention in re.finditer(r"(?<![\d.])\d+\.\d+\.\d+\b", text):
+        before, after = text[:mention.start()], text[mention.end():]
+        target = re.search(r"\b(?:to|onto|restored|healthy|stable)\s+(?:version |release )?v?$", before)
+        restored = re.match(r"\s+(?:restored|recovered|was healthy|fixed)\b", after)
+        source = re.search(r"\b(?:from|deployed|failed|rolled back|reverted)\s+(?:version |release )?v?$", before)
+        failed_build = re.match(r"\s+(?:broke|failed|caused|triggered|introduced)\b", after)
+        version = mention.group()
+        if version not in (failed, recovered):
+            return False
+        if (target or restored) and version != recovered:
+            return False
+        if (source or failed_build) and version != failed:
+            return False
+    return True
+
+
 @operation("postmortem", "submit", "Send review to tech lead", ("Draft", "Rejected"),
            choice("release", "Incident revision", (STABLE, LIVE)),
            choice("impact", "Customer impact", ("All accounts lost saved details", IMPACT, "No customer impact")),
            choice("cause", "Root cause", ("A lockfile mismatch blocked install", CAUSE, "A cache expired")),
            choice("prevention", "Preventive action", ("Increase the alert threshold", "Wait for more reports", FIX)),
            choice("owner", "Test owner", lambda w, r: [w.name(k) for k in ("client", "teammate", "hr")]),
-           memo("summary", "Write a blameless timeline and handover"))
+           memo("summary", "Describe the failure, rollback and handover without assigning blame"))
 def submit(w, row, release, impact, cause, prevention, owner, summary):
-    correct = (release, impact, cause, prevention, owner) == (LIVE, IMPACT, CAUSE, FIX, w.name("teammate"))
+    deployment = w.get("REL-304")["fields"]
+    correct = ((release, impact, cause, prevention, owner) ==
+               (deployment["revision"], IMPACT, CAUSE, FIX, w.name("teammate")))
     advice = "Use the release trace, guest impact and QA replay. Assign prevention to the test owner."
+    if not timeline_matches(summary, deployment):
+        correct = False
+        advice = "Check the timeline against REL-304. Describe the failed release and which version restored service."
+    # Retain the first decision. The independent reviewer returns the draft for edits.
     check(w, row, "Postmortem", correct, advice, evidence="You connected the incident to a testable preventive change.")
     w.change(row, revision=release, impact=impact, cause=cause, follow_up=prevention, test_owner=owner,
              summary=summary, due="Monday 12:00")

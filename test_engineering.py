@@ -164,6 +164,21 @@ def test_revision_requires_fresh_checks():
         assert u.get("/api/score")["written_accuracy"]["earned"] == 0
 
 
+def test_incident_timeline_must_agree_with_release_and_rollback():
+    with student("developer") as u:
+        for _ in range(4):
+            u.advance()
+        timeline = "The release of 2.7.4 broke guest checkout. We rolled back to 2.8.0 to restore service."
+        u.act("PIR-305", "submit", **{**REPORT, "summary": timeline})
+        u.refresh(9)
+        assert u.row("PIR-305")["status"] == "Rejected"
+        u.act("PIR-305", "publish", expect=409)
+        assert not u.row("PIR-305").get("receipt")
+        publish(u)
+        assert timeline not in u.row("DOC-305")["fields"]["content"]
+        assert u.get("/api/score")["written_accuracy"]["earned"] == 0
+
+
 def test_duty_team_takes_over():
     with student("developer") as u:
         for _ in range(3):
