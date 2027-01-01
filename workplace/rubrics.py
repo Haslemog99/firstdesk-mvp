@@ -152,7 +152,7 @@ def forward_advice(text):
     return False
 
 
-def evaluate(topic, text):
+def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
     clean = conduct.normalise(text).replace("\n", " ")
     if topic == "phishing":
@@ -165,7 +165,10 @@ def evaluate(topic, text):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
     if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
         return 0, rule.goal, False
-    score = sum(bool(re.search(pattern, clean)) for pattern in (rule.evidence, rule.judgement))
+    # Nia has already left the message unopened when she asks how to
+    # report it. She only needs the missing reporting step in the reply.
+    evidence = clarification and topic == "phishing" or bool(re.search(rule.evidence, clean))
+    score = evidence + bool(re.search(rule.judgement, clean))
     if score == 2:
         return score, "You explained both the evidence and the decision.", False
     return score, rule.goal, False
@@ -241,7 +244,7 @@ def mark(workspace, run_id, jobs, model):
     extraction = None
     for key, job in jobs.items():
         text = job["text"]
-        score, advice, dangerous = evaluate(job["topic"], text)
+        score, advice, dangerous = evaluate(job["topic"], text, clarification=job.get("clarification", False))
         sensitive = assistants.confidential(text) or bool(conduct.PERSONAL.search(text))
         _, extract = workspace(lambda w: record(w, key, job, score, advice, dangerous, sensitive), run_id=run_id)
         if model and extract:
