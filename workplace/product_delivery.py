@@ -414,10 +414,12 @@ VISIBILITY_LOSS = (r"(?: (?:button|control|link))? (?:disappearing|vanishing|"
 TRANSACTION = (r"(?:(?:an?|any|the|my|your) )?(?:(?:real|actual|live) )?"
                r"(?:payments?|charges?|orders?|purchases?)\b")
 # Only 'confirm' can also introduce a test ("confirm payment works").
-# A preposition or time qualifier ends its object, as in "at any point".
+# An adverb may modify a following predicate ("payment actually works").
+# Look past it for the object boundary, including time phrases like "at any point".
 TRANSACTION_END = (
-    r"(?=\s*(?:$|[^\w\s]|\n)|\s+(?:and|or|then|but|before|after|while|when|on|using|with|in|"
-    r"during|at|throughout|under|for|from|until|as|to|by|ever|again|today|now|[a-z]+ly)\b)")
+    r"(?=(?:\s+(?:ever|again|today|now|[a-z]+ly)\b)?"
+    r"(?:\s*(?:$|[^\w\s]|\n)|\s+(?:and|or|then|but|before|after|while|when|on|using|with|in|"
+    r"during|at|throughout|under|for|from|until|as|to|by)\b))")
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     rf"(?:confirm(?:ing)? {TRANSACTION}{TRANSACTION_END}|"
