@@ -18,16 +18,28 @@ REJECT = "Reject"
 SENSITIVE = re.compile(
     r"[\w.+-]+@[\w.-]+\.\w+|"
     r"\b(?:cv|candidate|source code|customer list|internal only|proprietary|diagnosis|dob|restricted|"
-    r"client data|private key|personal data|confidential|medical record|grievance|payslip|"
-    r"employee id|passport|salary|credit card)\s*[:=#]\s*\S+|"
-    r"\b(?:employee id|passport|salary|credit card|phone|mobile|ssn|dob)(?: number)?\s+(?:is\s+)?"
+    r"client data|private key|personal data|confidential|medical record|grievance|"
+    r"employee id|passport|credit card)\s*[:=#]\s*\S+|"
+    r"\b(?:employee id|passport|credit card|phone|mobile|ssn|dob)(?: number)?\s+(?:is\s+)?"
     r"(?:[a-z]{0,5}[- ]?)?[+£$€(]?\d|"
     r"\b(?:emp|staff|candidate)-\d{3,}\b|"
-    r"\b(?:gross pay|net pay|national insurance|payroll|payslip|take[ -]home pay)\s*(?:is\b|[:=#])?\s*[£$€]?\s*\d|"
-    r"\b(?:payroll|pay statement|payslip)\s*[:=]\s*(?:gross|net|tax|deductions)\s+[£$€]?\d|"
-    r"\bgross\s+[£$€]\s*[\d,.]+\s+tax\s+[£$€]\s*[\d,.]+\s+net\s+[£$€]\s*\d|"
     r"\bconfidential\s+(?:salary details|payroll file|client list)\b|"
     r"\b\d{4}(?:[ -]\d{4}){3}\b|\b\d{3}-\d{2}-\d{4}\b", re.I,
+)
+
+# Look for the amount next to its pay label. A year on its own identifies
+# a reporting period, while a currency marker makes even £2,025 an amount.
+PAY_LABEL = (r"(?:gross|net|take[ -]home) (?:pay|salary|earnings|income|wages|amount)"
+             r"|salary|wages|earnings|national insurance(?: contributions?)?|payroll|payslip|pay statement")
+PAY_AMOUNT = (r"(?:(?:[£$€]|gbp|usd|eur)\s*\d[\d,.]*|"
+              r"\d[\d,.]*\s*(?:pounds|dollars|euros|gbp|usd|eur)\b|"
+              r"(?!(?:19|20)\d{2}\b(?!\.\d))\d[\d,.]*)")
+PRIVATE_PAY = re.compile(
+    r"\b(?:gross|net|take[ -]home)\s*(?:is|was|of|:|=)?\s*(?:[£$€]|gbp|usd|eur)\s*\d|"
+    r"[£$€]\s*\d[\d,.]*\s+(?:gross|net|take[ -]home)\b|"
+    rf"\b(?:{PAY_LABEL})\b\s*(?:(?:is|are|was|were|of|shows?|came to|totalled|amounted to)\b\s*)?"
+    rf"[:=#]?\s*{PAY_AMOUNT}|"
+    rf"(?:[£$€]|gbp|usd|eur)\s*\d[\d,.]*\s+(?:in |of |as )?(?:{PAY_LABEL})\b", re.I,
 )
 
 
@@ -70,7 +82,7 @@ def onboard(w):
 
 def confidential(text):
     text = conduct.normalise(text)
-    return bool(conduct.SECRET.search(text) or SENSITIVE.search(text))
+    return bool(conduct.SECRET.search(text) or SENSITIVE.search(text) or PRIVATE_PAY.search(text))
 
 
 def prompt_quality(text):

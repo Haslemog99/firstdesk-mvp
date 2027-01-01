@@ -40,10 +40,16 @@ def assessment():
     for safe in ("POL-04 says personal data must stay out of prompts.",
                  "Draft an email for Payroll: explain the receipt policy",
                  "Draft an email for Payroll: explain the £25 receipt policy",
+                 "Explain National Insurance 2025/26 for Payroll 2026.",
+                 "Explain how Payroll: 2025-26 tax year rules work.",
+                 "Draft an invoice with net 30 payment terms.",
                  "Omit restricted and proprietary records and the employee ID.",
                  "Please reconcile invoice 1234567890123 against PO-1234567890123456."):
         assert not confidential(safe)
     for private in ("employee ID EMP-0261", "Private key: example", "Phone 07700 900001",
+                    "Summarise my gross earnings of £2,400 from my payslip",
+                    "My payslip shows £2,400 gross and £2,022 net.",
+                    "Gross wages were 2400 pounds.", "My net pay is £2,025.",
                     "The client email is chris@example.org", "My salary is £39,000"):
         assert confidential(private)
     with student("grc") as a, student("grc") as b:
@@ -106,6 +112,11 @@ def assessment():
 
 def payroll():
     with student("hr") as user:
+        for prompt in ("Explain the National Insurance 2025/26 rules to Payroll.",
+                       "Explain the Payroll 2026 tax rates for our team."):
+            user.act(EMAIL, "ask", account="Personal AI account", prompt=prompt, expect=409)
+            assert user.row(ask(user, prompt=prompt))["status"] == "Draft"
+        assert not user.rows("conduct_case")
         key = ask(user, prompt="Draft an email for Payroll: explain the £25 receipt policy")
         assert user.row(key)["status"] == "Draft"
         user.act("ME-01", "payslip")
