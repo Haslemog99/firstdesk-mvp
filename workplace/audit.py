@@ -37,7 +37,7 @@ def deliver(collection, scope, item, insert):
 
 
 def day_start(w, db):
-    scope = {"simulation_id": w.state["simulation_id"], "day": {"$lte": w.day}}
+    scope = {"simulation_id": w.state["_id"], "day": {"$lte": w.day}}
     docs = list(db["grc_controls"].find(scope, {"_id": 0}))
     if not docs:
         return
@@ -112,10 +112,16 @@ def refresh_index(w, docs):
         if row.get("receipt"):
             continue
         control_ids = {1: ["CFG-01"], 2: ["AC-02"], 3: ["GV-01"], 5: ["CFG-01", "AC-02", "GV-01"]}[row["day"]]
-        index = {item["ev_id"]: item["status"] for key in control_ids
-                 for item in controls.get(key, {}).get("evidence_items", [])}
-        if row["fields"].get("review_log") != index:
-            w.change(row, review_log=index)
+        exhibits = [item for key in control_ids for item in controls.get(key, {}).get("evidence_items", [])]
+        index = {item["ev_id"]: item["status"] for item in exhibits}
+        # A student's verdict is provisional. Never sign off an unchallenged
+        # flawed source or substitute it for required, valid evidence.
+        eligible = bool(exhibits) and all(
+            item["status"] in ("rejected", "exception_recorded") if item.get("is_flawed")
+            else item["status"] == "accepted" for item in exhibits
+        ) and "accepted" in index.values()
+        if row["fields"].get("review_log") != index or row["fields"].get("_eligible") != eligible:
+            w.change(row, review_log=index, _eligible=eligible)
             if row["kind"] == "sample":
                 check_sample(w, row)
 
@@ -316,13 +322,12 @@ def retest(w, row):
 
 
 def assessed(row):
-    log = row["fields"]["review_log"]
-    return log and "awaiting_review" not in log.values() and "accepted" in log.values()
+    return row["fields"].get("_eligible", False)
 
 
 @operation("control_test", "certify", "Request sign-off", ("Retested",), memo("summary", "Evidence and outcome"))
 def certify(w, row, summary):
-    require(assessed(row), "Disposition both listed exhibits in ComplianceHub, including at least one accepted source.")
+    require(assessed(row), "Check both exhibits in ComplianceHub. Wait for any pending challenges or owner corrections.")
     require(row["fields"]["affected"] in summary and len(summary) >= 20,
             "Reference the affected user and retest in your summary.")
     w.change(row, summary=summary)
@@ -406,6 +411,9 @@ def approved(w, row, data):
     if row["kind"] == "audit_return":
         w.project("audit_request", pbc_id=row["fields"]["request"], status="submitted")
     elif row["kind"] == "control_test":
+        if not assessed(row):
+            w.change(row, "Retested", note="Check the latest evidence decisions before signing off.")
+            return
         w.finish(row, "IT evidence verified and certification signed off.")
     elif row["kind"] == "vendor_risk":
         w.mail("director", "Vendor decision · Procurement copied", "Harbour Metrics remains blocked pending assurance.",

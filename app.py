@@ -6630,6 +6630,14 @@ class GrcVerdictReq(BaseModel):
 
 @app.post("/api/grc/{control_id}/evidence/{ev_id}/verdict")
 async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
+    with workplace.simulation_lock(sim_id()):
+        # A due return may replace or challenge an exhibit in this same control.
+        # Flush it before reading the sibling statuses used to compute readiness.
+        _workspace()
+        return _record_grc_verdict(control_id, ev_id, body)
+
+
+def _record_grc_verdict(control_id, ev_id, body):
     ctrl = _grc_find_control(control_id)
     if not ctrl:
         raise HTTPException(404, "Control not found")
@@ -6690,8 +6698,8 @@ async def api_grc_verdict(control_id: str, ev_id: str, body: GrcVerdictReq):
             ev["reconsider_day"] = min(5, cur + 1)
 
     new_ctrl_status = _grc_recompute_control_status(ctrl, cur)
-    grc_col.update_one({"_id": ctrl["_id"]},
-                       {"$set": {"evidence_items": ctrl["evidence_items"], "status": new_ctrl_status}})
+    grc_col.update_one({"_id": ctrl["_id"], "simulation_id": sim_id(), "evidence_items.ev_id": ev_id},
+                       {"$set": {"evidence_items.$": ev, "status": new_ctrl_status}})
 
     docs = list(grc_col.find({"simulation_id": sim_id(), "day": {"$lte": cur}}, {"_id": 0}))
     emit("grc_verdict", {"id": ev_id, "docs": docs, "decision": body.verdict, "rationale": body.rationale,
