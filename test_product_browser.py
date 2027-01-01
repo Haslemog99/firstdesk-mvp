@@ -10,6 +10,7 @@ from workplace import product as pm, product_delivery as delivery
 
 
 def experiment(page):
+    page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=roadmap]").press("Enter")
     page.locator('.desk-row[data-id="RM-501"]').press("Space")
     verify_suggestion(page, "Scout", QUESTION, CORRECTION, shot="scout", audit=audit_screen)

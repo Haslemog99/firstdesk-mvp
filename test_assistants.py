@@ -728,7 +728,7 @@ def stale_evidence_and_deletion():
 
 
 def verify_suggestion(page, name, prompt, correction, *, shot=None, decision="Revise", audit=None):
-    page.get_by_role("button", name="Ask " + name, exact=True).press("Enter")
+    page.locator(".is-front").get_by_role("button", name="Ask " + name, exact=True).press("Enter")
     modal = page.locator("#deskDialog")
     if audit:
         audit(page, "#deskDialog")
@@ -736,15 +736,15 @@ def verify_suggestion(page, name, prompt, correction, *, shot=None, decision="Re
     modal.locator("[name=prompt]").fill(prompt)
     modal.locator("button[type=submit]").press("Enter")
     expect(modal).not_to_be_visible()
-    expect(page.locator(".desk-response")).to_contain_text(name)
-    page.get_by_role("button", name="Check source", exact=True).press("Space")
-    expect(page.locator(".desk-reading")).to_contain_text("Original")
+    expect(page.locator(".is-front .desk-response")).to_contain_text(name)
+    page.locator(".is-front").get_by_role("button", name="Check source", exact=True).press("Space")
+    expect(page.locator(".is-front .desk-reading")).to_contain_text("Original")
     if audit:
-        audit(page, "#deskMain")
+        audit(page, ".is-front .app-content")
     if shot:
         screenshot(page, shot)
     submit(page, "Send handover", decision=decision, reason=correction, credit="Credit the assistant")
-    expect(page.locator(".desk-reading")).to_contain_text("You checked the source")
+    expect(page.locator(".is-front .desk-reading")).to_contain_text("You checked the source")
 
 
 def browser_journey():
@@ -752,17 +752,17 @@ def browser_journey():
         browser = runtime.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         with desktop(browser, "pm") as page:
             open_app(page, "aiPolicy")
-            expect(page.locator(".desk-reading")).to_contain_text("Check the original record")
+            expect(page.locator(".is-front .desk-reading")).to_contain_text("Check the original record")
             open_app(page, "inbox")
             probe = '<img src="missing" onerror="window.unsafe=true">'
             verify_suggestion(page, "Quill", PROMPT, CORRECTION + " " + probe, shot="quill")
             for surface in ("chat", "files"):
                 open_app(page, surface)
-                expect(page.get_by_role("button", name="Ask Quill")).to_be_visible()
+                expect(page.locator(".is-front").get_by_role("button", name="Ask Quill")).to_be_visible()
             open_app(page, "chat")
             page.locator(".conversation[data-thread=manager]").click()
-            expect(page.locator(".desk-messages")).to_contain_text(probe)
-            assert not page.locator(".desk-messages img").count() and not page.evaluate("Boolean(window.unsafe)")
+            expect(page.locator(".is-front .desk-messages")).to_contain_text(probe)
+            assert not page.locator(".is-front .desk-messages img").count() and not page.evaluate("Boolean(window.unsafe)")
             page.get_by_role("button", name="End Day").click()
             expect(page.locator("#eodCoaching")).to_contain_text("AI collaboration · 10/10")
             screenshot(page, "ai-collaboration")

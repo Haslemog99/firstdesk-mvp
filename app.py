@@ -2660,7 +2660,7 @@ def init_session(career, experience_level: str = "studied", *, role_desk=False):
             "last_activity_at": datetime.utcnow().isoformat(),
             "last_clock_tick": datetime.utcnow().isoformat(),
             "clock_paused_sec": 0,
-        }},
+        }, "$unset": {"window_layout": "", "notices": ""}},
         upsert=True,
     )
 
@@ -4919,10 +4919,12 @@ def _snapshot():
 
 
 app.include_router(routes.build_router(
+    sessions_col=sessions_col,
     queue_rubrics=_queue_rubrics,
     workspace=_workspace, snapshot=_snapshot, queue_message=_queue_message, allow_message=_allow_message,
     conversation=_conversation, ai_enabled=lambda: bool(FIREWORKS_KEY), touch_activity=_touch_activity,
     current_day=_current_day, memory_col=memory_col, tasks_col=tasks_col, emails_col=emails_col,
+    agent_comms_col=agent_comms_col, slack_col=slack_col,
 ))
 
 
@@ -6670,7 +6672,7 @@ async def api_sim_clock(background: BackgroundTasks):
 
 @app.get("/api/session")
 async def api_session():
-    return sessions_col.find_one({"session_id": session_id()}, {"_id": 0}) or {}
+    return sessions_col.find_one({"session_id": session_id()}, {"_id": 0, "notices": 0, "window_layout": 0}) or {}
 
 
 # Warning lead-time and how long the door stays open, per difficulty tier.
@@ -7430,10 +7432,17 @@ class SlackPostReq(BaseModel):
     text: SafeStr = Field(..., min_length=1, max_length=2000)
 
 @app.get("/api/slack")
-async def api_slack_list_channels():
+async def api_slack_list_channels(recent: bool = False):
     sm = sim_id()
     chs = slack_col.distinct("channel", {"simulation_id": sm})
-    return {"channels": sorted(set(chs).union(DEFAULT_SLACK_CHANNELS_BY_CAREER.get(get_career(), ())))}
+    result = {"channels": sorted(set(chs).union(DEFAULT_SLACK_CHANNELS_BY_CAREER.get(get_career(), ())))}
+    if recent:
+        messages = slack_col.find(
+            {"simulation_id": sm, "author": {"$ne": "you"}},
+            {"_id": 0, "id": 1, "channel": 1, "author": 1, "text": 1, "ts": 1}
+        ).sort("ts", -1).limit(30)
+        result["recent"] = list(reversed(list(messages)))
+    return result
 
 @app.get("/api/slack/{channel}")
 async def api_slack_channel(channel: str):

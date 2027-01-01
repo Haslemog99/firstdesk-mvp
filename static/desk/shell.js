@@ -1,4 +1,4 @@
-const A='';let ce=null,ds=null,cc=null,ct=null,currentUser=null;
+const A='';let ce=null,cc=null,currentUser=null;
 // ── AUTH ──────────────────────────────────────────────
 const TKEY='fdToken';
 // Auto-attach Authorization header to all /api/* requests except auth endpoints
@@ -476,32 +476,7 @@ async function _bootSimulation(d, career) {
     return;
   }
   cc = career;
-  ct = null;
   showDesktop();
-  const brand = {
-    accountant: 'Tallyline', cybersecurity: 'Signalwatch',
-    marketing: 'Fieldnote', developer: 'Branchline'
-  }[career];
-  document.getElementById('toolTitle').textContent = brand || 'Workspace';
-  document.getElementById('toolName').textContent = brand || 'Workspace';
-if(career==='accountant'){
-document.getElementById('toolTabs').innerHTML='<div role="button" tabindex="0" class="tp-tab on" data-click="loadTool" data-arg="bank">Bank Statement</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="ledger">General Ledger</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="tb">Trial Balance</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="pnl">P&amp;L</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="bs">Balance Sheet</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="journals">Journals</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="invoices">Invoices</div>';
-document.getElementById('flagBtn').style.display='block';
-document.getElementById('flagBtn').textContent='🚩 Flag Discrepancy';
-document.getElementById('flagBtn').onclick=ofm;
-}else if(career==='cybersecurity'){
-document.getElementById('toolTabs').innerHTML='<div role="button" tabindex="0" class="tp-tab on" data-click="loadTool" data-arg="siem">Alert Queue</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="edr">Endpoints</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="tickets">Cases</div>';
-document.getElementById('flagBtn').style.display='none';
-}else if(career==='marketing'){
-document.getElementById('toolTabs').innerHTML='<div role="button" tabindex="0" class="tp-tab on" data-click="loadTool" data-arg="campaigns">Campaigns</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="abtests">A/B Tests</div><div role="button" tabindex="0" class="tp-tab" data-click="loadTool" data-arg="calendar">Content Calendar</div>';
-document.getElementById('flagBtn').style.display='none';
-}else if(career==='developer'){
-document.getElementById('toolTabs').innerHTML='<div role="button" tabindex="0" class="tp-tab on" data-click="loadTool" data-arg="jira">Ticket board</div>';
-document.getElementById('flagBtn').style.display='none';
- } else {
-    document.getElementById('toolTabs').replaceChildren();
-    document.getElementById('flagBtn').style.display = 'none';
-  }
   try {
     await Promise.all([desk.start(), _loadLevelMeta(career)]);
     if (d.auto_ended) ed();
@@ -663,9 +638,9 @@ function _syncMeetings(list){
   if(!m){pill.classList.remove('on');return}
   pill.className='mtg-pill on';
   const label=(m.title||'Meeting').replace(/^Morning /,'');
-  if(m.state==='pending'){pill.classList.add('soon');pill.textContent='📅 '+label+' '+m.sim_time}
-  else if(m.state==='notified'){pill.classList.add('soon');pill.textContent='⏰ '+label+' in '+_fmtRemaining(m.opens_in_real_sec)}
-  else if(m.state==='open'){pill.classList.add('live');pill.textContent='🔴 '+label+' — join now ('+_fmtRemaining(m.closes_in_real_sec)+')'}
+  if(m.state==='pending'){pill.classList.add('soon');pill.textContent=label+' · '+m.sim_time}
+  else if(m.state==='notified'){pill.classList.add('soon');pill.textContent=label+' in '+_fmtRemaining(m.opens_in_real_sec)}
+  else if(m.state==='open'){pill.classList.add('live');pill.textContent=label+' — join now ('+_fmtRemaining(m.closes_in_real_sec)+')'}
   else if(m.state==='attended'){pill.classList.add('done');pill.textContent='✓ '+label+' done'+(m.score!=null?' · '+(m.score>0?'+':'')+m.score+'pts':'')}
   else if(m.state==='missed'){pill.classList.add('gone');pill.textContent='✕ '+label+' missed'}
   // auto-open once when it goes live and hasn't been answered
@@ -791,7 +766,6 @@ async function advanceDay(){
     try{if(typeof li==='function')li()}catch(e){}
     try{if(typeof lt==='function')lt()}catch(e){}
     try{if(typeof uc==='function')uc()}catch(e){}
-    if(ct){try{loadTool(ct)}catch(e){}}
   }catch(e){toast('Network error advancing day','error');if(pill)pill.disabled=false}
 }
 function _bgTip(toolType, key, label){
@@ -801,21 +775,6 @@ function _bgTip(toolType, key, label){
   return label+'<span class="bg-tt" tabindex="0">?<span class="bg-tt-pop">'+esc(t)+'</span></span>';
 }
 
-// Window mgmt
-// Window controls: resolve the target window from a name ('outlook') OR the
-// clicked dot element, so every window shares identical dot markup.
-function _winEl(x){return typeof x==='string'?document.getElementById('w-'+x):(x&&x.closest?x.closest('.window'):null)}
-function cw(n){const w=_winEl(n);if(w)w.classList.remove('active','win-min','win-max')}      // red — close
-function mw(x){const w=_winEl(x);if(!w)return;w.classList.remove('active','win-min','win-max')} // minimize — hide to taskbar
-function xw(x){const w=_winEl(x);if(!w)return;w.classList.remove('win-min');w.classList.toggle('win-max')} // green — zoom (fill)
-// Double-click the title bar to zoom (standard macOS behaviour). Restore a
-// rolled-up window on a single header click so it never feels stuck.
-document.addEventListener('dblclick',function(e){const h=e.target.closest('.wh');if(h&&!e.target.closest('.wd')&&h.parentElement&&h.parentElement.classList.contains('window'))xw(h.parentElement)});
-document.addEventListener('mousedown',function(e){const h=e.target.closest('.wh');if(h&&!e.target.closest('.wd')){const w=h.parentElement;if(w&&w.classList.contains('win-min'))w.classList.remove('win-min')}},true);
-function fw(n){document.querySelectorAll('.window').forEach(w=>w.classList.remove('focused'));document.getElementById('w-'+n).classList.add('focused')}
-function sd(e,id){const w=document.getElementById(id);fw(id.replace('w-',''));const r=w.getBoundingClientRect();ds={el:w,ox:e.clientX-r.left,oy:e.clientY-r.top};document.addEventListener('mousemove',od);document.addEventListener('mouseup',su)}
-function od(e){if(!ds)return;const el=ds.el;const par=el.parentElement;const maxL=Math.max(0,(par?par.clientWidth:window.innerWidth)-el.offsetWidth);const maxT=Math.max(0,(par?par.clientHeight:window.innerHeight-56)-el.offsetHeight);el.style.left=Math.min(maxL,Math.max(0,e.clientX-ds.ox))+'px';el.style.top=Math.min(maxT,Math.max(0,e.clientY-ds.oy))+'px'}
-function su(){ds=null;document.removeEventListener('mousemove',od);document.removeEventListener('mouseup',su)}
 function ofm(){document.getElementById('fm').classList.add('on');openModalA11y('fm')}
 function cfm(){document.getElementById('fm').classList.remove('on');closeModalA11y('fm')}
 async function sf() {
@@ -840,6 +799,7 @@ async function sf() {
 async function startNextDay(){
   const btn=document.getElementById('eodNextDayBtn');if(btn){btn.disabled=true;btn.textContent='Loading…'}
   try{
+    await desk.windows.flush();
     const r=await fetch(A+'/api/simulation/next-day',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const d=await r.json();
     if(!r.ok){toast((d&&d.error)||'Could not start next day','error');if(btn){btn.disabled=false;btn.textContent='Continue →'}return}
@@ -889,11 +849,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   registerModal('jm',cjm);
   registerModal('ivm',civm);
   registerModal('jum',cjum);
-  registerModal('hrp',closeHrPortal);
-  registerModal('chk',closeChecklist);
-  registerModal('fls',closeFiles);
   registerModal('att',closeAtt);
-  registerModal('cip',closeCiPanel);
   registerModal('sd',csd);
   registerModal('jd',cjd);
   registerModal('cum',ccum);

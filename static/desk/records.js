@@ -91,6 +91,7 @@ function recordDetails(desk, row, back, config) {
     delete fields.cells;
   }
   const context = el('div', 'desk-line', el('span', 'desk-ref', row.id), pill(row.status));
+  if (back) context.append(button('Open in new window', () => desk.open('record-' + row.id), 'desk-link'));
   const actions = row.actions.map((op, i) => button(op.label, () => recordAction(desk, row, op),
     i === 0 ? 'primary' : ''));
   const assistant = askAssistant(desk, row.id);
@@ -114,6 +115,10 @@ function recordDetails(desk, row, back, config) {
     actions.push(button('Meeting room', () => openMeeting()));
   }
   if (row.task_id) actions.push(button('View task', () => desk.open('tasks', row.task_id)));
+  if (desk.view === 'files' && desk.owner(row).key !== 'files') {
+    const editor = desk.owner(row);
+    actions.push(button('Open in ' + editor.name, () => desk.open(editor.key, row.id)));
+  }
   if (row.kind === 'document' && row.fields.cells?.length) {
     const [headers, ...rows] = row.fields.cells;
     actions.push(button('Download sheet', () => downloadCSV(row.title, headers, rows)));
@@ -148,8 +153,14 @@ function recordDetails(desk, row, back, config) {
     content, properties(fields), changes);
 }
 
-export function records(desk, config) {
-  const rows = desk.space.records.filter(row => config.kinds.includes(row.kind));
+export function records(desk, config, detailId) {
+  if (detailId) {
+    const row = desk.space.records.find(item => item.id === detailId);
+    return el('div', 'desk-reading', row ? recordDetails(desk, row, null, config) :
+      empty('Record unavailable', 'This item is no longer in your workspace.'));
+  }
+  const rows = desk.space.records.filter(row => config.kinds.includes(row.kind) &&
+    (!config.format || row.fields.format === config.format));
   rows.sort((a, b) => b.day - a.day || Number(!!b.task_id) - Number(!!a.task_id));
   const list = el('div', 'desk-list');
   const detail = el('div', 'desk-reading');

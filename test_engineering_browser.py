@@ -9,6 +9,7 @@ from workplace.releases import STABLE
 
 
 def voucher(page):
+    page.locator("#startKey").press("Enter")
     page.locator("#deskNav [data-page=board]").press("Enter")
     page.locator('.desk-row[data-id="BUG-301"]').press("Space")
     verify_suggestion(page, "Splice", QUESTION, CORRECTION, shot="splice", audit=audit_screen)

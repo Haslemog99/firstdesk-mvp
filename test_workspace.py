@@ -2,6 +2,7 @@
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 
 import app
 from journey import student
@@ -74,6 +75,109 @@ def scoped_delivery():
             ip.return_value = "two"
             a.post("/api/workspace/message", a.command(person="manager", text="A"), 429)
             b.post("/api/workspace/message", b.command(person="manager", text="B"))
+
+
+def window_layout():
+    with student("grc") as a, student("grc") as b:
+        endpoint = "/api/workspace/layout"
+        restore = "/api/workspace/tick?include_layout=true"
+        frame = {"key": "chat", "mode": "left", "minimized": False,
+                 "x": 10, "y": 32, "width": 680, "height": 460}
+        draft = {**frame, "key": "compose-123", "editor": {"subject": "Private note", "text": "In progress"}}
+        chat = {**frame, "key": "channel-équipes", "chat_draft": {"text": "Team reply", "parent_id": "sl_123"}}
+        frames = [frame, draft, chat, {**frame, "key": "record-TEST-101", "mode": "bottom-right"}]
+        layout = {"run_id": a.space["run_id"], "windows": frames}
+        assert a.post(restore)["window_layout"] is None
+        revision = a.get("/api/workspace")["revision"]
+        for _ in range(2):
+            assert a.post(endpoint, layout)["saved"]
+        assert a.get("/api/workspace")["revision"] == revision
+        assert "window_layout" not in a.refresh()
+        assert a.post(restore)["window_layout"] == frames
+        assert "Private note" not in str(a.get("/api/session"))
+        assert "Private note" not in str(a.get("/api/workspace"))
+        assert b.post(restore)["window_layout"] is None
+        b.post(endpoint, layout, 409)
+        b.post(endpoint, {**layout, "session_id": "sess_" + a.uid}, 422)
+        forward = {**draft, "key": f"compose-forward-{uuid4()}"}
+        for path in ("/api/workspace/drafts", "/api/workspace/message"):
+            a.post(path, a.command(person="manager", text="a" * 2001, subject="Fwd: Hello"), 422)
+            a.post(path, a.command(person="manager", text="Quote", subject="a" * 181), 422)
+        for invalid in ({"key": "<script>"}, {"mode": "invalid"}, {"width": 0}, {"content": "draft"},
+                        {"editor": draft["editor"]}, {"chat_draft": chat["chat_draft"]},
+                        {**draft, "editor": {"text": "a" * 2001}},
+                        {**forward, "editor": {"text": "a" * 11001}},
+                        {**forward, "editor": {"text": "", "subject": "a" * 513}},
+                        {**draft, "editor": {"text": "", "run_id": b.space["run_id"]}}):
+            a.post(endpoint, {**layout, "windows": [{**frame, **invalid}]}, 422)
+        assert a.post(restore)["window_layout"] == frames
+        a.post(endpoint, {**layout, "windows": []})
+        assert a.post(restore)["window_layout"] == []
+        a.post(endpoint, layout)
+        a.start("grc")
+        a.post(endpoint, layout, 409)
+        assert a.post(restore)["window_layout"] is None
+        assert a.space["run_id"] != layout["run_id"]
+        a.post(endpoint, {**layout, "run_id": a.space["run_id"]})
+        query = {"session_id": "sess_" + a.uid}
+        assert app.sessions_col.find_one(query)["window_layout"] == frames
+        a.request("DELETE", "/api/auth/account")
+        assert app.sessions_col.find_one(query) is None
+        assert b.post(restore)["window_layout"] is None
+
+
+def notification_history():
+    tick = "/api/workspace/tick?desktop=true"
+    read = "/api/workspace/notifications/read"
+    with student("grc") as a, student("grc") as b:
+        first = a.post(tick)["notices"]
+        assert first["through"] == first["read"] > 0
+        assert not any("Day 2 priorities" in item["body"] for item in first["history"])
+        a.advance()
+        second = a.post(tick)["notices"]
+        assert second["through"] > second["read"] == first["through"]
+        briefing = next(item for item in second["history"] if "Day 2 priorities" in item["body"])
+        assert a.post(tick)["notices"]["history"] == second["history"]
+        assert briefing not in b.post(tick)["notices"]["history"]
+        assert "notices" not in a.get("/api/session")
+        ack = {"run_id": a.space["run_id"], "through": first["through"], "clear": True}
+        b.post(read, ack, 409)
+        a.post(read, ack)
+        # Clearing an older tab's history keeps newer arrivals unread.
+        newer = a.post(tick)["notices"]
+        assert newer["read"] == first["through"] and briefing in newer["history"]
+        current = {**ack, "through": second["through"]}
+        a.post(read, current)
+        a.post(read, ack)
+        # A message that leaves the poll and returns keeps its original identity.
+        key = {"simulation_id": "sim_" + a.uid, "id": briefing["target"]}
+        for value in (True, False):
+            assert app.emails_col.update_one(key, {"$set": {"read": value}}).matched_count
+            state = a.post(tick)["notices"]
+            assert not state["history"] and state["through"] == state["read"] == second["through"]
+        a.start("grc")
+        a.post(read, current, 409)
+        fresh = a.post(tick)["notices"]
+        assert fresh["previous"] == 0 and briefing not in fresh["history"]
+        a.request("DELETE", "/api/auth/account")
+        assert app.sessions_col.find_one({"session_id": "sess_" + a.uid}) is None
+
+
+def escalation_notification():
+    tick = "/api/workspace/tick?desktop=true"
+    with student("cybersecurity") as analyst:
+        analyst.post(tick)
+        result = analyst.post("/api/siem/ALERT-2026-0218-001/triage", {
+            "action": "escalate", "verdict": "True Positive",
+            "rationale": "The database host sent 14.2 GB to an unregistered address outside working hours.",
+        })
+        assert result["correct"]
+        message = next(item for item in result["effects"] if item["type"] == "slack_message")
+        state = analyst.post(tick)["notices"]
+        notice = next(item for item in state["history"] if item["body"].startswith(message["message"]))
+        assert notice["sender"] == "System" and notice["target"] == message["channel"]
+        assert notice["seq"] > state["read"]
+        assert analyst.post(tick)["notices"]["history"].count(notice) == 1
 
 
 def isolation_and_erasure():
@@ -199,6 +303,9 @@ def linked_office():
 
 if __name__ == "__main__":
     model_boundary()
+    window_layout()
+    notification_history()
+    escalation_notification()
     scoped_delivery()
     isolation_and_erasure()
     linked_office()

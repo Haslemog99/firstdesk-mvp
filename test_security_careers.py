@@ -30,7 +30,7 @@ SHIFTS = [
 def soc(page):
     page.on("dialog", lambda dialog: dialog.accept())
     open_app(page, "inbox")
-    page.locator(".desk-list .desk-row").filter(has_text="ISO 27001 evidence required").press("Enter")
+    page.locator(".is-front .desk-list .desk-row").filter(has_text="ISO 27001 evidence required").press("Enter")
     page.get_by_role("button", name="Incident board · COMP-014", exact=True).press("Enter")
     expect(page.locator("#jdContent")).to_contain_text("COMP-014")
     expect(page.locator('#jd [data-click="editTicket"]')).to_be_focused()
@@ -38,7 +38,7 @@ def soc(page):
     expect(page.locator('#jd [data-click="cjd"]')).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator("#jd")).not_to_be_visible()
-    page.locator("#w-tool [aria-label=Close]").press("Enter")
+    page.locator(".os-window.is-front [aria-label=Close]").press("Enter")
     for day, (first, second, rationale, response, message) in enumerate(SHIFTS, 1):
         ref = f"SOC-20{day}"
         record(page, "cases", ref)
@@ -61,15 +61,14 @@ def soc(page):
         page.locator("#sdRationale").fill(rationale)
         page.locator("#sdVerdictGo").press("Enter")
         expect(page.locator("#sd")).not_to_be_visible()
-        tool = page.locator("#w-tool")
+        tool = page.locator(".os-window.is-front")
         if day == 3:
-            tool.locator("[data-arg=edr]").click()
+            open_app(page, "edr")
             host = tool.locator(".edr-host-card").filter(has_text="FILE-SRV-02")
             host.locator(".edr-iso-btn").click()
             check(page, "Pending approval")
             check(page, "Isolated")
-            open_app(page, "suite")
-            tool.locator("[data-arg=edr]").click()
+            open_app(page, "edr")
             expect(host).to_contain_text("Isolated")
             screenshot(page, "signalwatch-endpoint")
         tool.locator("[aria-label=Close]").click()
@@ -101,7 +100,7 @@ EVIDENCE = [
 
 def exhibit(page, key):
     open_app(page, "compliance")
-    page.locator("#deskMain").get_by_role("button", name="Evidence", exact=True).press("Enter")
+    page.locator(".is-front .app-content").get_by_role("button", name="Evidence", exact=True).press("Enter")
     page.locator(f'.desk-row[data-id="{key}"]').press("Space")
     check(page, key)
 
@@ -133,7 +132,7 @@ def audit(page):
         if day == 1:
             screenshot(page, "compliance-evidence")
             click(page, "Audit requests")
-            page.locator('.desk-row[data-id="PBC-019"]').click()
+            page.locator('.is-front .desk-row[data-id="PBC-019"]').click()
             for label in ("Send request", "Send reminder", "Escalate to manager"):
                 click(page, label)
             check(page, "Waiting for the control owner")

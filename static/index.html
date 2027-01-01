@@ -405,8 +405,6 @@ button{cursor:pointer}
 .tbr .tb:last-child{background:#c42b1c!important;border-color:#c42b1c!important;color:#fff!important}
 .tbr .tb:last-child:hover{background:#a72720!important}
 #tbGuide{background:#fff3cd!important;color:#92600c!important}
-#simClock{background:#0067c0!important;color:#fff}
-#simClock.urgent{background:#c42b1c!important;animation:simPulse 1.4s ease-in-out infinite}
 @keyframes simPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.6)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}
 .eod-dims{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:18px}
 .eod-coaching{background:#ecf6f4;color:#1e4240;border:1px solid #c1dedb;border-radius:12px;padding:16px 18px;margin-bottom:16px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
@@ -984,6 +982,7 @@ button{cursor:pointer}
 @keyframes flashOut{to{opacity:0;transform:translate(-50%,-6px)}}
 </style>
 <link rel="stylesheet" href="/desk/desktop.css">
+<link rel="stylesheet" href="/desk/windows.css">
 </head>
 <body>
 <!-- GUEST BANNER -->
@@ -1212,28 +1211,26 @@ button{cursor:pointer}
 </div>
 <!-- DESKTOP -->
 <div class="desktop" id="desktop">
-<div id="workspace">
-  <header class="desk-title">
-    <div class="desk-company"><span class="desk-mark" aria-hidden="true"></span><strong id="deskCompany">Firstdesk</strong></div>
-    <span id="deskRole"></span>
-    <button id="deskRefresh" type="button">Refresh</button>
-    <div id="deskUser"></div>
-  </header>
-  <div class="desk-body">
-    <nav id="deskNav" aria-label="Applications"></nav>
-    <main id="deskMain" tabindex="-1" aria-label="Work area"></main>
-  </div>
+<main id="workspace" aria-label="Work computer">
+  <nav id="shortcuts" aria-label="Desktop shortcuts"></nav>
+  <div id="deskLoading" role="status"></div>
+  <div id="windows"></div>
+  <div id="snapHint" hidden></div>
+  <section id="startMenu" class="flyout" aria-label="Start menu" hidden>
+    <header><div><strong id="deskCompany"></strong><div id="deskRole"></div></div>
+      <button id="deskRefresh" type="button">Refresh</button></header>
+    <input id="findApp" type="search" placeholder="Find an app" aria-label="Find an app" autocomplete="off">
+    <nav id="deskNav" aria-label="All apps"></nav>
+    <footer><div id="deskUser"></div><button type="button" data-click="bh">Back to Roles</button></footer>
+  </section>
+  <section id="notifications" class="flyout" aria-label="Notification centre" hidden>
+    <header><h2>Notifications</h2><button id="clearAlerts" type="button">Clear all</button></header>
+    <div id="alertHistory"></div>
+  </section>
+  <section id="switcher" class="flyout" aria-label="Open windows" tabindex="-1" hidden></section>
+  <aside id="incoming" aria-label="New notifications" aria-live="polite" aria-atomic="false"></aside>
   <dialog id="deskDialog" aria-labelledby="formTitle"></dialog>
-</div>
-<div class="window" id="w-tool" style="width:700px;height:460px;top:50px;left:220px">
-<div class="wh" data-mousedown="sd" data-arg="w-tool"><div class="wd"><button type="button" aria-label="Close" class="wdot c" data-click="cw" data-arg="tool"></button><button type="button" class="wdot m" data-click="mw" title="Minimize" aria-label="Minimize"></button><button type="button" class="wdot x" data-click="xw" title="Zoom" aria-label="Zoom"></button></div><div class="wt" id="toolTitle">Tool</div></div>
-<div class="wb"><div class="tp"><div class="tp-bar"><span id="toolName" style="font-weight:700;color:#1a5e1f"></span><div style="flex:1"></div><button class="tp-btn act" id="actionBtn" data-click="actionForTool" style="display:none;background:#1a5e1f;color:#fff;font-weight:600;border:0;padding:4px 10px;border-radius:3px;cursor:pointer;margin-right:6px">+ Post Journal</button><button class="tp-btn flag" id="flagBtn" data-click="ofm" style="display:none">🚩 Flag</button></div><div class="tp-tabs" id="toolTabs"></div><div class="tp-body"><table class="tp-tbl" id="toolTable"></table></div><div class="tp-status"><span id="toolStatus"></span></div></div></div></div>
-<div class="window" id="w-genTool" style="width:760px;height:520px;top:60px;left:240px">
-<div class="wh" data-mousedown="sd" data-arg="w-genTool"><div class="wd"><button type="button" aria-label="Close" class="wdot c" data-click="cw" data-arg="genTool"></button><button type="button" class="wdot m" data-click="mw" title="Minimize" aria-label="Minimize"></button><button type="button" class="wdot x" data-click="xw" title="Zoom" aria-label="Zoom"></button></div><div class="wt" id="gtTitle">Tool</div></div>
-<div class="wb gt-shell">
-<div class="gt-toolbar"><span class="nm" id="gtName">Tool</span><span class="pill" id="gtType">type</span><span class="prog" id="gtProg"></span></div>
-<div class="gt-body" id="gtBody"></div>
-</div></div>
+</main>
 </div>
 <!-- Flag Modal -->
 <div class="mo" id="fm"><div class="mod"><h3>🚩 Flag Discrepancy</h3><label>Date</label><input id="fd" placeholder="2026-03-16"><label>Description</label><input id="fdesc" placeholder="Petty cash withdrawal"><label>Type</label><select id="ft"><option value="missing_from_ledger">Missing from Ledger</option><option value="amount_mismatch">Amount Mismatch</option></select><div class="mod-btns"><button class="cc" data-click="cfm">Cancel</button><button class="ss" data-click="sf">Flag It</button></div></div></div>
@@ -1248,16 +1245,8 @@ button{cursor:pointer}
 <div class="mo" id="cum"><div class="mod"><h3>📣 Update <span id="cumId" style="color:#0078d4"></span></h3><div id="cumCtx" style="font-size:12px;color:#605e5c;margin-bottom:8px"></div><label>Post copy</label><textarea id="cumContent" placeholder="The body of your social post..." style="width:100%;min-height:80px"></textarea><label>Brand colour (hex)</label><input id="cumColour" placeholder="#0D9488"><label>Tone</label><input id="cumTone" placeholder="bold and innovative"><label>Status</label><select id="cumStatus"><option value="">— no change —</option><option value="in_progress">In Progress</option><option value="scheduled">Scheduled</option><option value="live">Live</option><option value="paused">Paused</option></select><div class="mod-btns"><button class="cc" data-click="ccum">Cancel</button><button class="ss" data-click="updateCampaign">Submit</button></div></div></div>
 <!-- Jira Update Modal -->
 <div class="mo" id="jum"><div class="mod"><h3>🎫 Update <span id="jumId" style="color:#0078d4"></span></h3><div id="jumCtx" style="font-size:12px;color:#605e5c;margin-bottom:8px"></div><label>Status</label><select id="jumStatus"><option value="">— no change —</option><option value="open">Open</option><option value="in_progress">In Progress</option><option value="in_review">In Review</option><option value="closed">Closed</option></select><label>Resolution (if closing)</label><select id="jumRes"><option value="">— no change —</option><option value="fixed">Fixed</option><option value="wont_fix">Won't Fix</option><option value="false_positive">False Positive</option><option value="duplicate">Duplicate</option></select><label>Comment / evidence note</label><textarea id="jumComment" placeholder="What did you do? For COMP-014: paste your evidence notes here." style="width:100%;min-height:60px"></textarea><div class="mod-btns"><button class="cc" data-click="cjum">Cancel</button><button class="ss" data-click="updateTicket">Update</button></div></div></div>
-<!-- HR Portal (new-starter checklist) -->
-<div class="mo" id="hrp"><div class="mod"><h3>HR portal — new starter checklist</h3><p style="font-size:12px;color:#605e5c;margin:0 0 12px;line-height:1.5">Simulation only — use any plausible UK details. Submitting files the checklist HR asked for.</p><div id="hrpDone" style="display:none;font-size:13px;color:#047857;margin-bottom:10px">Checklist already submitted.</div><label>Sort code</label><input id="hrpSort" placeholder="04-00-04" autocomplete="off"><label>Account number</label><input id="hrpAcct" placeholder="12345678" autocomplete="off"><label>Emergency contact name</label><input id="hrpEmerName" placeholder="Full name" autocomplete="off"><label>Emergency contact phone</label><input id="hrpEmerPhone" placeholder="07…" autocomplete="off"><label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;margin-top:8px"><input type="checkbox" id="hrpRtw" style="margin-top:3px"><span>I confirm I have the right to work in the UK</span></label><div class="mod-btns"><button class="cc" data-click="closeHrPortal">Cancel</button><button class="ss" data-click="submitHrPortal">Submit checklist</button></div></div></div>
-<!-- Training / IT setup (shared checklist modal) -->
-<div class="mo" id="chk"><div class="mod"><h3 id="chkTitle">Training</h3><p style="font-size:12px;color:#605e5c;margin:0 0 12px;line-height:1.5" id="chkSub">Simulation only — mark each required module once you have read it.</p><div id="chkDone" style="display:none;font-size:13px;color:#047857;margin-bottom:10px">Already submitted.</div><div id="chkItems"></div><div class="mod-btns"><button class="cc" data-click="closeChecklist">Cancel</button><button class="ss" data-click="submitChecklist">Mark complete</button></div></div></div>
-<!-- Files / SharePoint stub -->
-<div class="mo" id="fls"><div class="mod"><h3>Files</h3><p style="font-size:12px;color:#605e5c;margin:0 0 12px;line-height:1.5">In-sim folder — saving here is the evidence your manager can see.</p><div id="flsDone" style="font-size:12px;color:#047857;margin-bottom:10px"></div><label>Folder</label><input id="flsFolder" placeholder="SharePoint/Audit/2026/Q1" autocomplete="off"><label>Filename</label><input id="flsName" placeholder="bank-rec-q1.pdf" autocomplete="off"><div class="mod-btns"><button class="cc" data-click="closeFiles">Cancel</button><button class="ss" data-click="submitFiles">Save</button></div></div></div>
 <!-- Attachment viewer -->
 <div class="mo" id="att"><div class="mod"><h3 id="attTitle">Attachment</h3><div id="attBody" style="font-size:13px;line-height:1.55;white-space:pre-wrap;color:#201f1e;max-height:360px;overflow:auto;margin:0 0 12px"></div><div class="mod-btns"><button class="ss" data-click="closeAtt">Close</button></div></div></div>
-<!-- CI status -->
-<div class="mo" id="cip"><div class="mod"><h3 id="ciTitle">CI status</h3><p id="ciSum" style="font-size:12px;color:#605e5c;margin:0 0 12px;line-height:1.5"></p><div id="ciRuns"></div><div class="mod-btns"><button class="ss" data-click="closeCiPanel">Close</button></div></div></div>
 <!-- End-of-day Modal -->
 <div class="mo" id="eod"><div class="eod-mod"><h2>End of Day</h2><div class="eod-sub" id="eodSub">Performance review</div><div class="eod-score"><div class="num" id="eodNum">0</div><div class="out">/ 100</div><span class="eod-grade" id="eodGrade" style="display:none"></span></div><div class="eod-level" id="eodLvl">In progress</div><div class="eod-meta" id="eodMeta"></div><section class="eod-coaching" id="eodCoaching" aria-label="Private feedback"></section><div class="eod-dims" id="eodDims"></div><div class="eod-bd" id="eodBd"></div><div class="eod-notes" id="eodNotes" style="display:none"><h4>Manager Notes</h4><ul id="eodNotesList"></ul></div><div class="eod-actions"><button class="sec" data-click="ceod">Close</button><button class="sec" data-click="bh">Try Another Role</button><button class="pri" id="eodNextDayBtn" data-click="startNextDay" style="display:none">Continue to Day 2 →</button></div></div></div>
 <!-- Loading Overlay -->
@@ -1314,10 +1303,25 @@ button{cursor:pointer}
 </div>
 </div>
 <div class="taskbar" id="taskbar">
-<button class="tb" type="button" data-click="openPage" data-arg="inbox">Inbox <span class="n" id="tmc"></span></button>
-<button class="tb" type="button" data-click="openPage" data-arg="tasks">Tasks</button>
-<button class="tb" data-click="openGuide" id="tbGuide" style="display:none;background:rgba(251,191,36,0.16);color:#fcd34d">📖 Guide</button>
-<div class="tbr"><span class="tbs" id="simClock" title="Simulation time · real time remaining" style="display:none;background:linear-gradient(180deg,#6366f1,#4f46e5)">09:00 · 2h 00m</span><button class="mtg-pill" id="mtgPill" data-click="openMeeting">Standup 11:00</button><button class="day-pill" id="dayPill" data-click="ed" title="Open end-of-day review" style="display:none">Day 1/5</button><span class="tbs" id="tbrep" title="Workplace conduct standing">✓ Good Standing</span><span class="tbs" id="tbsc">0 pts</span><button class="tb" data-click="bh" style="background:rgba(255,255,255,0.05);color:#cbd5e1">← Back to Roles</button><button class="tb" data-click="ed" style="background:rgba(220,38,38,0.2);color:#fca5a5">End Day</button></div>
+  <div class="shift">
+    <button class="day-pill" id="dayPill" data-click="ed" title="Open end-of-day review" style="display:none">Day 1/5</button>
+    <span id="tbsc">0 pts</span>
+    <span id="tbrep" title="Workplace conduct standing">Good Standing</span>
+    <button id="tbGuide" data-click="openGuide" style="display:none">Guide</button>
+    <button class="mtg-pill" id="mtgPill" data-click="openMeeting">Standup 11:00</button>
+  </div>
+  <div class="pinned">
+    <button id="startKey" title="Start" aria-label="Start" aria-expanded="false" aria-controls="startMenu"><span></span></button>
+    <button id="viewKey" title="Task view (Alt + `)" aria-label="Task view" aria-expanded="false" aria-controls="switcher"><span></span></button>
+    <nav id="running" aria-label="Taskbar apps"></nav>
+  </div>
+  <div class="tray">
+    <span id="tmc" hidden></span>
+    <span id="simClock" title="Simulation time · real time remaining"></span>
+    <button id="bell" title="Notification centre" aria-label="Notification centre" aria-controls="notifications" aria-expanded="false"></button>
+    <button data-click="ed" id="endShift">End Day</button>
+    <button id="showDesktop" aria-label="Show desktop" title="Show desktop"></button>
+  </div>
 </div>
 <script src="/desk/shell.js"></script>
 <script src="/desk/review.js"></script>

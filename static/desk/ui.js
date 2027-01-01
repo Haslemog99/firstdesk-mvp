@@ -158,34 +158,41 @@ export function control(spec) {
   return el('label', 'desk-field', spec.label, node);
 }
 
-// A native dialog traps focus and restores it to the calling control on Escape.
-export function dialog({heading, subtitle, fields, submit, save, extras = []}) {
-  const modal = byId('deskDialog');
+export function actionForm({heading, subtitle, fields, submit, save, extras = []}, close) {
   const caption = el('h2', '', heading);
-  caption.id = 'formTitle';
   const error = el('div', 'desk-error');
   error.setAttribute('role', 'alert');
   const confirm = el('button', 'primary', submit);
   confirm.type = 'submit';
-  const actions = el('footer', 'desk-actions', ...extras,
-    button('Cancel', () => modal.close()), confirm);
+  // Enter in a text input activates the first submit button in document order.
+  const actions = el('footer', 'desk-actions', button('Cancel', close), confirm, ...extras);
   const form = el('form', '', caption, subtitle && el('p', 'desk-subtle', subtitle),
     fields.map(control), error, actions);
   form.onsubmit = async event => {
     event.preventDefault();
     if (confirm.disabled) return;
-    confirm.disabled = true;
+    for (const node of actions.children) node.disabled = true;
     error.textContent = '';
     try {
-      await save(Object.fromEntries(new FormData(form)));
-      if (modal.contains(form)) modal.close();
+      await save(Object.fromEntries(new FormData(form)), event.submitter);
+      close();
     } catch (problem) {
       error.textContent = problem.message;
       error.scrollIntoView({block: 'nearest'});
     } finally {
-      confirm.disabled = false;
+      for (const node of actions.children) node.disabled = false;
     }
   };
+  return form;
+}
+
+// A native dialog traps focus and restores it to the calling control on Escape.
+export function dialog(spec) {
+  const modal = byId('deskDialog');
+  const form = actionForm(spec, () => {
+    if (modal.contains(form)) modal.close();
+  });
+  form.querySelector('h2').id = 'formTitle';
   modal.replaceChildren(form);
   modal.showModal();
   return form;

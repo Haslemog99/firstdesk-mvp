@@ -1,38 +1,51 @@
-let _genericToolsCache={};
-async function openGenericTool(toolId){
-  try{
-    const r=await fetch(A+'/api/tool/'+encodeURIComponent(toolId));const d=await r.json();
-    if(!d.tool){toast('Tool not found','error');return}
-    const t=d.tool;_genericToolsCache[toolId]=t;
-    document.getElementById('gtTitle').textContent=t.name;
-    document.getElementById('gtName').textContent=t.name;
-    document.getElementById('gtType').textContent=t.tool_type;
-    const w=document.getElementById('w-genTool');w.classList.add('active');fw('genTool');
-    renderGenericTool(t);
-  }catch(e){toast('Could not open tool','error');console.error(e)}
+function toolFrame(id) {
+  return desk.windows.frames.get('tool-' + id);
 }
-function _gtFlash(msg,kind){const b=document.getElementById('gtBody');const f=document.createElement('div');f.className='gt-flash '+(kind||'');f.textContent=msg;b.appendChild(f);setTimeout(()=>f.remove(),2200)}
-async function gtAction(toolId,action,params){
-  try{
-    const r=await fetch(A+'/api/tool/'+encodeURIComponent(toolId)+'/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,params})});
-    const d=await r.json();
-    if(!r.ok){_gtFlash(_errMsg(d)||'Could not save changes','err');return}
-    if(d&&d.tool){_genericToolsCache[toolId]=d.tool;renderGenericTool(d.tool)}
-    const res=(d&&d.result)||{};
-    const pts=res.points_delta||0;
-    const msg=(res.message||'').slice(0,160)+(pts?` (${pts>0?'+':''}${pts}pts)`:'');
-    _gtFlash(msg||'Saved',pts>0?'ok':(pts<0?'err':''));
-    if(res.manager_feedback){toast('Manager flagged your edit — check Mail','error')}
-    if(pts!==0)uc();
-    li();
-    return d;
-  }catch(e){_gtFlash('Network error','err');console.error(e)}
+
+async function openGenericTool(toolId, frame) {
+  const {tool} = await api.get('/api/tool/' + encodeURIComponent(toolId));
+  if (!frame.element.isConnected) return;
+  if (!tool) throw new Error('Tool not found');
+  frame.body.innerHTML = '<div class="gt-shell"><div class="gt-toolbar"><span class="nm"></span>' +
+    '<span class="pill"></span><span class="prog"></span></div><div class="gt-body"></div></div>';
+  frame.body.querySelector('.nm').textContent = tool.name;
+  frame.body.querySelector('.pill').textContent = tool.tool_type;
+  renderGenericTool(tool);
 }
-function renderGenericTool(t){
-  const b=document.getElementById('gtBody');
+
+function _gtFlash(frame, message, kind = '') {
+  const flash = document.createElement('div');
+  flash.className = 'gt-flash ' + kind;
+  flash.textContent = message;
+  frame.body.append(flash);
+  setTimeout(() => flash.remove(), 2200);
+}
+
+async function gtAction(toolId, action, params) {
+  const frame = toolFrame(toolId);
+  if (!frame) return;
+  const data = await api.post('/api/tool/' + encodeURIComponent(toolId) + '/action', {action, params})
+    .catch(() => null);
+  if (!data || !frame.element.isConnected) return;
+  if (data.tool) renderGenericTool(data.tool);
+  const result = data.result || {};
+  const points = result.points_delta || 0;
+  const delta = points ? ' (' + (points > 0 ? '+' : '') + points + 'pts)' : '';
+  _gtFlash(frame, (result.message || 'Saved').slice(0, 160) + delta, points < 0 ? 'err' : 'ok');
+  if (result.manager_feedback) toast('Manager flagged your edit — check Mail', 'error');
+  if (points) uc();
+  li();
+  return data;
+}
+
+function renderGenericTool(t) {
+  const frame = toolFrame(t.tool_id);
+  if (!frame) return;
+  frame.tool = t;
+  const b = frame.body.querySelector('.gt-body');
   const p=t.tool_type;
   const prog=_progressFromData(t);
-  document.getElementById('gtProg').textContent=prog.total?`${prog.done}/${prog.total} resolved`:'';
+  frame.body.querySelector('.prog').textContent=prog.total?`${prog.done}/${prog.total} resolved`:'';
   if(p==='table')return renderTable(t,b);
   if(p==='sql')return renderSQL(t,b);
   if(p==='kanban')return renderKanban(t,b);
@@ -70,7 +83,7 @@ function renderTable(t,b){
   });
   html+='</tbody></table></div>';
   if(ec.length){const open=ec.filter(c=>!c.done);html+='<div class="gt-section"><h4>Open corrections</h4>'+
-    (open.length?open.map(c=>`<div style="font-size:11px;color:#52525b;margin-bottom:3px">• Row ${c.row+1}, ${esc(c.column)} — <i>${esc(c.label||'')}</i></div>`).join(''):'<div class="gt-empty">All corrections applied. Nice work.</div>')+'</div>'}
+    (open.length?open.map(c=>`<div style="font-size:11px;color:#52525b;margin-bottom:3px">• Row ${Number(c.row)+1}, ${esc(c.column)} — <i>${esc(c.label||'')}</i></div>`).join(''):'<div class="gt-empty">All corrections applied. Nice work.</div>')+'</div>'}
   b.innerHTML=html;
 }
 window.tgTableUpd=function(toolId,inp){
@@ -83,16 +96,17 @@ function renderSQL(t,b){
   const sch=(d.schema||[]).map(tab=>`<div class="t">${esc(tab.name)}</div>`+(tab.columns||[]).map(c=>`<div class="c">${esc(c.name)} <span style="color:#999">${esc(c.type)}</span></div>`).join('')).join('');
   const ch=(d.challenges||[]).map(c=>`<div class="ch ${c.done?'done':''}">${esc(c.prompt)}${c.hint?` <span style="color:#999">— ${esc(c.hint)}</span>`:''} <b>(${esc(c.points)}pts)</b></div>`).join('');
   b.innerHTML=`<div class="gt-sql"><div class="schema"><div style="font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:0.06em;color:#52525b;margin-bottom:6px">${esc(d.engine||'sql')}</div>${sch||'<div style="color:#999">no schema</div>'}</div>
-  <div class="editor"><textarea id="gtSqlIn" placeholder="SELECT * FROM ...">${esc(((t.data||{}).last_query)||'')}</textarea>
+  <div class="editor"><textarea data-field="gtSqlIn" aria-label="Query" placeholder="SELECT * FROM ...">${esc(((t.data||{}).last_query)||'')}</textarea>
   <div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" data-click="tgSqlRun" data-arg="${esc(t.tool_id)}">Run query</button><span style="font-size:10px;color:#71717A">Read-only sandbox</span></div>
   ${ch?`<div class="gt-section"><h4>Challenges</h4>${ch}</div>`:''}
-  <div class="out" id="gtSqlOut">-- query output appears here --</div></div></div>`;
+  <div class="out" data-field="gtSqlOut" aria-label="Query output">-- query output appears here --</div></div></div>`;
 }
 window.tgSqlRun=async function(toolId){
-  const q=(document.getElementById('gtSqlIn')||{}).value||'';
-  const out=document.getElementById('gtSqlOut');if(out)out.textContent='running...';
+  const q=(toolFrame(toolId)?.body.querySelector('[data-field=gtSqlIn]')||{}).value||'';
+  const out=toolFrame(toolId)?.body.querySelector('[data-field=gtSqlOut]');if(out)out.textContent='running...';
   const d=await gtAction(toolId,'run_query',{query:q});
-  if(out&&d&&d.result)out.textContent=d.result.message||'(no output)';
+  const output = toolFrame(toolId)?.body.querySelector('[data-field=gtSqlOut]');
+  if (output) output.textContent = d?.result?.message || 'No output';
 }
 function _kbColKind(name){const n=String(name||'').toLowerCase().replace(/[^a-z]/g,'');if(n.includes('backlog')||n.includes('triage')||n.includes('intake'))return'backlog';if(n.includes('todo')||n==='open'||n.includes('next')||n.includes('selected')||n.includes('queued'))return'todo';if(n.includes('progress')||n.includes('doing')||n.includes('active')||n.includes('wip'))return'inprogress';if(n.includes('review')||n.includes('qa')||n.includes('test')||n.includes('approval')||n.includes('blocked'))return'review';if(n.includes('done')||n.includes('closed')||n.includes('complete')||n.includes('shipped')||n.includes('live'))return'done';return'backlog'}
 function _kbKey(id,i){const s=String(id||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^[A-Z]+-?\d+$/.test(s))return s.replace(/^([A-Z]+)/,'$1-');return 'CARD-'+String(i+1).padStart(3,'0')}
@@ -144,17 +158,17 @@ function renderEditor(t,b){
   const d=t.data||{};const files=d.files||[];const cur=files.find(f=>f.name===t._activeFile)||files[0];
   if(!cur){b.innerHTML='<div class="gt-empty">No files</div>';return}
   const fileList=files.map(f=>`<div role="button" tabindex="0" class="f ${cur===f?'on':''}" data-click="tgEditorPick" data-arg="${esc(t.tool_id)}" data-item="${esc(f.name)}">${esc(f.name)}${f.readonly?' 🔒':''}</div>`).join('');
-  b.innerHTML=`<div class="gt-editor"><div class="files">${fileList}</div><div class="pane">${d.instructions?`<div class="ins">${esc(d.instructions)}</div>`:''}<textarea id="gtEdTa" ${cur.readonly?'readonly':''}>${esc(cur.content||'')}</textarea><div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" data-click="tgEditorSubmit" data-arg="${esc(t.tool_id)}" data-item="${esc(cur.name)}" ${d.solved?'disabled':''}>${d.solved?'Submitted ✓':'Submit for review'}</button><span style="font-size:10px;color:#71717A">Language: ${esc(d.language||'plain')}</span></div></div></div>`;
+  b.innerHTML=`<div class="gt-editor"><div class="files">${fileList}</div><div class="pane">${d.instructions?`<div class="ins">${esc(d.instructions)}</div>`:''}<textarea data-field="gtEdTa" aria-label="Source code" ${cur.readonly?'readonly':''}>${esc(cur.content||'')}</textarea><div style="display:flex;gap:6px;align-items:center"><button class="gt-btn pri" data-click="tgEditorSubmit" data-arg="${esc(t.tool_id)}" data-item="${esc(cur.name)}" ${d.solved?'disabled':''}>${d.solved?'Submitted ✓':'Submit for review'}</button><span style="font-size:10px;color:#71717A">Language: ${esc(d.language||'plain')}</span></div></div></div>`;
 }
-window.tgEditorPick=function(toolId,name){const t=_genericToolsCache[toolId];if(t){t._activeFile=name;renderGenericTool(t)}}
-window.tgEditorSubmit=function(toolId,fname){const ta=document.getElementById('gtEdTa');const c=ta?ta.value:'';gtAction(toolId,'submit_code',{file:fname,content:c})}
+window.tgEditorPick=function(toolId,name){const t=toolFrame(toolId)?.tool;if(t){t._activeFile=name;renderGenericTool(t)}}
+window.tgEditorSubmit=function(toolId,fname){const ta=toolFrame(toolId)?.body.querySelector('[data-field=gtEdTa]');const c=ta?ta.value:'';gtAction(toolId,'submit_code',{file:fname,content:c})}
 function renderTerminal(t,b){
   const d=t.data||{};
   const sb=(d.scrollback||[]).map(e=>esc(e.output||'')).join('\n');
-  b.innerHTML=`<div class="gt-term">${d.challenge?`<div class="ch">Challenge: ${esc(d.challenge)}</div>`:''}<div class="scrl" id="gtTermSc">${sb||'(no commands run yet)'}</div><div class="input-row"><span>$</span><input id="gtTermIn" placeholder="${esc(d.shell||'bash')} command..." data-keydown="tgTermRun" data-arg="${esc(t.tool_id)}"></div></div>`;
-  const sc=document.getElementById('gtTermSc');if(sc)sc.scrollTop=sc.scrollHeight;
+  b.innerHTML=`<div class="gt-term">${d.challenge?`<div class="ch">Challenge: ${esc(d.challenge)}</div>`:''}<div class="scrl" data-field="gtTermSc" aria-label="Output">${sb||'(no commands run yet)'}</div><div class="input-row"><span>$</span><input data-field="gtTermIn" aria-label="Command" placeholder="${esc(d.shell||'bash')} command..." data-keydown="tgTermRun" data-arg="${esc(t.tool_id)}"></div></div>`;
+  const sc=b.querySelector('[data-field=gtTermSc]');if(sc)sc.scrollTop=sc.scrollHeight;
 }
-window.tgTermRun=async function(toolId){const inp=document.getElementById('gtTermIn');const c=(inp&&inp.value||'').trim();if(!c)return;if(inp)inp.value='';await gtAction(toolId,'run_command',{command:c})}
+window.tgTermRun=async function(toolId){const inp=toolFrame(toolId)?.body.querySelector('[data-field=gtTermIn]');const c=(inp&&inp.value||'').trim();if(!c)return;if(inp)inp.value='';await gtAction(toolId,'run_command',{command:c})}
 function renderCRM(t,b){
   const d=t.data||{};const stages=d.stages||[];const contacts=d.contacts||[];
   const stalled=d.stalled_threshold_days||14;
@@ -162,7 +176,7 @@ function renderCRM(t,b){
   contacts.forEach(c=>{
     const isStalled=(c.last_contact_days||0)>stalled;
     const expectedMet=c.expected_stage&&c.stage===c.expected_stage;
-    html+=`<div class="c ${isStalled?'stalled':''} ${expectedMet?'expected-met':''}"><div><div class="nm">${esc(c.name||'')}</div><div class="co">${esc(c.company||'')} · last touched ${c.last_contact_days||0}d ago${c.value?' · £'+(+c.value).toLocaleString():''}</div></div><div class="stage"><select data-change="tgCrmAdv" data-arg="${esc(t.tool_id)}" data-item="${esc(c.id)}">${stages.map(s=>`<option value="${esc(s)}" ${s===c.stage?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div style="font-size:10px;color:#71717A">${esc(c.owner||'')}</div></div>`;
+    html+=`<div class="c ${isStalled?'stalled':''} ${expectedMet?'expected-met':''}"><div><div class="nm">${esc(c.name||'')}</div><div class="co">${esc(c.company||'')} · last touched ${esc(c.last_contact_days||0)}d ago${c.value?' · £'+(+c.value).toLocaleString():''}</div></div><div class="stage"><select data-change="tgCrmAdv" data-arg="${esc(t.tool_id)}" data-item="${esc(c.id)}">${stages.map(s=>`<option value="${esc(s)}" ${s===c.stage?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div style="font-size:10px;color:#71717A">${esc(c.owner||'')}</div></div>`;
   });
   if(!contacts.length)html+='<div class="gt-empty">No contacts</div>';
   html+='</div>';b.innerHTML=html;
