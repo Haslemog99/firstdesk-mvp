@@ -105,16 +105,33 @@ def rsvp(w, row, response, message):
     w.emit("calendar.responded", row, response=response)
 
 
+def invitees(w, row):
+    return [name for name in colleagues(w, row) if name != w.name("you")]
+
+
+def minutes_since_midnight(time):
+    hour, minute = map(int, time.split(":"))
+    return hour * 60 + minute
+
+
 @operation("calendar", "create", "New invite", (), Input("title", "Subject"),
-           choice("guest", "Attendee", colleagues), Input("start", "Start", "time"),
+           choice("guest", "Attendee", invitees), Input("start", "Start", "time"),
            memo("agenda", "Agenda"))
 def invite(w, row, title, guest, start, agenda):
     role = role_for(w, guest)
     require("09:00" <= start <= "16:30", "Choose a working-hours slot.")
+    proposed = minutes_since_midnight(start)
     for existing in w.rows("calendar"):
         fields = existing["fields"]
-        if existing["day"] == w.day and fields.get("start") == start and existing["status"] != "Declined":
-            require(guest not in fields.get("attendees", ()), "That attendee is already booked.")
+        if existing["day"] != w.day or existing["status"] == "Declined":
+            continue
+        if not re.fullmatch(r"\d\d:\d\d", fields.get("start", "")):
+            continue
+        booked = minutes_since_midnight(fields["start"])
+        duration = int(fields.get("duration", "30 min").split()[0])
+        if booked < proposed + 30 and proposed < booked + duration:
+            require(not {w.name("you"), guest}.intersection(fields.get("attendees", ())),
+                    f"That time overlaps {existing['title']}. Choose another slot.")
     new = w.add("calendar", identifier("CAL"), title, "Sent", start=start, agenda=agenda,
                 attendees=[w.name("you"), guest], duration="30 min", availability="Busy")
     w.later(15, "calendar.reply", new, actor=role)
