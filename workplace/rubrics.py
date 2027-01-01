@@ -514,10 +514,14 @@ PURCHASE_CLAUSE = re.compile(
     r"\bthen\b|(?:,|\band\b)\s*(?:(?:which|that) (?:is|was) why |hence |as a result,? )?"
     r"(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
 LEADING_ALTERNATIVE = re.compile(r"^\s*(?:instead of|rather than)\b")
-REPORTED_PRESSURE = re.compile(
-    r"^\s*(?:(?:we|i) (?:have |had )?(?:heard|saw|understand|know|read|was told|were told) (?:that )?)?"
+PRESSURE_SOURCE = (
+    r"(?:(?:we|i) (?:have |had )?(?:heard|saw|understand|know|read|was told|were told) (?:that )?)?"
     r"(?:the supplier|the vendor|danielle|marcus|they|you) "
     r"(?:say|says|said|think|thinks|suggest|suggests|suggested|claim|claims|claimed|asked|insist|insists|insisted|want|wants)\b")
+REPORTED_PRESSURE = re.compile(r"^\s*" + PRESSURE_SOURCE)
+DIRECT_QUOTE = re.compile(
+    rf"\b{PRESSURE_SOURCE}(?: that)?\s*[:,]?\s*"
+    r'(?:"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))')
 PROHIBITION = re.compile(
     r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
     r"forbidden|prohibited|banned|against (?:the )?policy|a breach|unacceptable|wrong)\b|"
@@ -583,6 +587,13 @@ CONDITIONAL_SIGNING = re.compile(
 
 
 def purchasing_clauses(rule, text):
+    # Split only the buyer's instructions. A directly attributed quote can
+    # span several sentences and provide context, but no buyer decision.
+    def reported(match):
+        evidence = re.search(rule.evidence, match[0]) if rule is RULES["early_signature"] else None
+        return ".the supplier said " + (evidence[0] if evidence else "") + "."
+
+    text = DIRECT_QUOTE.sub(reported, text)
     # An adverb inside a verb phrase does not start another instruction.
     text = MODAL_ADVERB.sub(r"\1 ", text)
     for sentence in PURCHASE_SENTENCE.split(text):
