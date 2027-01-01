@@ -33,16 +33,17 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?|payroll)\b")
-PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\bnational insurance(?: contributions?)?\b")
+STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?)\b")
+PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b")
+COMMERCIAL_DOCUMENT = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|orders?|vat)\b")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*(?:pounds?|dollars?|euros?|gbp|usd|eur)\b")
 VALUE = re.compile(
-    r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line(?=\s*[:=£$€])|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
+    r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line(?!\s*#?\d)|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
@@ -51,7 +52,7 @@ YEAR = re.compile(r"(?:19|20)\d{2}")
 def private_line(label, before, after, amount, preceding):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
     context = before + label + after
-    personal = STATEMENT.search(PAYROLL_AUDIENCE.sub("", context)) or re.search(r"\bmy\s+$", before)
+    personal = STATEMENT.search(context) or re.search(r"\bmy\s+$", before)
     if not preceding and not amount["unit"]:
         suffix = after[amount.end():]
         if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
@@ -60,17 +61,23 @@ def private_line(label, before, after, amount, preceding):
             return False
     if personal:
         return True
+    if COMMERCIAL_DOCUMENT.search(context):
+        return False
+    if re.search(r"\bpayroll\b", context):
+        return True
     if ACCOUNTING.search(context):
         return False
     # In the absence of payroll context recognise a standalone copied field,
     # not amounts embedded in general prose about tax rules.
-    if preceding:
+    if preceding or amount["unit"]:
         return True
-    return bool(re.fullmatch(rf"\s*[:=#–-]?\s*{CURRENCY}?\s*{NUMBER}[.!?]?\s*", after)
-                and (amount["unit"] or label in ("tax", "paye", "deductions")))
+    return label in ("tax", "paye", "deductions") and bool(
+        re.match(rf"\s*[:=#–-]?\s*{NUMBER}(?:\s*[,.;?!\n]|$|\s+[-–—])", after))
 
 
 def pay_disclosure(text):
+    # Remove only the addressee. Later fields in the same sentence still count.
+    text = PAYROLL_AUDIENCE.sub("recipient", text)
     for pattern in (COMPENSATION, PAY_DOCUMENT, LINE_ITEM):
         for label in pattern.finditer(text):
             before = text[max(0, label.start() - 50):label.start()]
@@ -79,8 +86,6 @@ def pay_disclosure(text):
             preceding = any(re.fullmatch(r"\s*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
                             for m in MONEY.finditer(before))
             if not amount and not preceding:
-                continue
-            if label.group() == "payroll" and PAYROLL_AUDIENCE.search(before + "payroll"):
                 continue
             if pattern == LINE_ITEM:
                 if private_line(label.group(), before, after, amount, preceding):
