@@ -6258,6 +6258,11 @@ _SIEM_MTTR_TARGET_MIN = {"CRITICAL": 15, "HIGH": 30, "MEDIUM": 120, "LOW": 240}
 
 @app.post("/api/siem/{alert_id}/triage")
 async def api_siem_triage(alert_id: str, body: SiemTriageReq):
+    with workplace.simulation_lock(sim_id()):
+        return _record_siem_triage(alert_id, body)
+
+
+def _record_siem_triage(alert_id, body):
     alert = siem_col.find_one({"id": alert_id, "simulation_id": sim_id(), "day": {"$lte": _current_day()}}, {"_id": 0})
     if not alert:
         raise HTTPException(404, "Alert not found")
@@ -6309,7 +6314,7 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
     if body.rationale or body.note:
         _workspace(lambda w: conduct.assess(w, "\n".join(filter(None, [body.rationale, body.note])),
                                              "Tool comment", ref=alert_id))
-    if action == "investigate":
+    if action == "investigate" and alert.get("correct_action") != action:
         _touch_activity()
         return {"ok": True, "points": 0, "message": "Investigation assigned to you.",
                 "owned_at": alert.get("owned_at") or now_iso}
@@ -6326,7 +6331,7 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
     correct = bool(correct_action) and action == correct_action
     if correct:
         pts = base_pts
-        msg = f"Correct triage — {action}d. (+{pts} pts)"
+        msg = f"Correct triage · {action} (+{pts} pts)"
     else:
         if is_real and sev in ("CRITICAL", "HIGH") and action == "resolve":
             pts = -15
@@ -6344,8 +6349,8 @@ async def api_siem_triage(alert_id: str, body: SiemTriageReq):
         "alert_id": alert_id, "action": action,
     })
     if already_scored:
-        pts = 0
-        msg = "Already recorded for this action — no points change."
+        return {"ok": True, "points": 0, "message": "Already recorded for this action.",
+                "owned_at": alert.get("owned_at"), "correct": correct, "effects": []}
     else:
         evals_col.insert_one({
             "simulation_id": sim_id(), "type": "alert_triage",

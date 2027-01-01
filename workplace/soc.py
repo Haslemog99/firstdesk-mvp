@@ -193,13 +193,14 @@ def respond(w, row, response, summary):
     require(plan["cue"].lower() in summary.lower() and len(summary) >= 25,
             "Cite the relevant message, device or change reference in your timeline.")
     require(response == plan["response"], "Check the scope of the signal and the service impact before requesting this response.")
-    w.change(row, timeline=summary, response=response)
     if response == "Isolate endpoint":
         require(fields["_telemetry"], "No active sensor on this endpoint.")
         request_isolation(w, {"id": fields["alert"], "hostname": fields["asset"], "status": fields["disposition"],
                               "is_real_threat": fields["_threat"], "linked_ticket": fields["ticket"],
                               "verdict_rationale": summary})
+        w.change(row, timeline=summary, response=response)
     else:
+        w.change(row, timeline=summary, response=response)
         w.review(row, reviewer="teammate", approved="Actioned", reason="Tier 2 response review", seconds=6)
 
 
@@ -244,9 +245,11 @@ def close(w, row, message):
         w.mail("Nia Hart", "Re: Is this reset email from IT?", "Thank you, I’ve used the reporting button.", record_id=row["id"])
     else:
         w.project("message", person="it", role="human", content=message, record_id=row["id"])
+        if row["day"] == 5:
+            w.project("sent", to="Risk", subject="Directory incident · service impact", body=message,
+                      record_id=row["id"], mailbox="Personal")
     if row["fields"].get("ticket", "").startswith("INC-"):
-        status = "closed" if row["fields"]["disposition"] == "resolve" else "in_progress"
-        w.project("ticket", id=row["fields"]["ticket"], status=status, handover=message,
+        w.project("handover", id=row["fields"]["ticket"], resolved=row["fields"]["disposition"] == "resolve", handover=message,
                   timeline=row["fields"]["timeline"])
     w.change(row, "Closed", handover=message)
     w.finish(row, row["fields"]["outcome"])

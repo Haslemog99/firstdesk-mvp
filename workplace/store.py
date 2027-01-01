@@ -158,6 +158,15 @@ class Store:
             )
         elif kind == "invoice":
             self.db["invoices"].update_one({**scope, "id": data["id"]}, {"$set": data})
+        elif kind == "handover":
+            # Recovery may already have resolved this incident before the case closes.
+            tickets = self.db["jira_tickets"]
+            query = {**scope, "id": data["id"]}
+            tickets.update_one(query, {"$set": {"handover": data["handover"], "timeline": data["timeline"]}})
+            if data["resolved"]:
+                tickets.update_one(query, {"$set": {"status": "closed"}})
+            else:
+                tickets.update_one({**query, "status": "open"}, {"$set": {"status": "in_progress"}})
         elif kind == "ticket":
             self.db["jira_tickets"].update_one(
                 {**scope, "id": data["id"]},
@@ -172,8 +181,11 @@ class Store:
             audit.deliver(self.db["grc_controls"], scope, item, insert)
         elif kind == "containment":
             if data["status"] == "Isolated":
+                alert = self.db["siem_alerts"].find_one({**scope, "id": data["alert_id"]}, {"related_alerts": 1})
+                related = [data["alert_id"], *((alert or {}).get("related_alerts") or [])]
                 self.db["siem_alerts"].update_many(
                     {**scope, "hostname": data["host"], "edr_telemetry.process_tree.0": {"$exists": True},
+                     "id": {"$in": related}, "day": {"$lte": item["day"]},
                      "edr_telemetry.host_status": {"$ne": "contained"}},
                     {"$set": {"edr_telemetry.host_status": "contained", "edr_telemetry.contained_at": item["at"]}},
                 )

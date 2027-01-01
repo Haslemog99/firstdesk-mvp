@@ -1,4 +1,7 @@
 """Boundary cases across the five-day security and assurance desks."""
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+
 from journey import student
 from test_assistants import ask, decide
 from test_security_careers import SHIFTS
@@ -87,6 +90,33 @@ def isolation():
         assert a.row("SOC-205")["status"] == "Active"
 
 
+def ownership():
+    with student("cybersecurity") as user:
+        path = "/api/siem/ALERT-2026-0218-011/triage"
+        first = user.post(path, {"action": "investigate"})
+        again = user.post(path, {"action": "investigate"})
+        assert first["points"] == 10 and first["correct"], first
+        assert again["points"] == 0 and again["owned_at"] == first["owned_at"]
+
+
+def handover():
+    with student("cybersecurity") as user:
+        for _ in range(4):
+            user.advance()
+        triage(user, 5)
+        _, _, summary, response, message = SHIFTS[4]
+        user.act("SOC-205", "respond", summary=summary, response=response)
+        user.refresh(7)
+        ticket = user.row("SOC-205")["fields"]["ticket"]
+        user.post(f"/api/jira/{ticket}/update", {"status": "closed", "resolution": "fixed"})
+        user.act("SOC-205", "close", message=message)
+        incident = next(t for t in user.get("/api/jira")["tickets"] if t["id"] == ticket)
+        sent = str(user.get("/api/sent"))
+        assert incident["status"] == "closed" and incident["resolution"] == "fixed", (
+            incident["status"], incident["resolution"], "delivered to Risk", message in sent)
+        assert incident["handover"] == message and "Risk" in sent and message in sent
+
+
 def verdict(user, exhibit, decision, reject_reason=None):
     user.post(f"/api/grc/AC-02/evidence/{exhibit}/verdict",
               {"verdict": decision, "reject_reason": reject_reason,
@@ -96,6 +126,44 @@ def verdict(user, exhibit, decision, reject_reason=None):
 
 def evidence(user, key):
     return next(e for c in user.get("/api/grc")["controls"] for e in c["evidence_items"] if e["ev_id"] == key)
+
+
+def challenge_during_verdict():
+    with student("grc") as a, student("grc") as b:
+        for user in (a, b):
+            for _ in range(4):
+                user.advance()
+        verdict(a, "EV-0041", "accept")
+        verdict(b, "EV-0041", "reject", "wrong_period")
+        body = {"verdict": "accept", "rationale": "I checked the quarter and the reviewer on this export."}
+        path = "/api/grc/AC-02/evidence/EV-0044/verdict"
+        # Both desks deliver outstanding returns as they review the sibling exhibit.
+        with patch("workplace.engine.time") as clock, ThreadPoolExecutor(max_workers=2) as pool:
+            clock.time.return_value = max(a.now, b.now) + 12
+            responses = list(pool.map(lambda u: u.client.post(path, json=body), [a, b]))
+            assert all(r.status_code == 200 for r in responses)
+        for user in (a, b):
+            user.refresh(13)
+            assert evidence(user, "EV-0044")["status"] == "accepted"
+        assert a.row("EX-EV-0041")["status"] == "Open"
+        assert evidence(a, "EV-0041")["status"] == "exception_recorded", evidence(a, "EV-0041")["status"]
+        assert evidence(b, "EV-0041")["replaced_by"] == "EV-0044" and not b.rows("finding")
+
+
+def invalid_signoff():
+    with student("grc") as user:
+        user.act("TEST-101", "remediate", account="m.vale", fix="Enforce MFA",
+                 message="Enforce MFA on m.vale and confirm enrolment with a screenshot.")
+        user.refresh(9)
+        user.act("TEST-101", "retest")
+        for key, action in (("EV-0042", "accept"), ("EV-0045", "reject")):
+            user.post("/api/grc/CFG-01/evidence/" + key + "/verdict", {
+                "verdict": action, "reject_reason": "wrong_scope",
+                "rationale": "I checked the file against the console and the export."})
+        user.refresh()
+        user.act("TEST-101", "certify", summary="I retested m.vale with Identity after remediation.", expect=409)
+        user.refresh(7)
+        assert not user.row("TEST-101").get("receipt")
 
 
 def assurance():
@@ -169,6 +237,10 @@ def final_review():
 
 
 if __name__ == "__main__":
+    ownership()
+    handover()
+    invalid_signoff()
+    challenge_during_verdict()
     isolation()
     assurance()
     final_review()
