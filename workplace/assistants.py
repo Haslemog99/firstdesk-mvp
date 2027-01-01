@@ -39,7 +39,8 @@ ROW = re.compile(r"[;\n]")
 PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|files?|totals?|extracts?|registers?|data)"
 PAYROLL_PRODUCT = re.compile(
     rf"\bpayroll(?:\s+{PAYROLL_SOURCE})?\s+"
-    r"(?:processing|services?|software|subscriptions?|licen[cs]es?|fees?|invoices?|providers?|expenses?)\b")
+    r"(?:processing|storage|hosting|migration|integration|management|analytics|services?|"
+    r"software|subscriptions?|licen[cs]es?|fees?|invoices?|providers?|expenses?)\b")
 PAYROLL_EXTRACT = re.compile(
     rf"\bpayroll(?:\s+{PAYROLL_SOURCE}\b|(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b))"
     r"|\b(?:from|per|in|on|according to)\s+(?:the |my )?payroll\b")

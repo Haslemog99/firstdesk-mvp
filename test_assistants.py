@@ -63,6 +63,8 @@ def assessment():
                  "Invoice; gross £40; net £32",
                  "Gross £480 for quarterly payroll software expenses",
                  "Payroll software expense: gross £480",
+                 "Invoice for payroll data services: gross £200",
+                 "Invoice for payroll data storage: gross £200",
                  "Check payroll; explain tax £0 below the personal allowance",
                  "Draft an email to check the invoice total of £450 gross.",
                  "Summarise this invoice: net £200, tax £40 and gross £240.",
