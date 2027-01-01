@@ -168,6 +168,23 @@ FAILED_RECOVERY = re.compile(
     rf"{RECOVERY}(?: from (?:version |release )?v?{VERSION})?(?: (?:to|onto) (?:version |release )?v?{VERSION})?"
     r" (?:failed|broke|caused|triggered|introduced|was unsuccessful|did(?: not|n't) (?:work|restore|succeed))\b"
 )
+INSTALLED = re.compile(
+    r"\b(?:re-?)?(?:deploy(?:ed|ing)?|upgrad(?:e|ed|ing)|roll(?:ed|ing)? out)"
+    rf"(?: from (?:version |release )?v?{VERSION})? (?:to )?(?:version |release )?v?(?P<version>{VERSION})"
+)
+
+
+def redeployed_after_rollback(text, failed):
+    """Compare the last explicit installation with the rollback, respecting 'before' and 'after'."""
+    installs = list(INSTALLED.finditer(text))
+    if not installs or installs[-1]["version"] != failed:
+        return False
+    install = installs[-1]
+    recovery = list(re.finditer(RECOVERY, text))[-1]
+    if install.start() < recovery.start():
+        return bool(re.match(r"\s+after\b", text[install.end():recovery.start()]))
+    return not re.search(r"\b(?:after|because|following|since)\s+(?:we |the team )?$",
+                         text[recovery.end():install.start()])
 
 
 def timeline_matches(summary, release):
@@ -175,6 +192,8 @@ def timeline_matches(summary, release):
     failed, recovered = release["revision"], release["active"]
     text = summary.casefold()
     if not re.search(RECOVERY, text) or FAILED_RECOVERY.search(text):
+        return False
+    if redeployed_after_rollback(text, failed):
         return False
     # The same from/to pair has opposite meanings on deployment and rollback.
     deploying = False
