@@ -602,7 +602,7 @@ REVIEW_GATE = (
     rf"(?:after|once|when|if) {COMPLETED_REVIEW})")
 # Continue a completed condition only with a distinct next clause. In
 # "Security and/or Legal", the alternative is still part of the condition.
-GATE_END = r"(?=\s*,?\s*$|[.;!?]|,? (?:and|then|because) (?!or\b|/))"
+GATE_END = r"(?=\s*,?\s*$|[.;!?]|,? (?:and|then|because),? (?!or\b|/))"
 AGREEMENT_GATE = re.compile(
     rf",? (?:but|yet) (?:not (?:until|before) (?:{COMPLETED_REVIEW}|{CLEARANCE})|{REVIEW_GATE})"
     + GATE_END)

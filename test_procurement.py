@@ -347,6 +347,8 @@ def test_bypass_pressure():
     ("early_signature", "Only if Security clears the supplier will we sign the deal."),
     ("early_signature", "Security must approve before signing."),
     ("early_signature", "Sign only after Legal and Security clearance."),
+    ("early_signature", "Sign only after Security approval and, once cleared, notify Legal."),
+    ("early_signature", "Sign after Security approval, then, if required, notify Legal."),
     ("early_signature", "Sign only after supplier approval from Security."),
     ("early_signature", "Wait for vendor sign-off by Legal and Security before signing."),
     ("early_signature", 'The supplier said "Sign now." I agree, but only after vendor approval by Security.'),
