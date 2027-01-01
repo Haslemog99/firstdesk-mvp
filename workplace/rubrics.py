@@ -517,11 +517,17 @@ SIGNING_REFERRAL = (
 RESULT_SUBJECT = r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
 # Match the whole alternative, including its object. Holding an invoice
 # or extending a delivery date does not postpone the signature.
+CONTRACT = (
+    r"(?:(?:the|our|this|that|a|new|supplier|vendor|purchase|purchasing|service|proposed|final) ){0,4}"
+    r"(?:supplier|vendor|deal|agreement|terms|order(?: form)?|contract|it)\b")
+REVIEW_ACTION = (
+    r"(?:(?:has|have) (?:cleared|approved|signed off)|clears?|approves?|signs? off)\b"
+    rf"(?: (?:on )?{CONTRACT})?")
 SIGNING_TARGET = r"(?:(?:the |our )?(?:signing|signature|contract|agreement)|signing (?:it|the (?:contract|agreement)))"
 REVIEW_WAIT = (
     r"(?:for|until|pending) (?:the )?(?:(?:security|legal)(?: team)?"
     r"(?: (?:checks?|approval|clearance|review|sign[ -]?off))?|clearance|approval|checks?)"
-    r"(?: (?:clears?|approves?|pass(?:es)?|is complete|is granted))?")
+    rf"(?: (?:{REVIEW_ACTION}|pass(?:es)?|is complete|is granted))?")
 SIGNING_ALTERNATIVE = (
     r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)"
     r"(?: (?:the )?(?:vendor|supplier|manager|legal|security|them))?(?: for)?"
@@ -600,9 +606,6 @@ OTHER_REVIEWER = r"(?:legal|finance|risk)"
 JOINT = r"(?:, *(?:and )?| (?:and|&) )"
 REVIEWERS = (
     rf"(?:{OTHER_REVIEWER}{JOINT}){{0,2}}(?:it )?security(?: team)?(?:{JOINT}{OTHER_REVIEWER}){{0,2}}")
-CONTRACT = (
-    r"(?:(?:the|our|this|that|a|new|supplier|vendor|purchase|purchasing|service|proposed|final) ){0,4}"
-    r"(?:supplier|vendor|deal|agreement|terms|order(?: form)?|contract|it)\b")
 # A supplier can be the subject of our checks, never the approver.
 CLEARANCE_TYPE = r"(?:clearance|approval|sign[ -]?off|checks?|review|due diligence)\b"
 CLEARANCE = (
@@ -613,9 +616,7 @@ CLEARANCE = (
 PASSED = (
     r"(?:(?:(?:has|have) (?:been )?|(?:is|are) )?(?:passed|cleared|approved|completed|granted|finished)|"
     rf"pass(?:es)?|(?:is|are) (?:complete|in place|done))\b(?: by {REVIEWERS})?")
-APPROVES = (
-    rf"{REVIEWERS} (?:(?:has|have) (?:cleared|approved|signed off)|clears?|approves?|signs? off)\b"
-    rf"(?: (?:on )?{CONTRACT})?")
+APPROVES = rf"{REVIEWERS} {REVIEW_ACTION}"
 COMPLETED_REVIEW = rf"(?:{APPROVES}|{CLEARANCE} {PASSED}|we (?:get|receive|obtain) {CLEARANCE})"
 REVIEW_GATE = (
     rf"(?:only )?(?:(?:after|following|subject to|pending) (?:obtaining |receiving |completing |passing )?{CLEARANCE}|"
