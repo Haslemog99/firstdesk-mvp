@@ -171,6 +171,8 @@ def test_no_duplicate_story_or_unapproved_sprint_at_rollover():
         assert u.row("SP-18")["status"] == "Rejected"
         u.advance()
         assert "GR-73" not in u.row("SP-18")["fields"]["committed"]
+        assert "scoping call" not in str(u.get("/api/sent"))
+        assert u.row("SP-18")["fields"]["audience"] == "Sales and Customer Success"
         u.act("RISK-18", "move", **{**REPLAN, "target": "Growth 18"})
         u.advance()
         assert not any(u.row(k).get("receipt") for k in ("PRD-53", "SP-18", "RISK-18"))

@@ -70,8 +70,9 @@ def commit(w, row):
 
 @on("product.brief")
 def notify(w, row, data):
-    w.project("sent", to_name=data["audience"], subject=row["id"] + " · " + row["title"],
-              body=data["body"], record_id=row["id"])
+    if w.actor == "you":
+        w.project("sent", to_name=data["audience"], subject=row["id"] + " · " + row["title"],
+                  body=data["body"], record_id=row["id"])
     w.change(row, audience=data["audience"], bulletin=data["body"])
     w.chat("client", f"Received the update for {row['id']}. We'll use it in the next account call.", record_id=row["id"])
 
