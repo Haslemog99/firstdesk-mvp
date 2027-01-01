@@ -30,7 +30,8 @@ BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 # A readiness predicate describes the document. A participle before a noun
 # can instead qualify the measured outcome, as in "8% completed sign-ups".
 PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
-            r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before)\b))")
+            r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before|"
+            r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until)\b))")
 PERCENT = rf"\b\d+(?:\.\d+)?\s*(?:%|percent\b)(?!\s+(?:{PROGRESS}))"
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
 BOARD_FIGURE = re.compile(
