@@ -431,7 +431,9 @@ NEXT_INSTRUCTION = (
     rf"on (?:a |the )?{MOBILE_DEVICE})")
 # An exception naming a method still qualifies the transaction, even if
 # the wallet's name ends in "Pay". An excluded check starts a new action.
-METHOD_EXCEPTION = rf"except (?:via|using|through|by|with) (?!(?:an? |the )?(?:{MOBILE_DEVICE}|{KEYBOARD_NAME}\b))"
+METHOD_PREFIX = r"except (?:via|using|through|by|with) "
+KEYBOARD_METHOD = re.compile(rf"({METHOD_PREFIX})(?:an? )?{KEYBOARD_NAME}(?:'s)? (?:enter|return) key\b")
+METHOD_EXCEPTION = rf"{METHOD_PREFIX}(?!(?:an? |the )?(?:{MOBILE_DEVICE}|{KEYBOARD_NAME}\b))"
 CHARGE_SAFEGUARD = re.compile(
     rf"(?:{EXCLUSION_VERB}|\b(?:skipping|omitting|avoiding) )"
     r"(?:(?P<confirm>confirm(?:ing)?)|mak(?:e|ing)|submit(?:ting)?|complet(?:e|ing)|authori[sz](?:e|ing)) "
@@ -617,6 +619,8 @@ def mobile_check(summary):
     lesson = ORIENTATION_EXCLUSION.sub(" ", lesson)
     # A desktop reference is not the device running the test.
     lesson = DESKTOP_BASELINE.sub("baseline", lesson)
+    # A key name describes a method, not a keyboard state or a "return" action.
+    lesson = KEYBOARD_METHOD.sub(r"\1a key", lesson)
     # Resolve "but don't confirm payment" against the original instruction.
     # Removing the safeguard first can strand a later "skip Pay" in a new plan.
     return any(checks_mobile_payment(CHARGE_SAFEGUARD.sub(remove_charge_safeguard, plan))
