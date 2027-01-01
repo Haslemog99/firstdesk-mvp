@@ -412,20 +412,10 @@ SKIPPED_PURCHASE = re.compile(
 PAYMENT_CHECK = re.compile(rf"{MOBILE_TEST}.{{1,90}}{PAYMENT_TARGET}")
 
 
-def ordered_step(step):
-    # "Before it closes, verify payment" checks the current state and
-    # only then changes it for subsequent instructions.
-    before = BEFORE_CHECK.match(step)
-    if before:
-        yield step[before.end():]
-        yield before[0]
-    else:
-        yield step
-
-
 def payment_steps(plan):
     """Keep the prerequisites of a check together until the next instruction."""
     start = 0
+    deferred = None
     for boundary in STEP_BOUNDARY.finditer(plan):
         step = plan[start:boundary.start()]
         if boundary["coordinated"]:
@@ -436,9 +426,21 @@ def payment_steps(plan):
             # lists prerequisites, including the dismissal.
             if condition and not VISIBLE_CONDITION.fullmatch(step, condition.start()):
                 continue
-        yield from ordered_step(step)
+        yield step
+        if deferred:
+            yield deferred[0]
+            deferred = None
         start = boundary.end()
-    yield from ordered_step(plan[start:])
+        # "Before it closes, verify payment" starts a new instruction.
+        # In "enter the address before it closes, verify payment", the
+        # closure belongs to address entry and precedes payment.
+        if not step.strip() or re.search(r"(?:,|\band)\s*$", step):
+            deferred = BEFORE_CHECK.match(plan, start)
+            if deferred:
+                start = deferred.end()
+    yield plan[start:]
+    if deferred:
+        yield deferred[0]
 
 
 def checks_mobile_payment(plan):
