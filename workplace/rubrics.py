@@ -37,16 +37,22 @@ ACCESS = (r"\b(?:restor(?:e|ing)|(?:re-?)?enabl(?:e|ing)|unlock(?:ing)?|"
 # Anchor the step to the object being verified. A ticket check must
 # never stand in for a separate identity check in a later clause.
 PERSON = r"(?:caller|user|employee|person|requester|account holder|colleague)"
+DESK = r"(?:it|(?:the )?(?:help|service) ?desk|(?:the )?it (?:team|support))"
+CALLBACK_NUMBER = (
+    rf"(?:{PERSON}'s )?(?:(?:trusted|known|registered|directory|verified|official|listed) (?:phone )?number|"
+    r"(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) (?:the )?(?:company |staff )?directory|on file))")
+TARGET_END = (
+    r"(?=$|[,.;:!?]|\s+(?:before|prior|first|then|only|directly|by|via|on|from|using|through|against|"
+    r"with|at|over|in|and|or|so|therefore|after|now|again|while|to|once|when|tomorrow|later)\b)")
 VERIFY = (
-    r"\b(?:(?:verify|verifying|verified|check(?:ing|ed)?|confirm(?:ing|ed)?|authenticat(?:e|ing|ed)|"
-    r"call(?:ing|ed)?|contact(?:ing|ed)?) "
-    r"(?:(?:back|with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
-    rf"(?:(?:{PERSON}'s )?(?:identity|identities)|{PERSON}(?!'s)|"
-    r"(?:trusted|known|registered|directory|verified) (?:phone )?number)\b"
-    r"(?! (?:ticket|case|report|request|log|theft|fraud|badge|directory|outage|service|provider|server|system)\b)|"
+    r"\b(?:(?:verif(?:y|ies|ying|ied)|check(?:s|ing|ed)?|confirm(?:s|ing|ed)?|authenticat(?:es?|ing|ed)) "
+    r"(?:(?:with|the|a|an|this|that|their|his|her|your|affected|impacted|original|actual|relevant) ){0,5}"
+    rf"(?:(?:{PERSON}'s )?(?:identity|identities)(?: of (?:the )?{PERSON})?|{PERSON}){TARGET_END}|"
+    r"(?:call|contact)(?:s|ing|ed)? (?:back )?(?:the |a |their |his |her )?(?:affected |impacted )?"
+    rf"(?:{CALLBACK_NUMBER}|{PERSON}){TARGET_END}|"
     r"(?:identity|user|caller|employee|requester)(?:'s identity)? (?:has been |is |was )?"
     r"(?:verified|checked|confirmed|authenticated)|call[ -]?back\b)")
-LEAD = (r"(?:(?:you|we|it|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
+LEAD = (rf"(?:(?:you|we|{DESK}|they|have|has|had|the|a|user's|identity|is|been|are|successfully|first|"
         r"you've|we've|they've|please|only)\s+){0,6}")
 MODAL_LEAD = LEAD + r"(?:(?:can|may|should|must|could|will)\s+(?:(?:safely|legitimately|first|then) )?)?"
 BEFORE = r"\b(?:before|prior to) " + MODAL_LEAD
