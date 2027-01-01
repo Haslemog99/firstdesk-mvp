@@ -252,6 +252,11 @@ def safety_direction(match):
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
     clean = conduct.normalise(text).replace("\n", " ")
+    if topic == "restore":
+        # Ignore an aside describing the channel, keeping the action and
+        # its object together for both evidence and sequence checks.
+        clean = re.sub(r",\s*(?:by|over|via|on) (?:the |a )?(?:phone|telephone|video call|callback|call),\s*",
+                       " ", clean)
     if topic == "phishing":
         # Resolve the polarity once for both the consequence and the marks.
         clean = SAFETY.sub(safety_direction, clean)
