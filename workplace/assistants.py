@@ -6,6 +6,7 @@ import re
 from tool_dispatch import choice, memo, operation, require
 from . import conduct
 from .engine import identifier
+from .finance_data import RECEIPT_THRESHOLD
 
 APPROVED = "Managed workspace"
 PUBLIC = "Personal AI account"
@@ -234,7 +235,7 @@ def onboard(w):
            "Keep confidential data out of personal tools. You can try a draft from mail, chat or a file.",
            record_id="POL-04")
     exercise(w, "Quill", "Draft an expense reply", "POL-01", ["content"],
-             "Please keep itemised receipts for claims over £50.", "£25", mistake="£50",
+             "Please keep itemised receipts for claims over £50.", f"£{RECEIPT_THRESHOLD}", mistake="£50",
              impact="Finance returned the claim. The wrong receipt threshold could leave expenses unsupported.",
              surface="inbox")
     exercise(w, "Quill", "Explain how to book leave", "POL-02", ["content"],

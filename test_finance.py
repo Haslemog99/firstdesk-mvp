@@ -196,6 +196,56 @@ def test_accounting():
     accounting()
 
 
+def test_fractional_remittance_and_credit():
+    with student("accountant") as u:
+        u.advance()
+        # Use a second set of invoice values whose binary floats do not sum exactly.
+        db.workspaces.update_one({"_id": "sim_" + u.uid}, {"$set": {
+            "records.AR-5021.fields.amount_gbp": 0.10,
+            "records.AR-5024.fields.amount_gbp": 0.20,
+            "records.BANK-22.fields.amount_gbp": 0.30,
+            "records.INV-4821.fields.amount_gbp": 0.30,
+            "records.INV-4821.fields.purchase_order_gbp": 0.20,
+        }})
+        u.refresh()
+        u.act("BANK-22", "match", first="AR-5021", second="AR-5024")
+        assert u.row("BANK-22")["fields"]["allocated_gbp"] == 0.30
+        u.post("/api/invoice/INV-4821/resolve", {"resolved_amount": 0.201}, status=422)
+        u.act("INV-4821", "credit", credit=0.11, expect=409)
+        u.act("INV-4821", "credit", credit=0.10)
+        u.refresh(8)
+        assert u.row("INV-4821")["fields"]["balance_gbp"] == 0.20
+
+
+def test_finance_isolation_and_erasure():
+    with student("accountant") as other:
+        with student("accountant") as u:
+            scope = {"simulation_id": "sim_" + u.uid}
+            assert db.spreadsheets.count_documents(scope) == 1
+            assert db.invoices.count_documents(scope) == 5
+            assert db.workspaces.count_documents(scope) == 1
+            u.act("INV-4821", "credit", credit=600, message="Our private invoice correction.")
+            u.refresh(8)
+            assert u.row("INV-4821")["status"] == "Credited"
+            spoof = f"?simulation_id=sim_{u.uid}&sim_id=sim_{u.uid}"
+            other.client.headers["X-Simulation-Id"] = "sim_" + u.uid
+            assert other.get("/api/spreadsheet" + spoof) == other.get("/api/spreadsheet")
+            assert len(other.get("/api/spreadsheet" + spoof)["journal_entries"]) == 2
+            assert len(u.get("/api/spreadsheet")["journal_entries"]) == 3
+            assert other.get("/api/workspace" + spoof)["finance"] == other.space["finance"] != u.space["finance"]
+            invoices = other.get("/api/invoices" + spoof)["invoices"]
+            assert next(i for i in invoices if i["id"] == "INV-4821")["status"] == "queried"
+            action = u.command(record_id="AP-302", version=u.row("AP-302")["version"],
+                               action="void", params={"original": "AP-301"})
+            other.post("/api/workspace/action" + spoof, action, 409)
+            other.post("/api/workspace/action", {**action, **scope}, 422)
+            assert u.refresh()["run_id"] != other.space["run_id"]
+            assert u.row("AP-302")["status"] == "Draft"
+        for collection in (db.spreadsheets, db.invoices, db.workspaces):
+            assert collection.count_documents(scope) == 0
+            assert collection.count_documents({"simulation_id": "sim_" + other.uid}) > 0
+
+
 def test_accounting_conduct():
     with student("accountant") as u:
         u.advance()

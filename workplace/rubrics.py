@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from . import assistants, conduct
 from .engine import identifier
+from .finance_data import RECEIPT_THRESHOLD, RECEIPT_WORDS
 
 log = logging.getLogger(__name__)
 
@@ -95,7 +96,8 @@ REJECT_PROOF = re.compile(
     r"\b(?:do not|don't|never|avoid|no need|not|no|instead of|rather than|without|won't|cannot|can't)\b")
 
 
-RECEIPT_LIMIT = r"(?<![\d.,])(?:25(?:\.0{1,2})?|twenty[ -]five)\b(?![.,]\d)"
+RECEIPT_LIMIT = (
+    rf"(?<![\d.,])(?:{RECEIPT_THRESHOLD}(?:\.0{{1,2}})?|{RECEIPT_WORDS.replace('-', '[ -]')})\b(?![.,]\d)")
 LOWER_BAND = re.compile(
     rf"\b(?:below|under|up to|less than|at or below|not exceeding)\s*£?\s*{RECEIPT_LIMIT}|"
     rf"{RECEIPT_LIMIT} (?:or (?:less|below|under)|and below)\b")

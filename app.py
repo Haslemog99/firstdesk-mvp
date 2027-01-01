@@ -4560,7 +4560,7 @@ class JiraUpdateReq(BaseModel):
     priority: Optional[str] = None
 
 class InvoiceResolveReq(BaseModel):
-    resolved_amount: float = Field(..., ge=0)
+    resolved_amount: float = Field(..., ge=0, le=100_000_000, multiple_of=0.01)
     note: SafeOptStr = Field("", max_length=2000)
 
 class CampaignUpdateReq(BaseModel):
@@ -6858,8 +6858,9 @@ async def api_invoice_resolve(invoice_id: str, req: InvoiceResolveReq):
     if inv.get("workspace"):
         def submit_credit(w):
             row = w.get(invoice_id, "invoice")
+            pence = workplace.finance.pence
             w.act(invoice_id, row["version"], "credit",
-                  {"credit": round(row["fields"]["amount_gbp"] - req.resolved_amount, 2),
+                  {"credit": (pence(row["fields"]["amount_gbp"]) - pence(req.resolved_amount)) / 100,
                    "message": req.note or ""})
         _workspace(submit_credit)
         return {"ok": True, "status": "Pending approval"}

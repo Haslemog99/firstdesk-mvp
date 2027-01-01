@@ -5,6 +5,7 @@ import re
 
 from tool_dispatch import Input, choice, memo, operation, require
 from .engine import identifier, on
+from .finance_data import RECEIPT_THRESHOLD
 
 
 def public_record(row):
@@ -44,7 +45,7 @@ def seed(w, meetings):
                       "IT-101", requester="you")
         w.add("document", "POL-01", "Expenses & purchasing policy", "Published", "hr",
               format="Policy", permission="Read only", version=1,
-              content="Keep itemised receipts for claims over £25. Request three quotes on spend over "
+              content=f"Keep itemised receipts for claims over £{RECEIPT_THRESHOLD}. Request three quotes on spend over "
                       "£5,000. Verify bank changes via a known phone number. Never approve your own request.")
         w.add("document", "POL-02", "Data handling and leave", "Published", "hr",
               format="Policy", permission="Read only", version=1,
