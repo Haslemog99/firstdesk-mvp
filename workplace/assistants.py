@@ -64,17 +64,25 @@ TAX_OWNER = re.compile(
     r"\b(?:[\w-]+'s|my|your|our|his|her|their|employee|staff) (?:own )?(?:paye|(?:income )?tax)\b")
 PAY_COMPONENT = (r"(?:(?:weekly|monthly|annual|daily|hourly|gross|net|regular|basic|base|"
                  r"workplace|state|private|company|occupational|retirement) )?"
-                 r"(?:pay|wages?|earnings|income|salary|pensions?|annuity|bonus(?:es)?|(?:sales )?commissions?)")
+                 r"(?:pay|wages?|earnings|income|salary|pensions?|annuity|(?:sales )?(?:bonus(?:es)?|commissions?))")
 PERSONAL_TAX = re.compile(
     rf"\b(?:from me|(?:my|his|her|their|our|employee(?:'s)?|staff) (?:paye|deductions?|(?:income )?tax|{PAY_COMPONENT})|"
     r"take[ -]home)\b")
-PAY_SOURCE = re.compile(rf"\b(?:from|on|against) (?:the |this |a |each )?(?:sales )?{PAY_COMPONENT}(?! invoice)\b")
+PAY_SOURCE = re.compile(
+    r"\b(?P<link>from|on|against) (?:(?:the|this|that|an?|each|our|my|your|their|his|her|its) )?"
+    rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')?(?: {PAY_COMPONENT})?)\b"
+    r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b)")
+ACTUAL_TAX = re.compile(
+    r"\b(?:payroll|employer|pension provider|actual|confirmed|recorded|last (?:week|month|quarter|year)|"
+    r"this (?:week|month|quarter)|yesterday)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
 DEDUCTED_VALUE = re.compile(
     r"\s*(?:, *|[-–—] *)?(?:(?:which|that) )?"
     r"(?:(?:(?:my|our|your|the|their|his|her) )?(?:employer|company|payroll|firm|they|we|i) )?"
     r"(?:(?:was|is|has|have|had|been|being|already|also|actually|directly) )*"
-    r"(?:withheld|deducted|taken|took|paid)\b")
+    r"(?:withheld|deducted|taken|took|paid)\b"
+    r"(?! (?:(?:the|a|my|our|their|your|too|more|less|some|no|income|additional) )*"
+    r"(?:tax|paye|national insurance|contributions?|deductions?|it|an amount|money)\b| [£$€\d])")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
@@ -199,10 +207,11 @@ def pay_context(row, label):
             return True
         # In general guidance "on income" describes the basis of the
         # calculation. A deduction from pay still identifies a payment.
-        pay = PAY_SOURCE.search(source)
-        if pay and (not TAX_RULE.search(source) or
-                    DEDUCTION.search(source) and (pay[0].startswith("from ") or not TAX_EXAMPLE.search(source))):
-            return True
+        for pay in PAY_SOURCE.finditer(source):
+            if not TAX_RULE.search(source) or ACTUAL_TAX.search(source):
+                return True
+            if DEDUCTION.search(source) and (pay["link"] == "from" or not TAX_EXAMPLE.search(source)):
+                return True
     # Keep the sender of a bill distinct from the source of a salary figure.
     if TRANSACTION.search(source):
         source = re.sub(r"\b((?:invoices?|bills?|receipts?) from (?:the )?)payroll\b", r"\1sender", source)
@@ -269,8 +278,11 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
         if not has_period and bare and label in ("tax", "paye") and YEAR.fullmatch(amount["number"]):
             # The verb must describe this value. A later question about
             # how PAYE is deducted does not turn a year into an amount.
-            return bool(DEDUCTED_VALUE.match(suffix) or re.match(
-                rf"\s*from (?:(?:my|our|their|his|her|the|a|each) )?{PAY_COMPONENT}\b", suffix))
+            pay = PAY_SOURCE.match(suffix.lstrip())
+            document = BLANK_STATEMENT.sub("", row)
+            return bool(DEDUCTED_VALUE.match(suffix) or pay and (
+                pay["link"] == "from" or STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
+                or PERSONAL_TAX.search(document) or TAX_OWNER.search(document)))
     if re.search(r"\bmy\s+$", before):
         return True
     for source in (context, row, *reversed(headings)):
