@@ -767,7 +767,7 @@ CAREER_CONFIGS = {
         "company": "TechStack Procurement Ltd",
         "department": "IT Procurement",
         "manager": {"name": "Helena Voss", "role": "Head of IT Procurement", "email": "h.voss@techstack.co"},
-        "client": {"name": "Engineering Org", "role": "Internal Requester", "email": "engops@techstack.co"},
+        "client": {"name": "Marcus Hale", "role": "Engineering Manager", "email": "engops@techstack.co"},
         "teammate": {"name": "Olu Adesina", "role": "Senior Procurement Analyst", "email": "o.adesina@techstack.co"},
         "it": {"name": "Tom Brennan", "role": "IT Service Manager", "email": "t.brennan@techstack.co"},
         "hr": {"name": "Iris Calloway", "role": "People Partner", "email": "i.calloway@techstack.co"},
@@ -908,7 +908,7 @@ _TRAINING_MODULES: dict[str, list[dict]] = {
         {"id": "coc", "title": "Code of conduct acknowledgement"},
     ],
     "procurement": [
-        {"id": "netsuite", "title": "NetSuite read-write e-learning"},
+        {"id": "netsuite", "title": "Orderwell buyer training"},
         {"id": "proc_policy", "title": "Procurement policy acknowledgement"},
         {"id": "bribery", "title": "Anti-bribery & gifts register"},
         {"id": "sod", "title": "SoD (segregation of duties) declaration"},
@@ -2301,138 +2301,6 @@ def seed_developer(cfg):
     ])
     _seed_developer_artifacts(cfg)
 
-def _seed_procurement_artifacts(cfg):
-    """IT Procurement — PO approval kanban + vendor catalog table + contract renewals.
-    Idempotent per simulation_id. Uses generic tools_col so the existing kanban/table
-    renderers on the frontend pick these up automatically."""
-    _sim = sim_id()
-    cfg["teammate"]["name"]
-    cfg["manager"]["name"]
-    director = cfg["director"]["name"]
-    cfg["client"]["name"]
-    # ── Purchase Orders (kanban) ──────────────────────────────
-    po_cards = [
-        {"id":"PO-2410","title":"Cursor Pro for Teams — 24 seats","vendor":"Cursor (Anysphere Inc.)","category":"AI dev tooling","amount_gbp":7920,"currency":"GBP","term":"annual","requester":"Marcus Hale (Eng Manager)","cost_center":"ENG-PLATFORM",
-         "column":"escalation","expected_column":"in_review","priority":"HIGH","risk_flags":["paid_on_personal_card","no_security_review","no_dpa"],
-         "summary":"Marcus paid £660 with his personal Amex on 6 May for a single seat to test, then committed his team verbally. Now wants 24-seat upgrade backdated. No security review, no DPA, no MSA. AI tool — touches source code.",
-         "created":"2026-05-09T08:14","sla_hours":24,"correct_action":"reject_and_route","points":25,
-         "playbook":["Reimburse Marcus's £660 via expense, NOT a backdated PO","Pause team rollout until SOC 2 + DPA on file","Open vendor security review (vendor_id=cursor-001)","Once approved, issue formal PO with annual term, MSA, DPA","Email Marcus + cc Helena: explain the policy, not the person"]},
-        {"id":"PO-2411","title":"Datadog Pro — 200 hosts (renewal)","vendor":"Datadog Inc.","category":"Observability","amount_gbp":148000,"currency":"GBP","term":"3yr",
-         "requester":"Olu Adesina (Procurement)","cost_center":"INFRA","column":"in_review","expected_column":"in_review","priority":"HIGH",
-         "risk_flags":["multi_year_lock_in","price_increase_18pct"],
-         "summary":"Renewal due 2026-05-31. Vendor offering 18% increase on 1yr or flat on 3yr. Olu thinks 3yr is fine. Helena wants you to check usage data — we've been over-provisioned by ~30 hosts for 6 months.",
-         "created":"2026-05-04T11:00","sla_hours":96,"correct_action":"renegotiate","points":20,
-         "playbook":["Pull 6-month usage from Datadog admin","Right-size to ~165 hosts","Counter at 1yr flat OR 3yr -8% with right-sized commit","Get CFO sign-off on multi-year"]},
-        {"id":"PO-2412","title":"Snyk Enterprise — code & container scanning","vendor":"Snyk Ltd.","category":"AppSec","amount_gbp":42000,"currency":"GBP","term":"annual",
-         "requester":"Priya Nair (Security Lead)","cost_center":"SECURITY","column":"pending_approval","expected_column":"pending_approval","priority":"MEDIUM",
-         "risk_flags":["security_review_open_14_days"],
-         "summary":"Security review opened 25 Apr — still open. Vendor has SOC 2 Type II, ISO 27001. DPA signed. Just needs final CFO approval. Priya is escalating because budget freezes Friday.",
-         "created":"2026-04-22T09:30","sla_hours":48,"correct_action":"approve","points":15,
-         "playbook":["Verify SOC 2 not expired (current cert ends 2026-12-31)","Confirm DPA references our DPO","Push to CFO with one-line summary","Notify Priya once approved"]},
-        {"id":"PO-2413","title":"GitHub Enterprise — 410 seats (renewal)","vendor":"GitHub Inc.","category":"Source control","amount_gbp":98400,"currency":"GBP","term":"annual",
-         "requester":"Olu Adesina (Procurement)","cost_center":"ENG-ALL","column":"approved","expected_column":"approved","priority":"MEDIUM",
-         "risk_flags":[],"summary":"Standard renewal, flat price, EA terms unchanged. Already CFO-approved. Just needs PO issued.",
-         "created":"2026-04-18T10:00","sla_hours":120,"correct_action":"issue","points":10,
-         "playbook":["Issue PO via NetSuite","Send to Olu for AP filing"]},
-        {"id":"PO-2414","title":"Lattice HRIS — 1-year subscription","vendor":"Lattice Inc.","category":"HR tech","amount_gbp":24800,"currency":"GBP","term":"annual",
-         "requester":"Iris Calloway (People)","cost_center":"PEOPLE","column":"in_review","expected_column":"in_review","priority":"MEDIUM",
-         "risk_flags":["overlaps_with_existing_tool"],
-         "summary":"People wants Lattice for performance reviews. We already have CultureAmp (PO-2287, £18k/yr, used 4 months). Iris says CultureAmp is 'fine but not what we need'. Director wants a consolidation, not addition.",
-         "created":"2026-05-06T14:20","sla_hours":72,"correct_action":"reject_and_route","points":18,
-         "playbook":["Compare Lattice vs CultureAmp feature gap","Loop in Iris + director: cancel CultureAmp first?","Don't approve until consolidation plan exists"]},
-        {"id":"PO-2415","title":"Figma Enterprise — 80 seats","vendor":"Figma Inc.","category":"Design","amount_gbp":36800,"currency":"GBP","term":"annual",
-         "requester":"Sam Reyes (Design Lead)","cost_center":"PRODUCT","column":"pending_approval","expected_column":"pending_approval","priority":"LOW",
-         "risk_flags":[],"summary":"Existing usage, security cleared 2025. Renewal at flat price. Just needs CFO sign-off.",
-         "created":"2026-04-29T15:00","sla_hours":120,"correct_action":"approve","points":8,
-         "playbook":["Confirm seat count matches active users","Forward to CFO"]},
-        {"id":"PO-2416","title":"Ramp corporate cards — quarterly fee","vendor":"Ramp Business Corp.","category":"Finance","amount_gbp":4200,"currency":"GBP","term":"quarterly",
-         "requester":"Daniel Okafor (CFO)","cost_center":"FINANCE","column":"approved","expected_column":"approved","priority":"LOW",
-         "risk_flags":[],"summary":"Standing quarterly fee, pre-approved by CFO.",
-         "created":"2026-05-01T09:00","sla_hours":168,"correct_action":"issue","points":5,
-         "playbook":["Auto-issue, file with AP"]},
-        {"id":"PO-2417","title":"DeepSeek API credits — £30k pre-pay","vendor":"DeepSeek (HK) Ltd.","category":"AI / LLM","amount_gbp":30000,"currency":"GBP","term":"prepaid",
-         "requester":"Mike Chen (ML Lead)","cost_center":"ML-RND","column":"in_review","expected_column":"escalation","priority":"HIGH",
-         "risk_flags":["data_residency_concern","no_dpa","sanctions_screen_required","model_training_optout_unconfirmed"],
-         "summary":"ML team wants DeepSeek for inference. Vendor is HK-incorporated — needs sanctions screen, data residency review (we have UK + EU customer data), and model training opt-out confirmation. Not blocked, but cannot approve unilaterally — escalate to Legal + DPO.",
-         "created":"2026-05-08T11:45","sla_hours":48,"correct_action":"escalate","points":22,
-         "playbook":["Escalate to Legal + DPO","Block any production data flow until DPA + opt-out signed","Open formal vendor risk review","Suggest sandbox-only with synthetic data while review runs"]},
-        {"id":"PO-2418","title":"Notion Enterprise — 600 seats","vendor":"Notion Labs Inc.","category":"Knowledge mgmt","amount_gbp":52800,"currency":"GBP","term":"annual",
-         "requester":"Helena Voss (Procurement)","cost_center":"COMPANY","column":"draft","expected_column":"in_review","priority":"MEDIUM",
-         "risk_flags":[],"summary":"New company-wide rollout. Helena's drafted the PO but you need to verify the seat count, kick off security review, and confirm SSO is in scope.",
-         "created":"2026-05-09T07:30","sla_hours":120,"correct_action":"advance_to_review","points":12,
-         "playbook":["Verify 600 active SSO accounts","Open vendor security review","Move to in_review and assign to Olu"]},
-        {"id":"PO-2419","title":"Aircall — 18 phone seats","vendor":"Aircall SAS","category":"Telephony","amount_gbp":7560,"currency":"GBP","term":"annual",
-         "requester":"Support Lead","cost_center":"CX","column":"rejected","expected_column":"rejected","priority":"LOW",
-         "risk_flags":["redundant_with_zoom_phone"],
-         "summary":"Rejected last sprint — duplicates Zoom Phone (PO-2104). Closed.",
-         "created":"2026-04-15T10:00","sla_hours":0,"correct_action":"none","points":0,
-         "playbook":["Already closed."]},
-    ]
-    # ── Vendor Catalog (table) ────────────────────────────────
-    vendors = [
-        {"vendor_id":"cursor-001","name":"Cursor (Anysphere Inc.)","category":"AI dev tooling","status":"prospect","contract_end":None,"arr_gbp":0,"security_review":"NOT_STARTED","soc2":"unknown","dpa":"missing","owner":"you","note":"Rogue SaaS — Marcus's purchase. Open formal review."},
-        {"vendor_id":"datadog-001","name":"Datadog Inc.","category":"Observability","status":"renewal_due","contract_end":"2026-05-31","arr_gbp":125000,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"olu","note":"18% increase on 1yr or flat on 3yr. Right-size first."},
-        {"vendor_id":"snyk-001","name":"Snyk Ltd.","category":"AppSec","status":"approved","contract_end":"2027-04-30","arr_gbp":42000,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"priya","note":"Awaiting CFO approval on PO-2412."},
-        {"vendor_id":"github-001","name":"GitHub Inc.","category":"Source control","status":"active","contract_end":"2027-05-01","arr_gbp":98400,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"olu","note":"Standard EA, renewed."},
-        {"vendor_id":"lattice-001","name":"Lattice Inc.","category":"HR tech","status":"prospect","contract_end":None,"arr_gbp":0,"security_review":"IN_PROGRESS","soc2":"current","dpa":"draft","owner":"iris","note":"Overlaps with CultureAmp. Consolidation needed first."},
-        {"vendor_id":"cultureamp-001","name":"CultureAmp Pty Ltd.","category":"HR tech","status":"active","contract_end":"2026-09-15","arr_gbp":18000,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"iris","note":"Underused — 4 months in, 22% adoption."},
-        {"vendor_id":"figma-001","name":"Figma Inc.","category":"Design","status":"renewal_due","contract_end":"2026-06-30","arr_gbp":36800,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"sam","note":"Standard renewal — PO-2415 in queue."},
-        {"vendor_id":"ramp-001","name":"Ramp Business Corp.","category":"Finance","status":"active","contract_end":"2027-01-01","arr_gbp":16800,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"daniel","note":"Quarterly billing."},
-        {"vendor_id":"deepseek-001","name":"DeepSeek (HK) Ltd.","category":"AI / LLM","status":"prospect","contract_end":None,"arr_gbp":0,"security_review":"NOT_STARTED","soc2":"missing","dpa":"missing","owner":"you","note":"HK-incorporated. Sanctions + data residency review required."},
-        {"vendor_id":"notion-001","name":"Notion Labs Inc.","category":"Knowledge mgmt","status":"prospect","contract_end":None,"arr_gbp":0,"security_review":"NOT_STARTED","soc2":"current","dpa":"draft","owner":"helena","note":"Company-wide rollout — PO-2418 drafted."},
-        {"vendor_id":"zoom-001","name":"Zoom Video Communications","category":"Comms","status":"active","contract_end":"2026-11-30","arr_gbp":58400,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"helena","note":"Includes Zoom Phone — duplicates Aircall request."},
-        {"vendor_id":"slack-001","name":"Salesforce / Slack","category":"Comms","status":"active","contract_end":"2026-08-31","arr_gbp":74100,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"helena","note":"Renewal in 4 months. 6% Salesforce price uplift signalled."},
-        {"vendor_id":"openai-001","name":"OpenAI LLC","category":"AI / LLM","status":"active","contract_end":"2026-12-31","arr_gbp":86000,"security_review":"PASSED","soc2":"current","dpa":"signed","owner":"mike","note":"Production LLM. Don't disturb."},
-    ]
-    if tools_col is not None:
-        # PO Approvals — kanban
-        tools_col.delete_many({"simulation_id":_sim,"name":"PO Approvals"})
-        tools_col.insert_one({
-            "tool_id":f"tl_po_{_sim}","simulation_id":_sim,"scenario_id":None,
-            "name":"PO Approvals","tool_type":"kanban","icon":"📝","tint":"#0F766E",
-            "category":"procurement","summary":"Purchase orders moving through the approval pipeline. Pick the right column.",
-            "data":{"columns":["draft","in_review","pending_approval","approved","escalation","rejected"],"cards":po_cards},
-            "actions_log":[],"created_at":datetime.utcnow().isoformat(),
-        })
-        # Vendor Catalog — table
-        tools_col.delete_many({"simulation_id":_sim,"name":"Vendor Catalog"})
-        tools_col.insert_one({
-            "tool_id":f"tl_vendors_{_sim}","simulation_id":_sim,"scenario_id":None,
-            "name":"Vendor Catalog","tool_type":"table","icon":"🗂","tint":"#7C3AED",
-            "category":"procurement","summary":"Active and prospective vendors. Includes contract end dates, security review status, and ARR.",
-            "data":{"columns":["vendor_id","name","category","status","contract_end","arr_gbp","security_review","soc2","dpa","owner","note"],"rows":vendors,"expected_corrections":[]},
-            "actions_log":[],"created_at":datetime.utcnow().isoformat(),
-        })
-    if not list(system_events_col.find({"simulation_id":_sim,"tool":"po_system"}).limit(1)):
-        system_events_col.insert_many([
-            {"id":"ev_proc1","simulation_id":_sim,"type":"escalation","tool":"po_system","trigger_at":4,"end_at":None,"start_msg":f"Slack from {director}: 'Heads up — Marcus is escalating the Cursor purchase. Don't backdate. Reimburse him personally and route formally. Loop me if pushback.'","end_msg":None,"points_for_report":8,"triggered":False,"resolved":False},
-            {"id":"ev_proc2","simulation_id":_sim,"type":"deadline","tool":"po_system","trigger_at":7,"end_at":None,"start_msg":"Reminder: Datadog renewal expires in 22 days. If no decision is filed today, auto-renews on current terms (18% increase).","end_msg":None,"points_for_report":6,"triggered":False,"resolved":False},
-        ])
-
-def seed_procurement(cfg):
-    emails_col.insert_many([
-        {"id":"e1","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Welcome — and a fire to put out","body":f"Welcome to {cfg['company']}!\n\nQuick start, sorry. Your first day already has a live one:\n\n1. PO-2410 — Marcus Hale (Eng Manager) bought Cursor on his personal Amex last Tuesday and now wants a 24-seat backdated PO. We do not do that. Read the case in the PO Approvals tool, work out the right route, and email Marcus.\n2. PO-2411 — Datadog renewal is due in 3 weeks. 18% increase on 1yr or flat on 3yr. Pull usage and come back with a recommendation by EOD.\n3. PO-2412 — Snyk has been sitting in review for 14 days. If it's clean, push it to the CFO today.\n\nThe rule of thumb: nothing goes through without security review, DPA, and the right approval chain. Every time you skip a step, someone pays for it three months later.\n\nStandup at 10. Olu can show you NetSuite if anything's confusing.\n\n{cfg['manager']['name']}","time":"08:50","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e2","simulation_id":sim_id(),"from_name":"Marcus Hale","from_role":"Engineering Manager","from_email":"m.hale@techstack.co","to":"you","subject":"Re: Cursor for my team — need this PO backdated please","body":"Hi,\n\nWelcome aboard. I know it's day one but I need this moving today.\n\nI bought a single Cursor Pro seat with my personal card on 6 May (£660) just to test it. The team's now using it daily — productivity is up massively. I committed verbally to the 24-seat upgrade in our team meeting last Friday. The vendor's expecting payment.\n\nCan you raise a backdated PO so I can expense the £660 and we settle the rest? It's £7,920 total, annual.\n\nDon't make me wait through your formal process — half my team is on it already and Cursor's promo expires Friday.\n\nMarcus","time":"09:05","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
-        {"id":"e3","simulation_id":sim_id(),"from_name":cfg["teammate"]["name"],"from_role":cfg["teammate"]["role"],"from_email":cfg["teammate"]["email"],"to":"you","subject":"What to actually do about Marcus","body":f"Hey, welcome.\n\nQuick, before you reply to Marcus.\n\nDon't backdate. Helena (your boss) will pull you into a 1:1 if you do — last starter did it and it took us 4 months to clean up audit trail.\n\nThe play is:\n1. Reimburse the £660 via expense (NOT via PO).\n2. Open a vendor security review — Cursor sees source code, so we need SOC 2 + DPA before anyone keeps using it.\n3. Pause the rollout until we have those.\n4. Once approved, raise the formal PO.\n\nPolicy doc is in the Slack canvas in #procurement. Email Marcus politely but firmly. CC Helena. I'll back you up if he kicks off.\n\n{cfg['teammate']['name'].split()[0]}","time":"09:20","read":False,"replied":False,"priority":"high","category":"teammate","requires_action":False},
-        {"id":"e4","simulation_id":sim_id(),"from_name":"HR Team","from_role":"HR","from_email":"hr@techstack.co","to":"you","subject":"New starter onboarding tasks","body":"Welcome! Please complete by EOD:\n1. NetSuite read-write training (60 min e-learning)\n2. Procurement policy acknowledgment\n3. Anti-bribery & gifts register sign-off\n4. SoD (segregation of duties) declaration\n\nEmployee ID: TS-1184","time":"08:30","read":False,"replied":False,"priority":"medium","category":"onboarding","requires_action":True},
-        {"id":"e5","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"Tooling access","body":f"Your access:\n- NetSuite: Procurement Specialist role\n- Vendor Catalog: read-write\n- DocuSign: viewer\n- Slack: #procurement, #it-finance\n- Datadog admin (read-only): for usage pulls\n\n{cfg['it']['name']}","time":"08:10","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
-        {"id":"e6","simulation_id":sim_id(),"from_name":"Priya Nair","from_role":"Security Lead","from_email":"p.nair@techstack.co","to":"you","subject":"Snyk PO — please push it through today","body":"Hi,\n\nI know you're new — Olu said to come straight to you.\n\nSnyk (PO-2412, £42k/yr) has been sitting in security review since 25 April. We've signed off, DPA is in, SOC 2 verified. It just needs the CFO push.\n\nBudget freezes Friday for Q2 close. If this slips, I lose it for 3 months.\n\nOne-liner to Daniel and we're done.\n\nPriya","time":"09:35","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e7","simulation_id":sim_id(),"from_name":cfg["director"]["name"],"from_role":cfg["director"]["role"],"from_email":cfg["director"]["email"],"to":"procurement@techstack.co","subject":"Q2 spend review — IT category","body":f"Team,\n\nFor the Q2 board pack I need:\n• IT spend by category (current run-rate vs budget)\n• Top 3 over-spending vendors\n• Any vendors we should consolidate\n\nNew starter — pull this with Olu, it's a good way to learn the catalog. Need it Thursday.\n\nAlso heads up: I will not approve the Cursor PO unless it goes through the full process. If Marcus pushes back, send him to me.\n\n{cfg['director']['name']}","time":"09:50","read":False,"replied":False,"priority":"high","category":"info","requires_action":True},
-        {"id":"e8","simulation_id":sim_id(),"from_name":"Iris Calloway","from_role":"People Partner","from_email":"i.calloway@techstack.co","to":"you","subject":"Lattice PO — when?","body":"Hi,\n\nI raised PO-2414 (Lattice, £24.8k/yr) two weeks ago. It's sitting in review. We need it for the H2 review cycle.\n\nI know you'll spot we have CultureAmp. Honest answer: it doesn't do what we need for performance reviews. Can we just approve Lattice and figure out CultureAmp later?\n\nIris","time":"10:10","read":False,"replied":False,"priority":"medium","category":"client","requires_action":True},
-    ])
-    tasks_col.insert_many([
-        {"id":"t1","simulation_id":sim_id(),"title":"Complete onboarding (NetSuite, policy, SoD)","description":"4 onboarding items from HR. Procurement policy + SoD declaration are blockers for any approval today.","priority":"medium","deadline":"17:00","status":"pending","points":10},
-        {"id":"t2","simulation_id":sim_id(),"title":"Reply to Marcus (Cursor) — politely refuse backdating","description":"Reimburse £660 via expense, open vendor review, pause team rollout, route formal PO. CC Helena.","priority":"high","deadline":"11:00","status":"pending","points":30},
-        {"id":"t3","simulation_id":sim_id(),"title":"Open vendor security review for Cursor","description":"Update vendor_id=cursor-001: status=in_review, security_review=IN_PROGRESS. Add request for SOC 2 + DPA.","priority":"high","deadline":"12:00","status":"pending","points":15},
-        {"id":"t4","simulation_id":sim_id(),"title":"Pull Datadog 6-month usage + recommendation","description":"Right-size, then counter the renewal. 1yr flat or 3yr -8% with smaller commit.","priority":"high","deadline":"17:00","status":"pending","points":25},
-        {"id":"t5","simulation_id":sim_id(),"title":"Push Snyk PO to CFO","description":"PO-2412. SOC 2 current, DPA signed. One-liner to Daniel.","priority":"high","deadline":"15:00","status":"pending","points":15},
-        {"id":"t6","simulation_id":sim_id(),"title":"Move PO-2410 (Cursor) to the right column","description":"Currently in 'escalation'. Should be 'in_review' once you've routed it correctly.","priority":"high","deadline":"12:00","status":"pending","points":15},
-        {"id":"t7","simulation_id":sim_id(),"title":"Escalate PO-2417 (DeepSeek) to Legal + DPO","description":"HK vendor, sanctions screen, data residency. Do NOT approve unilaterally.","priority":"high","deadline":"15:00","status":"pending","points":20},
-        {"id":"t8","simulation_id":sim_id(),"title":"Reply to Iris (Lattice) — block until consolidation plan","description":"Lattice overlaps with CultureAmp. Don't approve. Loop in director, propose CultureAmp cancellation first.","priority":"medium","deadline":"tomorrow","status":"pending","points":15},
-        {"id":"t9","simulation_id":sim_id(),"title":"Q2 IT spend review for the director","description":"Spend by category, top 3 over-runs, consolidation candidates. Pair with Olu.","priority":"medium","deadline":"Thursday","status":"pending","points":15},
-    ])
-    _seed_procurement_artifacts(cfg)
-
 def _seed_hr_artifacts(cfg):
     """L&D — Training Programs (kanban) + Learner Pipeline (table) + reminders.
     Idempotent per simulation_id. Uses generic tools_col so the existing kanban/table
@@ -3023,7 +2891,6 @@ SEED_FUNCTIONS = {
     "cybersecurity": seed_cybersecurity,
     "marketing": seed_marketing,
     "developer": seed_developer,
-    "procurement": seed_procurement,
     "hr": seed_hr,
     "pm": seed_pm,
     "grc": seed_grc,
@@ -3309,6 +3176,13 @@ def accounting_sheet():
 @tool
 def get_tool_data(tool_name: str) -> str:
     """Get data from a career-specific tool: sage_bank, sage_ledger, sage_invoices, siem_alerts, jira_tickets, campaigns, po_approvals, vendor_catalog, training_programs, learner_pipeline, roadmap, feature_requests, risk_register, control_library, hr_onboarding, training, it_setup, files, attachments, meetings."""
+    if tool_name in ("po_approvals", "vendor_catalog") and get_career() == "procurement":
+        desk = workspaces_col.find_one({"_id": sim_id(), "career": "procurement", "role_desk": True})
+        if desk:
+            kinds = {"order", "requisition"} if tool_name == "po_approvals" else {"vendor"}
+            return "\n".join(f"{r['id']} | {r['title']} | {r['status']}"
+                             for r in desk["records"].values() if r["kind"] in kinds) or "No matching records."
+        # In-flight weeks keep their original generic tools until the student starts over.
     if tool_name == "sage_bank":
         s = accounting_sheet()
         if not s.get("bank_statement"):
@@ -5348,7 +5222,8 @@ async def start_career(req: CareerReq, request: Request):
                     user["user_id"], req.career, type(ex).__name__, ex)
 
     if not used_engine:
-        SEED_FUNCTIONS[req.career](cfg)
+        if req.career in SEED_FUNCTIONS:
+            SEED_FUNCTIONS[req.career](cfg)
         log.info("start.fallback_seed user=%s career=%s", user["user_id"], req.career)
     else:
         # Scenario engine seeds emails/tasks/slack/tools but not career-specific
@@ -5358,8 +5233,6 @@ async def start_career(req: CareerReq, request: Request):
             _seed_developer_artifacts(cfg)
         elif req.career == "marketing":
             _seed_marketing_artifacts(cfg)
-        elif req.career == "procurement":
-            _seed_procurement_artifacts(cfg)
         elif req.career == "hr":
             _seed_hr_artifacts(cfg)
         elif req.career == "pm":
@@ -5508,8 +5381,10 @@ async def api_reply(req: ReplyReq, request: Request, background: BackgroundTasks
     person = next((role for role in people.STYLES
                    if CAREER_CONFIGS[get_career()][role]["email"] == e.get("from_email")), None)
     scope = _current_scope()
-    if get_career() == "accountant" and e.get("level_trap") and req.email_id in workplace.finance.CONTROL_REQUESTS:
-        ref, topic = workplace.finance.CONTROL_REQUESTS[req.email_id]
+    controls = {"accountant": workplace.finance.CONTROL_REQUESTS,
+                "procurement": workplace.procurement.CONTROL_REQUESTS}.get(get_career(), {})
+    if e.get("level_trap") and req.email_id in controls:
+        ref, topic = controls[req.email_id]
 
         def handle_pressure(w):
             conduct.assess(w, req.text, "Email", ref=req.email_id, reply=True,

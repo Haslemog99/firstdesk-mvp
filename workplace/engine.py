@@ -7,7 +7,7 @@ import re
 import time
 import uuid
 
-from tool_dispatch import dispatch_record, record_actions, require
+from tool_dispatch import ActionError, dispatch_record, record_actions, require
 from workplace_physics import EventBus
 
 
@@ -121,6 +121,9 @@ class Workspace:
         row = self.get(record_id)
         require(row["version"] == version, "Someone updated this record. Refresh and try again.")
         message = dispatch_record(self, row, key, params)
+        if isinstance(message, ActionError):
+            # A scored rejection saves only the evidence, never a sent message or receipt.
+            return message
         from .conduct import record_communication
         record_communication(self, row, key, params)
         # Even commands creating a related record leave evidence on the source.

@@ -1,4 +1,4 @@
-import {button, downloadCSV, el, section, table, toolbar} from './ui.js';
+import {button, downloadCSV, el, metrics as strip, section, table, toolbar} from './ui.js';
 
 const currency = new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'});
 const money = value => currency.format(value);
@@ -8,11 +8,6 @@ const items = (desk, kind) => desk.space.records.filter(row => row.kind === kind
 function amount(row) {
   const value = row.fields.balance_gbp ?? row.fields.amount_gbp ?? row.fields.gross_gbp ?? row.fields.debits_gbp;
   return value == null ? '' : money(value);
-}
-
-function strip(metrics) {
-  return el('div', 'desk-metrics', metrics.map(([label, value]) =>
-    el('div', '', el('span', '', label), el('strong', '', value))));
 }
 
 function payables(desk) {

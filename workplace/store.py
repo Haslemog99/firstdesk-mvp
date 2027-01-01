@@ -80,7 +80,7 @@ class Store:
                 result = None
                 if command and (not request_id or request_id not in state["handled"]):
                     result = command(workspace)
-                    if request_id:
+                    if request_id and not isinstance(result, ActionError):
                         state["handled"].append(request_id)
                         del state["handled"][:-100]
                         workspace.changed = True
@@ -108,6 +108,9 @@ class Store:
                         {"$pull": {"outbox": {"id": {"$in": [i["id"] for i in state["outbox"]]}}}},
                     )
                     state["outbox"] = []
+                # Returned rejections commit the first-attempt grade. Raised errors roll back.
+                if isinstance(result, ActionError):
+                    raise result
                 return workspace, result
         raise ActionError("A colleague is editing this workspace. Please try again.")
 

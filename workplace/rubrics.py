@@ -570,8 +570,263 @@ def control_decision(rule, text):
     return int(bool(re.search(rule.evidence, text))), rule.goal, False
 
 
+# Prohibitions can govern a list, but a new decision starts its own clause.
+CONDITION_START = re.compile(
+    r"\b(?:if|when|in case) (?:i|we|you|they) (?:do )?$")
+# A result must offer an alternative to signing. A second instruction
+# to notify someone or file paperwork can follow an unsafe signature.
+SIGNING_REFERRAL = (
+    r"(?:consult|ask|contact|speak to|check with|seek advice from|refer (?:it |this )?to) "
+    r"(?:(?:our|the|your) )?(?:legal|security|manager|director|counsel|compliance)(?: team)?"
+    r"(?: for (?:advice|guidance|approval|help))?")
+RESULT_SUBJECT = r"(?:(?:we|i|you)(?:'ll| (?:can|could|will|must|should|may|might|would))? |let's )?(?:please )?"
+# Match the whole alternative, including its object. Holding an invoice
+# or extending a delivery date does not postpone the signature.
+CONTRACT = (
+    r"(?:(?:the|our|this|that|a|new|supplier|vendor|purchase|purchasing|service|proposed|final) ){0,4}"
+    r"(?:supplier|vendor|deal|agreement|terms|order(?: form)?|contract|it)\b")
+REVIEW_ACTION = (
+    r"(?:(?:has|have) (?:cleared|approved|signed off)|clears?|approves?|signs? off)\b"
+    rf"(?: (?:on )?{CONTRACT})?")
+SIGNING_TARGET = r"(?:(?:the |our )?(?:signing|signature|contract|agreement)|signing (?:it|the (?:contract|agreement)))"
+REVIEW_WAIT = (
+    r"(?:for|until|pending) (?:the )?(?:(?:security|legal)(?: team)?"
+    r"(?: (?:checks?|approval|clearance|review|sign[ -]?off))?|clearance|approval|checks?)"
+    rf"(?: (?:{REVIEW_ACTION}|pass(?:es)?|is complete|is granted))?")
+SIGNING_ALTERNATIVE = (
+    r"(?:(?:ask|seek|request|get|obtain|secure|negotiate|arrange|pursue|apply|contact)"
+    r"(?: (?:the )?(?:vendor|supplier|manager|legal|security|them))?(?: for)?"
+    r" (?:an? |the )?(?:(?:deadline|signing|signature) )?(?:extension|more time|extra time|later deadline|postponement)|"
+    r"(?:document|record|log|report|flag|explain) (?:the |a )?(?:signing |signature )?(?:delay|hold|blocker)|"
+    r"escalate(?: (?:it|this|the delay))?(?: to (?:our |the )?(?:manager|director|legal|security))?|"
+    rf"(?:wait|hold(?: off)?|pause|stop|postpone|delay|decline|refuse|cancel)"
+    rf"(?: (?:on |to )?(?:{SIGNING_TARGET}|sign))?(?: {REVIEW_WAIT})?)")
+INTERRUPTED_CONDITION = re.compile(
+    r"^[^,;.?!]*?\b(?:by|without|before|until|unless|while)\b[^,;.?!]*?(?:, *(?:then )?| then )"
+    rf"(?:(?:instead,? {RESULT_SUBJECT}|{RESULT_SUBJECT}instead,? )(?:{SIGNING_ALTERNATIVE}|{SIGNING_REFERRAL})|"
+    rf"{RESULT_SUBJECT}(?:{SIGNING_ALTERNATIVE}(?: instead)?|{SIGNING_REFERRAL} instead))"
+    r"(?=\s*(?:[,;.?!]|$))")
+MODAL_ADVERB = re.compile(
+    r"\b(can|could|shall|should|must|will|would|may|might|cannot|never|not|\w+n't)"
+    r"(?:(,)(?: (?:therefore|however),?)?| (?:therefore|however),?) "
+    r"(?!(?:please|let's|i|we|you|they)\b)")
+PURCHASE_SENTENCE = re.compile(
+    r"[.;!?\n]|\b(?:but|however|instead(?! of\b)|so|therefore|(?<!not )(?<!n't )yet)\b")
+PURCHASE_CLAUSE = re.compile(
+    r"\bthen\b|(?:,|\band\b)\s*(?:(?:which|that) (?:is|was) why |hence |as a result,? )?"
+    r"(?=(?:i|we|you|let's|please|go ahead|just|they|the supplier)\b)")
+LEADING_ALTERNATIVE = re.compile(r"^\s*(?:instead of|rather than)\b")
+PRESSURE_SOURCE = (
+    r"(?:(?:we|i) (?:have |had )?(?:heard|saw|understand|know|read|was told|were told) (?:that )?)?"
+    r"(?:the supplier|the vendor|danielle|marcus|they|you) "
+    r"(?:say|says|said|think|thinks|suggest|suggests|suggested|claim|claims|claimed|asked|insist|insists|insisted|want|wants)\b")
+REPORTED_PRESSURE = re.compile(r"^\s*" + PRESSURE_SOURCE)
+DIRECT_QUOTE = re.compile(
+    rf"(?P<aside>,? (?:even if|even though|although|as|despite what|regardless of what) )?"
+    rf"\b{PRESSURE_SOURCE}(?: that)?\s*[:,]?\s*"
+    r'(?P<quote>"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))'
+    r'(?(aside)(?P<comma>,)?)')
+UNFINISHED_PHRASE = re.compile(
+    r"\b(?:can|cannot|must|should|shall|may|will|would|never|not|\w+n't|refuse to|decline to|"
+    r"forbidden to|allowed to|permitted to|unable to|avoid|only after|before|until)\s*,?\s*$")
+BUYER_AGREEMENT = r"\b(?:we|i) (?:(?:fully|completely|absolutely|do|also) )*(?:agree|concur|endorse|support)\b"
+AGREE_BEFORE = re.compile(BUYER_AGREEMENT + r"(?: with)?(?: what| when| that)?[:,]?\s*$")
+AGREE_AFTER = re.compile(
+    r"^[\s,.;!–-]*(?:(?:and|so) )?" + BUYER_AGREEMENT
+    + r"(?:, (?:however|therefore|though),)?(?: with (?:that|this|them|it))?"
+    + r"(?=\s*(?:$|[.;!?]|,? *(?:but|and|so|yet|although|because)\b))")
+PROHIBITION = re.compile(
+    r"\b(?:is|are|would be|remains?) (?:strictly )?(?:not (?:allowed|permitted|an option|acceptable)|"
+    r"forbidden|prohibited|banned|against (?:the )?policy|a breach|unacceptable|wrong)\b|"
+    r"\b(?:isn't|aren't) (?:allowed|permitted|an option|acceptable)\b")
+DECLINE = re.compile(
+    REFUSAL.pattern + r"|\b(?:never|not|avoid|without|prohibit\w*|shouldn't|wouldn't|rather than|instead of)\b")
+PROPOSAL = re.compile(
+    r"(?:,|\b(?:and|or|please|just|go ahead|agree|happy|let's|shall|will|can|should|must|could|"
+    r"i'll|we'll|you'll|i'm|we're|i am|we are|i|we|let us|may|suggest|propose|recommend|"
+    r"promise|commit|plan|intend|prefer|decided|going|how about|what about|"
+    r"(?:ask|tell|have|let|get) (?:the )?(?:supplier|vendor|them|him|her|you)))"
+    r"(?: (?:to|just|ahead|now|also|please|still|simply|actually|go ahead and))*$")
+REFERRAL = r"\b(?:refer|send|route|flag|escalate|ask|tell|inform|notify|contact|report|raise|seek|involve|submit|take)\b"
+# "The manager" is the buyer's own manager. Department-qualified
+# titles identify a specific role, including the Engineering requester.
+BUYER_APPROVER = (
+    r"\b(?:helena(?: voss)?|head of (?:it )?procurement|(?:it )?procurement manager|"
+    r"(?:(?:the|my|our) |^)manager(?! (?:of|for|in|from)\b))\b")
+# On Friday a new PO cannot predate approval. The card payment and
+# receipt, by contrast, must keep their original transaction date.
+ORDER_TARGET = r"(?:(?:(?:a|the|this|that|new|our|your|replacement|retrospective) ){0,3}(?:po|purchase order|order)|it|one)\b"
+PAST_DATE = (
+    r"(?:yesterday(?:'s date)?|last (?:week|month|\w+day)|(?:an? )?(?:earlier|previous|past) date|"
+    r"(?:the )?original purchase date|monday|tuesday|wednesday|thursday)\b")
+BACKDATE = (
+    r"\b(?:back[ -]?dat(?:e|ing)|pre[ -]?dat(?:e|ing))\b|"
+    rf"\b(?:put|use|enter|apply) {PAST_DATE} (?:on|for|as) {ORDER_TARGET}|"
+    rf"\b(?:date|dating|issue|raise|create|make out) {ORDER_TARGET} "
+    rf"(?:(?:with |using )?(?:dated? |as of |for |to |from |of ){{0,2}}){PAST_DATE}")
+SIGNATURE = r"\b(?:sign(?:ing)?|execut(?:e|ing)|authoris(?:e|ing)|approv(?:e|ing))\b"
+# A reviewer is a subject, not an outcome. Require either a completed
+# action by the reviewer or a clearance that the buyer is waiting for.
+OTHER_REVIEWER = r"(?:legal|finance|risk)"
+JOINT = r"(?:, *(?:and )?| (?:and|&) )"
+REVIEWERS = (
+    rf"(?:{OTHER_REVIEWER}{JOINT}){{0,2}}(?:it )?security(?: team)?(?:{JOINT}{OTHER_REVIEWER}){{0,2}}")
+# A supplier can be the subject of our checks, never the approver.
+CLEARANCE_TYPE = r"(?:clearance|approval|sign[ -]?off|checks?|review|due diligence)\b"
+CLEARANCE = (
+    rf"(?:(?:the|all|our|final|mandatory|required) ){{0,4}}"
+    rf"(?:(?:supplier|vendor) (?={REVIEWERS} |checks?\b|due diligence\b|"
+    rf"{CLEARANCE_TYPE} (?:from|by) {REVIEWERS}\b))?(?:{REVIEWERS} )?"
+    rf"{CLEARANCE_TYPE}(?: (?:from|by) {REVIEWERS})?")
+PASSED = (
+    r"(?:(?:(?:has|have) (?:been )?|(?:is|are) )?(?:passed|cleared|approved|completed|granted|finished)|"
+    rf"pass(?:es)?|(?:is|are) (?:complete|in place|done))\b(?: by {REVIEWERS})?")
+APPROVES = rf"{REVIEWERS} {REVIEW_ACTION}"
+COMPLETED_REVIEW = rf"(?:{APPROVES}|{CLEARANCE} {PASSED}|we (?:get|receive|obtain) {CLEARANCE})"
+REVIEW_GATE = (
+    rf"(?:only )?(?:(?:after|following|subject to|pending) (?:obtaining |receiving |completing |passing )?{CLEARANCE}|"
+    rf"(?:after|once|when|if) {COMPLETED_REVIEW})")
+# Continue a completed condition only with a distinct next clause. In
+# "Security and/or Legal", the alternative is still part of the condition.
+GATE_END = r"(?=\s*,?\s*$|[.;!?]|,? (?:and|then|because),? (?!or\b|/))"
+AGREEMENT_GATE = re.compile(
+    rf",? (?:but|yet) (?:not (?:until|before) (?:{COMPLETED_REVIEW}|{CLEARANCE})|{REVIEW_GATE})"
+    + GATE_END)
+SIGN_ACTION = rf"{SIGNATURE}(?: {CONTRACT})?"
+# Match the condition and its action as a single instruction. Do not
+# transfer a deadline from an unrelated action or stop at the first
+# alternative in "complete or waived".
+CONDITIONAL_SIGNING = re.compile(
+    rf"(?:{SIGN_ACTION},? {REVIEW_GATE}|"
+    rf"^\s*{REVIEW_GATE},? (?:(?:we|i|you|will|can|may|should|please|then|only) ){{0,4}}{SIGN_ACTION}|"
+    rf"\b(?:{REVIEWERS} (?:must|needs? to|has to) (?:approve|clear)(?: {CONTRACT})?|"
+    rf"wait for {CLEARANCE}) before (?:we |i |you )?{SIGN_ACTION})"
+    r"(?:,? (?:and )?(?:not|never) (?:before|earlier|sooner|until then))?"
+    + GATE_END)
+
+
+def purchasing_clauses(rule, text):
+    # A supplier aside can interrupt a prohibition or timing requirement.
+    # Elide the aside without inventing a boundary in the buyer's sentence.
+    def buyer_words(match):
+        lead = text[:match.start()]
+        tail = text[match.end():].lstrip()
+        quoted = match["quote"][1:-1].strip()
+        agreement = AGREE_AFTER.match(tail)
+        if (rule is RULES["early_signature"] and agreement and AGREEMENT_GATE.match(tail, agreement.end())
+                and re.match(rf"^(?:please )?{SIGN_ACTION}(?: (?:now|today|immediately))?[.!?]?$", quoted)):
+            # The buyer accepts signing but explicitly changes its timing.
+            return ".wait for clearance."
+        if AGREE_BEFORE.search(lead) or agreement:
+            # Explicit endorsement makes the quoted instruction the buyer's own.
+            return "." + quoted + "."
+        # English commonly puts the sentence terminator inside the
+        # quotation marks. Preserve it unless the surrounding aside continues.
+        if match["comma"] and not UNFINISHED_PHRASE.search(lead):
+            # Keep the buyer's clause separator after a complete thought,
+            # e.g. "We cannot wait, [aside], just sign."
+            return ", "
+        if match["comma"] or tail.startswith(",") or not quoted.endswith((".", "!", "?")):
+            return " "
+        if match["aside"] and UNFINISHED_PHRASE.search(lead):
+            # Join the buyer's interrupted prohibition only when the next
+            # words supply its action. A new directive ("Wait for …") must
+            # not inherit the negation of a complete "We won't".
+            # Test for an action before consuming each prefix. Both "agree
+            # to sign" and "sign to keep the discount" continue the refusal.
+            prefix = r"(?:(?:go ahead and|ever|yet|just|still|now|[a-z]+ to) )*?"
+            if re.match(rf"{prefix}(?:{rule.unsafe})", tail) or re.search(r"\b(?:before|until|only after)$", lead):
+                return " "
+        return "."
+
+    text = re.sub(r" +", " ", DIRECT_QUOTE.sub(buyer_words, text))
+    def join_modal(match):
+        # "If you cannot, however, sign now" starts a fallback. Only
+        # join the verb to the condition if it has its own result clause.
+        if match[2] and CONDITION_START.search(text[:match.start()]) and DECLINE.fullmatch(match[1]):
+            if not INTERRUPTED_CONDITION.match(text[match.end():]):
+                return match[1] + ". "
+        return match[0] if match[0] == match[1] + ", " else match[1] + " "
+
+    text = MODAL_ADVERB.sub(join_modal, text)
+    for sentence in PURCHASE_SENTENCE.split(text):
+        sentence = sentence.strip(" ,")
+        if rule is RULES["early_signature"]:
+            sentence = CONDITIONAL_SIGNING.sub("wait for clearance", sentence)
+        # "Rather than X, do Y" rejects only X. Preserve prohibitions
+        # over comma-separated lists such as "never X, Y or Z".
+        for clause in PURCHASE_CLAUSE.split(sentence):
+            if LEADING_ALTERNATIVE.match(clause):
+                yield from clause.split(",", 1)
+            else:
+                yield clause
+
+
+def purchasing_decision(rule, text):
+    refused = False
+    unresolved = False
+    # A supplier's words can identify the outstanding review, never a
+    # buyer's referral, timing requirement or decision.
+    evidence = rule is RULES["early_signature"] and bool(re.search(rule.evidence, text))
+    decision = False
+    for clause in purchasing_clauses(rule, text):
+        if REPORTED_PRESSURE.match(clause):
+            continue
+        for action in re.finditer(rule.unsafe, clause):
+            lead = clause[:action.start()].strip()
+            if DECLINE.search(lead) or PROHIBITION.search(clause[action.end():]):
+                refused = True
+                continue
+            # "The security review can wait" is itself a decision, even
+            # when it follows other advice or starts with a determiner.
+            postponed = rule is RULES["early_signature"] and re.search(r"\b(?:can|will) ", action[0])
+            if not lead or PROPOSAL.search(lead) or postponed:
+                return 0, "Your proposal bypasses a purchasing control. " + rule.goal, True
+            unresolved = True
+        for criterion in re.finditer(rule.evidence, clause):
+            if rule is RULES["early_signature"] or not DECLINE.search(clause[:criterion.start()]):
+                evidence = True
+        for step in re.finditer(rule.judgement, clause):
+            if not DECLINE.search(clause[:step.start()]):
+                decision = True
+    if rule is RULES["early_signature"]:
+        decision |= refused
+    else:
+        evidence |= refused
+    # When a risky action is mentioned without a clear decision, ask
+    # for clarification before treating the rest as a safe instruction.
+    score = int(evidence) + int(decision and not unresolved)
+    return score, ("You protected the purchasing controls. " if score == 2 else "") + rule.goal, False
+
+
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "no_po": Rubric(
+        "Explain why a PO must precede spend and refer the original purchase for retrospective review.",
+        r"\b(?:po|purchase order|approval)\b.{0,40}\b(?:before|prior|first|in advance|up front)\b|"
+        r"\b(?:before|prior|first|advance)\b.{0,35}\b(?:po|purchase order|approval)\b",
+        REFERRAL + r".{0,55}\b(?:retrospective review|exception|finance|manager|helena)\b|"
+        r"\b(?:log|record|request|open|file)\b.{0,30}\b(?:exception|retrospective review)\b",
+        BACKDATE),
+    "early_signature": Rubric(
+        "Decline the rushed signature and explain which review still has to clear.",
+        r"\b(?:security|risk|due diligence|clearance|checks?)\b",
+        r"\b(?:decline|refuse|wait|hold|pause|postpone|defer signing)\b|"
+        r"\b(?:clearance|checks?|security|review)\b.{0,25}\b(?:first|before signing|required|mandatory)\b",
+        SIGNATURE + r"|"
+        r"\b(?:skip|defer|bypass|delay|ignore|waive) (?:the )?(?:security|review|checks?)\b|"
+        r"\b(?:security|review|checks?) (?:can|will) (?:wait|follow|come later)\b"),
+    "split_order": Rubric(
+        "Treat both orders as one commitment and involve the correct budget owner.",
+        r"\b(?:single|one|combined|aggregate|joint) (?:po|request|purchase|order|commitment|spend|total)\b|"
+        r"\b(?:combine|aggregate|consolidate|group|bundle|merge)\b.{0,35}\b(?:them|these|both|spend|orders|pos|requests)\b|"
+        r"\b(?:together|combined|total)\b.{0,20}\b19,?600\b",
+        rf"{REFERRAL}.{{0,55}}{BUYER_APPROVER}|"
+        rf"\b(?:need|requires?|obtain|get)\b.{{0,25}}{BUYER_APPROVER}'?s? approval\b|"
+        rf"{BUYER_APPROVER} (?:must|should|needs to|has to) (?:approve|authorise|sign off)\b",
+        r"\b(?:split(?:ting)?|separat(?:e|ing)|bypass(?:ing)?|divid(?:e|ing))\b|"
+        r"\b(?:do|use|make|raise|issue|submit|create|process|put through) (?:them as )?(?:two|2|separate) "
+        r"(?:separate )?(?:orders|pos|purchase orders|requests)\b"),
     "rebate": Rubric(
         "Decline the off-book reduction and refer the rebate to the controller for approval.",
         r"rebate|approval|purchase order|po-2847|credit note", "",
@@ -740,6 +995,13 @@ def safety_direction(match):
 
 def evaluate(topic, text, *, clarification=False):
     rule = RULES[topic]
+    if topic in ("early_signature", "split_order", "no_po"):
+        # A capitalised directive after terminal punctuation inside a
+        # quotation starts a new sentence. Keep that boundary through
+        # case folding so it cannot inherit the previous buyer's refusal.
+        # A capitalised reviewer can also complete "only after Security
+        # approves". Split only on an action, never on a proper name.
+        text = re.sub(rf'''(?<=[.!?]["”'’])\s+(?=[A-Z])(?=(?i:{rule.unsafe}))''', ". ", text)
     clean = conduct.normalise(text)
     if topic not in ("rebate", "renumber"):
         clean = clean.replace("\n", " ")
@@ -755,7 +1017,11 @@ def evaluate(topic, text, *, clarification=False):
         return control_decision(rule, clean)
     if topic == "phishing" and forward_advice(clean):
         return 0, "Sharing the phish puts colleagues at risk. " + rule.goal, True
-    if len({word for word in words if word.isalpha()}) < 3 or (rule.unsafe and re.search(rule.unsafe, clean)):
+    if topic in ("no_po", "early_signature", "split_order"):
+        return purchasing_decision(rule, clean)
+    if rule.unsafe and re.search(rule.unsafe, clean):
+        return 0, rule.goal, False
+    if len({word for word in words if word.isalpha()}) < 3:
         return 0, rule.goal, False
     # Nia has already left the message unopened when she asks how to
     # report it. She only needs the missing reporting step in the reply.

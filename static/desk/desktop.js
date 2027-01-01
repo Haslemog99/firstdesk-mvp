@@ -5,8 +5,9 @@ import {chat} from './chat.js';
 import {mail} from './mail.js';
 import {compliance} from './compliance.js';
 import {finance} from './finance.js';
+import {procurement} from './procurement.js';
 
-const careerDesks = {accountant: finance};
+const careerDesks = {accountant: finance, procurement};
 
 const applications = {
   cybersecurity: [{key: 'cases', name: 'Cases', icon: 'siem', kinds: ['investigation', 'containment', 'finding', 'exposure']}],
