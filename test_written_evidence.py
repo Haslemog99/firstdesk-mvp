@@ -39,6 +39,8 @@ def language():
         ("phishing", GOOD), ("patch", "Please upgrade the viewer to the latest approved release."),
         ("patch", "Please install version 14.2 on LAB-07. After the update, let me know."),
         ("patch", "Please upgrade; version 14.2 is required"),
+        ("patch", "Please update the managed PDF viewer to version 14.2 on LAB-07."),
+        ("patch", "Please upgrade the locally installed document viewer to 14.2."),
         ("patch", "I’d like you to install version 14.2 on LAB-07."),
         ("patch", "After the patch, confirm the result. Please apply viewer version 14.2."),
         ("restore", "Do not restore access until you verify the user's identity."),

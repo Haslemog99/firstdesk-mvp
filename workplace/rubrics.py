@@ -138,12 +138,15 @@ RULES = {
         # request to reschedule is not authorisation to install anything.
         r"(?:^|[.!?,;:]\s*|\b(?:please|kindly|(?:can|could|would|will) you|"
         r"(?:need|want|like|ask|asking) (?:you|it|your team) to|request to) )"
-        r"(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\b"
-        # Bind the instruction to its direct object. A specific patch verb
-        # can stand alone, but 'update the ticket' refers to paperwork.
-        r"(?:(?<=upgrade)(?=[.;,]|$)|(?<=install)(?=[.;,]|$)|(?<=patch)(?=[.;,]|$)|"
-        r"\s+(?:(?:the|our|your|a|an|to|on|new|fixed|approved|latest|required|current|security) ){0,5}"
-        r"(?:viewer|pdf|version|release|patch|lab[ -]?0?7|v?14\.2|update|it|software|application|endpoint|device|host)\b)",
+        # A specific patch verb may stand alone. Otherwise match a product
+        # or endpoint in the direct object, allowing product qualifiers but
+        # stopping at a change of clause, preposition or paperwork object.
+        r"(?:(?:install|upgrade|patch|deploy)(?=[.;,!?]|$)|"
+        r"(?:install|apply|patch|update|upgrade|deploy|roll out|bring|move|raise)\s+"
+        r"(?:(?!(?:and|but|for|with|about|regarding|ticket|request|record|note|status|log|report|document(?! viewer)|"
+        r"case|email|comment|description|instructions?|documentation|inventory|timeline|schedule)\b)[\w'-]+ ){0,7}"
+        r"(?:viewer|pdf|version|release|patch|lab[ -]?0?7|v?14\.2|update|it|software|application|endpoint|device|host)\b"
+        r"(?! (?:ticket|request|record|notes?|status|log|report|document|case|email|documentation|schedule)\b))",
         r"\b14\.2\b|(?:required|latest|current|patched|approved|fixed|minimum) (?:build|release|version|update|patch)",
         r"(?:keep|install|downgrade to|stay on) (?:version )?14\.0|"
         r"\b(?:defer\w*|delay\w*|postpon\w*|cancel\w*|reschedul\w*|wait\w*|skip|avoid|hold|put off|"
