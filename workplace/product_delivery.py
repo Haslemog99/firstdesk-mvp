@@ -349,9 +349,11 @@ SKIPPED_PLAN = re.compile(
     rf"\b(?:skip|omit|avoid|exclude|don't run|do not run)(?::| {CHECK_TARGET})")
 STEP_BOUNDARY = re.compile(rf"\bthen\b(?! +{VISIBLE_KEYBOARD})")
 OPEN_VERB = r"(?:open|show|raise|opening|showing|raising)"
-OPEN_KEYBOARD_ACTION = rf"{OPEN_VERB} (?:the )?(?:on-screen )?keyboard\b"
-# Avoiding a repeat action leaves the previously established state intact.
-KEYBOARD_OBJECT = r"(?:(?:the )?(?:on-screen )?keyboard|it)"
+KEYBOARD_NAME = r"(?:the )?(?:on-screen )?keyboard"
+OPEN_KEYBOARD_ACTION = rf"{OPEN_VERB} {KEYBOARD_NAME}\b"
+KEYBOARD_OBJECT = rf"(?:{KEYBOARD_NAME}|it)"
+# A skipped repeat doesn't change the keyboard state, but waiting for
+# the same keyboard ("it") to disappear does.
 NO_REPEAT = re.compile(
     rf"{EXCLUSION}(?:re-?{OPEN_VERB} {KEYBOARD_OBJECT}|"
     rf"{OPEN_VERB} {KEYBOARD_OBJECT} (?:again|a second time))\b")
@@ -372,9 +374,16 @@ EXCLUDED_TEST = re.compile(
     rf"{EXCLUSION}keyboard\b(?![ -](?:is )?{CLOSED_KEYBOARD}\b)|"
     rf"{EXCLUSION}{OPEN_KEYBOARD_ACTION}|"
     r"\b(?:desktop only|only (?:on )?desktop|not open|never open)\b")
-OPEN_KEYBOARD = re.compile(
-    rf"\bkeyboard[ -](?:(?:is|stays|remains|kept|is kept|both) )?(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD})|"
-    rf"\b{OPEN_KEYBOARD_ACTION}")
+# Testing both states includes the open state. Waiting for a dismissal
+# before the next step is a change of state instead.
+KEYBOARD_CHANGE = re.compile(
+    rf"(?P<opened>\b{KEYBOARD_NAME}[ -](?:(?:is|stays|remains|kept|is kept|both) )?"
+    rf"(?:{KEYBOARD_TRANSITION}|{VISIBLE_KEYBOARD}(?: and {KEYBOARD_NAME} {CLOSED_KEYBOARD})?)|"
+    rf"\b{OPEN_KEYBOARD_ACTION})|"
+    rf"\b(?:close|hide|dismiss|closing|hiding|dismissing) {KEYBOARD_OBJECT}\b|"
+    rf"\b{KEYBOARD_OBJECT} (?:to (?:close|hide|disappear|be dismissed)|"
+    rf"closes|hides|disappears|(?:(?:is|has been) )?{CLOSED_KEYBOARD})\b")
+SKIPPED_CLOSE = re.compile(rf"(?:{EXCLUSION}|\bbefore )$")
 # Look for the checkout step or a purchase control. Other steps also have
 # buttons and confirmation messages (e.g. confirming the delivery address).
 PAYMENT_TARGET = (
@@ -407,8 +416,11 @@ def checks_mobile_payment(plan):
             phone = keyboard = False
         if re.search(MOBILE_DEVICE, step):
             phone = True
-        if re.search(r"\bkeyboard\b|\b(?:close|hide|dismiss) it\b", step):
-            keyboard = bool(OPEN_KEYBOARD.search(step))
+        for change in KEYBOARD_CHANGE.finditer(step):
+            if change["opened"]:
+                keyboard = True
+            elif not SKIPPED_CLOSE.search(step[:change.start()]):
+                keyboard = False
         if phone and keyboard and PAYMENT_CHECK.search(SKIPPED_PURCHASE.sub(" ", step)):
             return True
     return False
