@@ -48,6 +48,8 @@ def assessment():
                  "Explain payroll tax 20.5% and national insurance 7.25 percent.",
                  "Explain Payroll: tax 20.50 % of eligible earnings.",
                  "Explain why tax is 0 below the personal allowance.",
+                 "Explain to me why tax is £0 below the personal allowance.",
+                 "Can I get an example of tax £0 below the personal allowance?",
                  "Explain payslip line 3.",
                  "Explain sales tax £270.",
                  "Draft a note about invoice gross £200 for Payroll.",
