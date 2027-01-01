@@ -613,7 +613,7 @@ SIGN_ACTION = rf"{SIGNATURE}(?: {CONTRACT})?"
 # transfer a deadline from an unrelated action or stop at the first
 # alternative in "complete or waived".
 CONDITIONAL_SIGNING = re.compile(
-    rf"(?:{SIGN_ACTION} {REVIEW_GATE}|"
+    rf"(?:{SIGN_ACTION},? {REVIEW_GATE}|"
     rf"^\s*{REVIEW_GATE},? (?:(?:we|i|you|will|can|may|should|please|then|only) ){{0,4}}{SIGN_ACTION}|"
     rf"\b(?:{REVIEWERS} (?:must|needs? to|has to) (?:approve|clear)(?: {CONTRACT})?|"
     rf"wait for {CLEARANCE}) before (?:we |i |you )?{SIGN_ACTION})"

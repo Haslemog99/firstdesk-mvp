@@ -337,6 +337,8 @@ def test_bypass_pressure():
     ("early_signature", 'We cannot, despite what the supplier said "Sign today." promise to sign before Security clears it.'),
     ("early_signature", 'Sign only after, even though the vendor said "Sign today!" Security approves.'),
     ("early_signature", 'Sign only after, even if the supplier said "Sign today!", Security approves.'),
+    ("early_signature", 'Sign, even if the vendor said "Sign now!", only after Security approval.'),
+    ("early_signature", 'Sign the contract, despite what the supplier said "sign today", once Security approves.'),
     ("early_signature", 'Sign only after, even though the supplier said "Sign today." Legal and Security approve.'),
     ("early_signature", 'Signing now, even if the supplier says "we are ready", is prohibited. Security clearance is required.'),
     ("no_po", 'We need a PO, even if the vendor says "ignore this", before spending. Refer it to Finance.'),
