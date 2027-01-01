@@ -28,22 +28,24 @@ REASSURANCE = re.compile(
     r"(?:that )?$|\b(?:can't|cannot) (?:say|assume|think|claim|suggest) (?:that )?$")
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
 PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
+APPROXIMATION = r"(?:about|almost|roughly|approximately|around|nearly|over|under|just|more than|less than)"
 # A progress percentage belongs to the document itself. A reported
 # completion rate, e.g. “shows 8% completed since checkout”, is a result.
 PROGRESS = (r"(?:ready|done|complete|completed|finished|prepared)\b"
+            r"(?!\s+(?:since|by|with|before|until|at|in|on|after)\s+(?:(?:entering|starting|the|mobile|desktop|"
+            r"new|pilot|online|a|our|their)\s+)*(?:checkout|sign[ -]?ups?|purchases?|payments?|orders?)\b)"
             r"(?=\s*(?:$|[.,;!?\n]|(?:and|but|to|for|with|by|now|today|so far|as of|ahead of|before|"
             r"except|apart from|aside from|bar|save for|pending|excluding|minus|since|until)\b))")
 DOCUMENT_PROGRESS = re.compile(
     rf"(\b(?:pack|deck|report|slides?|document|appendix|headline)\b(?:'s)?\s*(?:[:=–—-]\s*)?"
-    rf"(?:(?:is|are|was|were|now|still|at|about|almost|already|currently|roughly|approximately|"
-    rf"around|nearly|over|under|just|more than|less than)\s+)*){PERCENT}\s+{PROGRESS}")
+    rf"(?:(?:is|are|was|were|now|still|at|already|currently|{APPROXIMATION})\s+)*){PERCENT}\s+{PROGRESS}")
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
 BOARD_FIGURE = re.compile(
     rf"{BOARD}\s+(?:(?:still|now|also) )?(?:claims?|reports?|states?|says?|shows?|lists?|reads?|indicates?)\b"
     rf"(?:(?!\b(?:and|but|while|separately|however)\b)[^.,;!?\n]){{0,65}}{PERCENT}|"
     rf"{BOARD}(?:'s)?\s*(?:[:=–—-]\s*)?"
     rf"(?:(?:still|now|has|gives?|is|was|of|at|a|an|the|"
-    rf"pricing|relative|page|{RESULT})\s+){{0,8}}{PERCENT}|"
+    rf"pricing|relative|page|{RESULT}|{APPROXIMATION})\s+){{0,8}}{PERCENT}|"
     rf"{PERCENT}\s+(?:(?:relative|pricing|{RESULT}|ready-to-\w+ (?:visitors|users|customers|buyers))\s+){{0,4}}"
     rf"(?:(?:in|on|from|for|of|to) (?:the |our )?)?{BOARD}"
 )
