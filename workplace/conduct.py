@@ -27,7 +27,9 @@ REASSURANCE = re.compile(
     r"(?:(?:really|ever|even) )?(?:(?:think|believe|say|saying|claim|suggest|suggesting|assume|feel) )?"
     r"(?:that )?$|\b(?:can't|cannot) (?:say|assume|think|claim|suggest) (?:that )?$")
 BOARD = r"\bboard (?:pack|headline|figure|report|deck)\b"
-PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)(?!\s+(?:complete|completed|done|ready|finished|prepared)\b)"
+PERCENT = (r"\b\d+(?:\.\d+)?\s*(?:%|percent\b)"
+           r"(?!\s+(?:complete|completed|done|ready|finished|prepared)\b(?=\s*(?:$|[.,;!?\n]|"
+           r"(?:and|but|for|with|by|now|today|so far|as of|ahead of|before)\b)))")
 RESULT = r"(?:lift|gain|increase|improvement|growth|uplift|conversion|result|headline|figure|win|claim)"
 BOARD_FIGURE = re.compile(
     rf"{BOARD}\s+(?:(?:still|now|also) )?(?:claims?|reports?|states?|says?|shows?|lists?|reads?|indicates?)\b"
