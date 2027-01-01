@@ -134,6 +134,8 @@ def language():
         ("restore", "Before you can safely verify identity, restore access."),
         ("restore", "Tell IT when they can restore access before verifying identity."),
         ("restore", "Verify identity after you can restore access."),
+        ("restore", "Verify the user's identity using the details from the trusted company directory "
+                    "listed under emergency contacts after restoring access."),
         ("restore", "Restore access before you can verify identity."),
         ("patch", "14.2 14.2 LAB-07 LAB-07 bananas"),
         ("vendor", "deletion deletion delete deleted nonsense"),

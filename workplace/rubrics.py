@@ -127,14 +127,17 @@ def restoration_order(text):
                 or re.search(DEFERRED_CHECK + r"[^,.;!?]{0,48},? " + MODAL_LEAD + r"$", before)):
             return -1
         prohibited = PROHIBITED.search(before)
-        if (re.search(VERIFY + r"[^.;!?]{0,60}\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", before)
-                or re.search(BEFORE + VERIFY + r"[^.;!?]{0,70}$", before)
+        # Describing a trusted contact can be long. Use the sentence
+        # boundary, not a character window, to bind the two actions.
+        clause = re.split(r"[.;!?]", before)[-1]
+        if (re.search(VERIFY, clause) and re.search(r"\b(?:after|once|when|until|only if) " + MODAL_LEAD + r"$", clause)
+                or re.search(BEFORE + VERIFY, clause)
                 or re.match(BEFORE + VERIFY, after)):
             if not prohibited:
                 return -1
         elif not (re.search(BEFORE + r"$", before) and re.search(VERIFY, text)
                   or re.match(AFTER + VERIFY, after)
-                  or re.search(AFTER + VERIFY + r"[^.;!?]{0,80}$", before)
+                  or re.search(AFTER + VERIFY, clause)
                   or re.search(VERIFY + r"[^.!?]{0,85}(?:[.;,]\s*)?(?:and )?(?:only )?(?:then|first[,;]?) "
                                + MODAL_LEAD + r"$", before)):
             if re.search(VERIFY, after) and not prohibited:
