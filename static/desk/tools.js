@@ -153,6 +153,10 @@ async function openCiPanel(){
 // and load its data. Used by the desktop icons so SIEM / Jira / Sheets etc.
 // always show their own tab instead of just toggling the same window.
 function openToolTab(tab){
+  if (window.desk?.space?.role_desk && cc === 'accountant') {
+    const views = {bank: 'bank', invoices: 'sales', journals: 'ledger', tb: 'reports', bs: 'reports', pnl: 'reports'};
+    return desk.open(views[tab] || 'ledger');
+  }
   const w=document.getElementById('w-tool');
   if(!w.classList.contains('active')){w.classList.add('active','win-max');fw('tool')}
   // Highlight the matching tab inside #toolTabs
