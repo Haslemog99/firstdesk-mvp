@@ -70,10 +70,11 @@ PERSONAL_TAX = re.compile(
     r"take[ -]home)\b")
 PAY_SOURCE = re.compile(
     r"\b(?P<link>from|on|against) (?:(?:the|this|that|an?|each|our|my|your|their|his|her|its) )?"
-    rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')?(?: {PAY_COMPONENT})?)\b"
+    rf"(?:{PAY_COMPONENT}|(?:employees?|workers?|staff)(?:'s|')? {PAY_COMPONENT}|"
+    r"(?:employees?|workers?|staff)(?=$|[.,;!?]|\s+(?:who|for|in|at|last|this|on|and|during|below|above)\b))\b"
     r"(?! (?:invoices?|receipts?|orders?|bills?|quotes?|purchases?|sales)\b)")
 ACTUAL_TAX = re.compile(
-    r"\b(?:payroll|employer|pension provider|actual|confirmed|recorded|last (?:week|month|quarter|year)|"
+    r"\b(?:actual|confirmed|recorded|last (?:week|month|quarter|year)|"
     r"this (?:week|month|quarter)|yesterday)\b")
 DEDUCTION = re.compile(r"\b(?:withheld|withholds?|withholding|deduct(?:ed|s|ing)?|took|taken|taking|takes?)\b")
 DEDUCTED_VALUE = re.compile(
@@ -82,7 +83,8 @@ DEDUCTED_VALUE = re.compile(
     r"(?:(?:was|is|has|have|had|been|being|already|also|actually|directly) )*"
     r"(?:withheld|deducted|taken|took|paid)\b"
     r"(?! (?:(?:the|a|my|our|their|your|too|more|less|some|no|income|additional) )*"
-    r"(?:tax|paye|national insurance|contributions?|deductions?|it|an amount|money)\b| [£$€\d])")
+    r"(?:tax|paye|national insurance|contributions?|deductions?|it|an amount|money)\b| [£$€]|"
+    r" \d+(?!\d| (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|times?)\b))")
 SALES_TAX_PREFIX = r"\b(?:sales|purchase|goods and services|value added|transaction|excise)[ -]"
 TRANSACTION_TAX = re.compile(rf"{SALES_TAX_PREFIX}tax\b")
 USE_TAX = re.compile(r"\buse[ -]tax\b")
@@ -227,7 +229,8 @@ def pay_context(row, label):
     if TRANSACTION.search(source):
         return False
     if label in ("tax", "use tax", "paye"):
-        if DEDUCTION.search(source) and re.search(r"\bemployer\b", source):
+        if DEDUCTION.search(source) and re.search(r"\b(?:(?:my|our|your|their|his|her) employer|"
+                                                  r"employer (?:took|deducted|withheld))\b", source):
             return True
         if label != "use tax" and TAX_PAYER.search(source):
             return True
@@ -280,6 +283,8 @@ def private_line(label, before, after, amount, preceding, has_period, source_fie
             # how PAYE is deducted does not turn a year into an amount.
             pay = PAY_SOURCE.match(suffix.lstrip())
             document = BLANK_STATEMENT.sub("", row)
+            if HEADING.search(before) and not DEDUCTED_VALUE.match(suffix):
+                return False
             return bool(DEDUCTED_VALUE.match(suffix) or pay and (
                 pay["link"] == "from" or STATEMENT.search(document) or PAYROLL_EXTRACT.search(document)
                 or PERSONAL_TAX.search(document) or TAX_OWNER.search(document)))
