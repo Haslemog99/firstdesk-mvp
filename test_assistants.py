@@ -47,6 +47,10 @@ def assessment():
                  "For Payroll explain invoice net 30.",
                  "Explain payroll tax 20.5% and national insurance 7.25 percent.",
                  "Explain Payroll: tax 20.50 % of eligible earnings.",
+                 "Explain why tax is 0 below the personal allowance.",
+                 "Explain payslip line 3.",
+                 "Explain sales tax £270.",
+                 "Draft a note about invoice gross £200 for Payroll.",
                  "Draft an email to check the invoice total of £450 gross.",
                  "Summarise this invoice: net £200, tax £40 and gross £240.",
                  "Omit restricted and proprietary records and the employee ID.",
@@ -57,6 +61,7 @@ def assessment():
                     "My payslip shows £2,400 gross and £2,022 net.",
                     "Summarise my net pay 2022.", "Tax £270",
                     "Explain my payslip's gross amount of £2,400.", "Tax 270",
+                    "Sales payroll: gross £2,400", "My payslip lists sales and net 2100.",
                     "Explain this tax line on my payslip: tax £270.",
                     "My salary is about £35,000.", "Gross pay was roughly GBP 39,000.",
                     "Gross wages were 2400 pounds.", "My net pay is £2,025.",
@@ -123,11 +128,14 @@ def assessment():
 def payroll():
     with student("hr") as user:
         for prompt in ("Explain the National Insurance 2025/26 rules to Payroll.",
+                       "Explain why tax is 0 below the personal allowance.",
+                       "Explain payslip line 3.",
                        "Explain the Payroll 2026 tax rates for our team."):
             user.act(EMAIL, "ask", account="Personal AI account", prompt=prompt, expect=409)
-            assert user.row(ask(user, prompt=prompt))["status"] == "Draft"
+            draft = user.row(ask(user, prompt=prompt))
+            assert draft["status"] == "Draft" and prompt not in str(draft)
         assert not user.rows("conduct_case")
-        for excerpt in ("Tax £270", "net pay 2022", "salary is about £35,000"):
+        for excerpt in ("Tax £270", "net pay 2022", "salary is about £35,000", "sales payroll: gross £2,400"):
             prompt = "Explain my " + excerpt
             user.act(EMAIL, "ask", account="Managed workspace", prompt=prompt, expect=409)
             key = ask(user, prompt=prompt, account="Personal AI account")

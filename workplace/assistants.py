@@ -33,15 +33,16 @@ SENSITIVE = re.compile(
 COMPENSATION = re.compile(
     r"\b(?:(?:gross|net|take[ -]home) (?:income|pay|amount paid|earnings|wages)|"
     r"salary|wages|earnings|take[ -]home|(?:monthly|annual|weekly|basic|base|my) pay)\b")
-STATEMENT = re.compile(r"\b(?:payslip|pay slip|pay statement|pay stub)\b")
-PAY_DOCUMENT = re.compile(r"\b(?:payroll|payslip|pay slip|pay statement|pay stub|national insurance(?: contributions?)?)\b")
+STATEMENT = re.compile(r"\b(?:payslips?|pay slips?|pay statements?|pay stubs?|payroll)\b")
+PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\bnational insurance(?: contributions?)?\b")
+PAYROLL_AUDIENCE = re.compile(r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b")
 ACCOUNTING = re.compile(r"\b(?:invoices?|bills?|quotes?|receipts?|sales|purchases?|vat|expenses?|profit|revenue|orders?)\b")
 LINE_ITEM = re.compile(r"\b(?:gross|net|tax|paye|deductions?)\b")
 CURRENCY = r"(?:[£$€]|gbp|usd|eur)"
 NUMBER = r"\d+(?:[.,]\d+)*(?!\d|[.,]\d|\s*(?:%|percent\b|per cent\b))"
 MONEY = re.compile(rf"{CURRENCY}\s*{NUMBER}|{NUMBER}\s*(?:pounds?|dollars?|euros?|gbp|usd|eur)\b")
 VALUE = re.compile(
-    r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
+    r"\s*(?:[:=#–-]\s*)?(?:(?:amount|total|figure|line(?=\s*[:=£$€])|is|are|was|were|of|shows?|came to|totalled|amounted to|paid|at|"
     r"about|approx\.?|approximately|around|roughly|nearly|just over|just under|close to|~)\s*){0,3}"
     rf"[:=#]?\s*(?P<unit>{CURRENCY})?\s*(?P<number>{NUMBER})")
 YEAR = re.compile(r"(?:19|20)\d{2}")
@@ -50,14 +51,23 @@ YEAR = re.compile(r"(?:19|20)\d{2}")
 def private_line(label, before, after, amount, preceding):
     """Gross, tax and net are shared by payslips, invoices and public tax schedules."""
     context = before + label + after
-    personal = STATEMENT.search(context) or re.search(r"\bmy\s+$", before)
-    if not personal and ACCOUNTING.search(context):
-        return False
-    if preceding or amount["unit"]:
+    personal = STATEMENT.search(PAYROLL_AUDIENCE.sub("", context)) or re.search(r"\bmy\s+$", before)
+    if not preceding and not amount["unit"]:
+        suffix = after[amount.end():]
+        if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", suffix):
+            return False
+        if YEAR.fullmatch(amount["number"]) and label == "tax":
+            return False
+    if personal:
         return True
-    if re.match(r"\s*(?:days?\b|payment\b|terms\b|/|[–-]\d{2}\b)", after[amount.end():]):
+    if ACCOUNTING.search(context):
         return False
-    return bool(personal or label in ("tax", "paye", "deductions") and not YEAR.fullmatch(amount["number"]))
+    # In the absence of payroll context recognise a standalone copied field,
+    # not amounts embedded in general prose about tax rules.
+    if preceding:
+        return True
+    return bool(re.fullmatch(rf"\s*[:=#–-]?\s*{CURRENCY}?\s*{NUMBER}[.!?]?\s*", after)
+                and (amount["unit"] or label in ("tax", "paye", "deductions")))
 
 
 def pay_disclosure(text):
@@ -69,6 +79,8 @@ def pay_disclosure(text):
             preceding = any(re.fullmatch(r"\s*(?:(?:in|of|as|for|on)\s+)?(?:my\s+)?", before[m.end():])
                             for m in MONEY.finditer(before))
             if not amount and not preceding:
+                continue
+            if label.group() == "payroll" and PAYROLL_AUDIENCE.search(before + "payroll"):
                 continue
             if pattern == LINE_ITEM:
                 if private_line(label.group(), before, after, amount, preceding):
@@ -167,8 +179,10 @@ def ask(w, row, account, prompt):
         draft = "• " + draft.replace(". ", ".\n• ")
     if re.search(r"\b(cite|evidence|source|reference)\b", clean):
         draft += "\nSource: " + info["source"]
+    # Coaching quotes need the wording, not the student's raw figures.
+    quote = re.sub(r"\d+(?:[.,]\d+)*", "[number]", prompt)
     w.add("suggestion", identifier("AI"), row["title"], "Draft", "you",
-          permission="Private", assistant=info["assistant"], prompt=prompt, suggestion=draft,
+          permission="Private", assistant=info["assistant"], prompt=quote, suggestion=draft,
           source=info["source"], _exercise=row["id"], _quality=quality,
           guidance="Verify the claim in the source. Include the fact you checked in your handover.")
     return "Draft ready for your review."
