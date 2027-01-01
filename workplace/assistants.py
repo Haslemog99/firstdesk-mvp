@@ -386,15 +386,17 @@ def pay_disclosure(text):
             # Inspect the units on the value's own line, before splitting
             # the label's row from the rest of a pasted notice.
             while amount and not amount["unit"]:
+                # A list marker on a new line is an instruction, including
+                # immediately below a heading with no intervening count.
+                if (re.search(r"\n[ \t]*$", after[:amount.start("number")])
+                        and amount["number"].isdigit() and re.match(r"[.)]\s+\S", after[amount.end():])):
+                    amount = None
+                    break
                 count = COUNT_UNITS.match(after, amount.end())
                 if not count:
                     break
                 # A count may itself precede a value column.
                 after = after[count.end():].lstrip(" \t,;|")
-                # A numbered instruction on a new line isn't another column.
-                if re.match(r"\s*\n\s*\d+[.)]\s", after):
-                    amount = None
-                    break
                 amount = VALUE.match(after)
             # "Tax £0 on wages" labels the amount as tax. Let the tax
             # rule decide whether that is a general example or personal.
