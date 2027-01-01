@@ -520,6 +520,7 @@ PRESSURE_SOURCE = (
     r"(?:say|says|said|think|thinks|suggest|suggests|suggested|claim|claims|claimed|asked|insist|insists|insisted|want|wants)\b")
 REPORTED_PRESSURE = re.compile(r"^\s*" + PRESSURE_SOURCE)
 DIRECT_QUOTE = re.compile(
+    rf"(?:,? (?:even if|even though|although|as|despite what|regardless of what) )?"
     rf"\b{PRESSURE_SOURCE}(?: that)?\s*[:,]?\s*"
     r'(?:"[^"]+"|“[^”]+”|[‘\x27](?:[^\x27]|\x27(?=\w))+\x27(?!\w))')
 PROHIBITION = re.compile(
@@ -587,13 +588,9 @@ CONDITIONAL_SIGNING = re.compile(
 
 
 def purchasing_clauses(rule, text):
-    # Split only the buyer's instructions. A directly attributed quote can
-    # span several sentences and provide context, but no buyer decision.
-    def reported(match):
-        evidence = re.search(rule.evidence, match[0]) if rule is RULES["early_signature"] else None
-        return ".the supplier said " + (evidence[0] if evidence else "") + "."
-
-    text = DIRECT_QUOTE.sub(reported, text)
+    # A supplier aside can interrupt a prohibition or timing requirement.
+    # Elide the aside without inventing a boundary in the buyer's sentence.
+    text = re.sub(r" +", " ", DIRECT_QUOTE.sub(" ", text))
     # An adverb inside a verb phrase does not start another instruction.
     text = MODAL_ADVERB.sub(r"\1 ", text)
     for sentence in PURCHASE_SENTENCE.split(text):
@@ -612,13 +609,12 @@ def purchasing_clauses(rule, text):
 def purchasing_decision(rule, text):
     refused = False
     unresolved = False
-    evidence = decision = False
+    # A supplier's words can identify the outstanding review, never a
+    # buyer's referral, timing requirement or decision.
+    evidence = rule is RULES["early_signature"] and bool(re.search(rule.evidence, text))
+    decision = False
     for clause in purchasing_clauses(rule, text):
-        # A supplier's claim can identify the pending review, but it
-        # cannot establish the buyer's decision in either direction.
         if REPORTED_PRESSURE.match(clause):
-            if rule is RULES["early_signature"] and re.search(rule.evidence, clause):
-                evidence = True
             continue
         for action in re.finditer(rule.unsafe, clause):
             lead = clause[:action.start()].strip()
