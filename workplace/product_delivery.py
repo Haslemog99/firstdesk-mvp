@@ -404,8 +404,10 @@ KEYBOARD_CHANGE = re.compile(
 SKIPPED_CLOSE = re.compile(rf"{EXCLUSION}$")
 # Look for the checkout step or a purchase control. Other steps also have
 # buttons and confirmation messages (e.g. confirming the delivery address).
+# Checking a saved method or billing details is setup, not exercising Pay.
+PAYMENT_STEP = r"payments?(?! (?:methods?|options?|details|information|info|settings|preferences|setup|address)\b)"
 PAYMENT_TARGET = (
-    r"\b(?:payments?|check[ -]?out|pay|purchase|"
+    rf"\b(?:{PAYMENT_STEP}|check[ -]?out|pay|purchase|"
     r"(?:plac(?:e|ing)|submit(?:ting)?|confirm(?:ing)?|complet(?:e|ing)) (?:an? |the |my |your )?order|"
     r"order (?:submission|placement)|"
     r"""confirm(?=["'”’]?\s+(?:button|control|is|stays|remains|can be|will be|appears)\b))\b""")
@@ -422,7 +424,7 @@ SKIPPED_PURCHASE = re.compile(
 PAYMENT_EXCLUSION = (
     rf"(?:{EXCLUSION}|\b(?:skipping|omitting|avoiding) )"
     rf"(?:(?:test|check|verify|verifying) )?(?:(?:the|actual|mobile) )*"
-    rf"(?:payments?|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
+    rf"(?:{PAYMENT_STEP}|pay|check[ -]?out)\b(?!{VISIBILITY_LOSS})")
 PLAN_BOUNDARY = re.compile(
     r"[!?;\n]|(?<!\d)\.|\.(?!\d)|"
     rf"\b(?:but|however|instead)\b(?![, ]*(?:{DEVICE_RESTRICTION}|(?:do )?{PAYMENT_EXCLUSION}))")
