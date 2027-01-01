@@ -293,6 +293,8 @@ export class Windows {
   raise(frame, focus = false) {
     if (!frame.element.isConnected) return;
     if (frame !== this.front || focus) {
+      // A new window is already last in the map before its first paint.
+      if (!frame.element.classList.contains('is-front')) this.apps.get(frame.key)?.activate?.();
       this.shown = null;
       this.frames.delete(frame.key);
       this.frames.set(frame.key, frame);

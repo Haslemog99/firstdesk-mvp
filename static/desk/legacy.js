@@ -97,6 +97,9 @@ async function history(frame) {
 function tool(key, name, icon) {
   return {
     key, name, icon, shortcut: true,
+    activate() {
+      api.post('/api/track', {kind: 'tool_switch', ref: key}, {silent: true}).catch(() => {});
+    },
     mount(frame) {
       const panel = el('div', 'tp-body');
       const actions = [];

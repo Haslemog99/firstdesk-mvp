@@ -55,6 +55,18 @@ def evidence_across_windows(page):
     expect(evidence).to_have_value("")
 
 
+def legacy_switches(page):
+    switches = []
+    page.on("request", lambda req: switches.append(req.post_data_json)
+            if req.url.endswith("/api/track") else None)
+    for key in ("siem", "edr", "siem"):
+        with page.expect_response("**/api/track") as tracked:
+            open_app(page, key)
+        assert tracked.value.ok
+    page.evaluate("() => desk.refresh()")
+    assert switches == [{"kind": "tool_switch", "ref": key} for key in ("siem", "edr", "siem")]
+
+
 def controls(page):
     mail = page.locator("[data-app=inbox]")
     files = page.locator("[data-app=files]")
@@ -190,5 +202,7 @@ if __name__ == "__main__":
         for career in ROLES:
             with desktop(browser, career) as page:
                 simultaneous(page, career)
+                if career == "cybersecurity":
+                    legacy_switches(page)
         browser.close()
     print("PASS · Windows, keyboard, restoration, phone layout and simultaneous career tools")
