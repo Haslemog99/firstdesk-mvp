@@ -94,7 +94,11 @@ export function tasks(desk) {
   }
   const search = searchBox('Find assignment', value => { term = value; render(); });
   filter.onchange = render;
-  desk.updateView = render;
+  desk.updateView = background => {
+    // Replacing an open native picker also dismisses its keyboard menu.
+    if (background && detail.querySelector('select:focus')) return;
+    render();
+  };
   render();
   return el('div', 'desk-page', toolbar('Tasks', search, filter), layout);
 }

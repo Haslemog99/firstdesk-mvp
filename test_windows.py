@@ -30,6 +30,11 @@ def evidence_across_windows(page):
     tasks.locator("[data-id=t2]").click()
     evidence = tasks.get_by_label("Shared file", exact=True)
     evidence.select_option("DOC-01")
+    evidence.focus()
+    with page.expect_response("**/api/tasks"):
+        page.evaluate("async () => { desk.loaded = 0; await desk.refresh(true); }")
+    expect(evidence).to_be_focused()
+    expect(evidence).to_have_value("DOC-01")
     open_app(page, "chat")
     page.locator(".conversation[data-thread=manager]").click()
     draft = page.locator("[data-app=chat] textarea")
