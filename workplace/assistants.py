@@ -114,8 +114,8 @@ DATED_VALUE = re.compile(
 # Beside salary or net pay the same two numbers can be a pay range.
 FISCAL_LABELS = {"tax", "paye", "deduction", "deductions"}
 TAX_PERIOD = re.compile(
-    r"^[ \t]*(?P<separator>[:=])?[ \t]*(?:(?:paid|withheld|deducted)\b[ \t]*[:=]?[ \t]*)?"
-    r"(?:(?:for|in|during) (?:the )?)?(?:(?:tax|fiscal|financial) year\b[ \t]*[:=]?[ \t]*)?"
+    r"^[ \t]*[:=]?[ \t]*(?:(?P<label>paid|withheld|deducted|adjustments?|refunds?)\b[ \t]*[:=]?[ \t]*)?"
+    r"(?P<temporal>(?:(?:for|in|during) (?:the )?)?(?:(?:tax|fiscal|financial) years?\b[ \t]*[:=]?[ \t]*)?)"
     rf"(?:(?P<single>\([ \t]*{YEAR.pattern}[ \t]*\))|"
     rf"(?P<open>\()?[ \t]*{YEAR.pattern}[ \t]*(?:to\b|through\b|[–—/-])[ \t]*"
     rf"(?:{YEAR.pattern}|\d{{2}})\b(?![.,]\d)(?(open)[ \t]*\)))")
@@ -124,13 +124,18 @@ TAX_PERIOD = re.compile(
 def after_period(field, before):
     """Return the value column and whether the field already supplied its year."""
     current = field
-    comparing_years = COMPARE.search(ROW.split(before)[-1]) or re.search(r"\b(?:years|periods)\b", before)
+    comparing_years = bool(COMPARE.search(ROW.split(before)[-1]))
     compared = False
     while period := TAX_PERIOD.match(current):
-        prefix = current[:period.start("single")]
-        if period["single"] and (":" in prefix or "=" in prefix or (current != field and not compared)):
-            # Parentheses in the value column indicate an adjustment.
-            break
+        if period["temporal"]:
+            comparing_years = True
+        if period["single"] and not period["temporal"]:
+            # A single parenthesised number in a value column is a
+            # negative adjustment. A fiscal range has its own syntax.
+            prefix = current[:period.start("single")]
+            if (":" in prefix or "=" in prefix or (current != field and not compared)
+                    or (period["label"] and not comparing_years)):
+                break
         tail = current[period.end():].lstrip(" \t")
         # A unit attached to the last number makes it a value. An
         # explicit currency starting a new amount belongs to that amount.
