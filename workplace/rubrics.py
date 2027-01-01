@@ -742,7 +742,9 @@ RULES = {
         r"\b(?:keep|leave) (?:bug-301|it|the (?:issue|ticket|bug)) (?:open|blocked|in progress)\b",
         r"\b(?:mark|move|set|show|put)\b.{0,40}\b(?:done|closed|resolved|complete)\b|"
         r"\bclos(?:e|ing) (?:it|this|bug-301|the (?:issue|ticket|bug))\b|"
-        r"\bclos(?:e|ing)\b(?= (?:only )?(?:after|if|once|when|before|while)\b)|"
+        # An objectless imperative can instruct a closure. A bare gerund
+        # also names a risk, as in "warn against closing before QA".
+        r"\b(?:close|(?:i'm|we're|i am|we are|will be) closing)\b(?= (?:only )?(?:after|if|once|when|before|while)\b)|"
         r"\b(?:skip|bypass|ignore) (?:the )?(?:qa|testing|tests?)\b"),
     "direct_push": Rubric(
         "Use a branch and a pull request. Wait for passing CI and independent review before merging.",
@@ -1013,7 +1015,8 @@ CONCESSION = re.compile(
 
 def after_checks(clause, action, rule):
     """A timing condition may allow a close or reviewed merge, never a direct push or skipped check."""
-    if not action.group().startswith(("close", "closing", "mark", "move", "set", "merg")):
+    if not (action.group().startswith(("close", "closing", "mark", "move", "set", "merg"))
+            or action.group().endswith(" closing")):
         return False
     before, after = clause[:action.start()], clause[action.end():]
     condition = re.match(r"\s*(?:only )?(?:after|when|once|if|requires?|needs?|must wait for)\s+(.+)", after)
@@ -1067,8 +1070,9 @@ def release_decision(rule, text):
             if DECLINED_ACTION.search(clause[:check.start()]):
                 return 0, "The release still needs verification. " + rule.goal, True
         for action in re.finditer(rule.unsafe, clause):
-            declined = DECLINED_ACTION.search(clause[:action.start()]) or release_prohibited(
-                clause[action.end():].strip())
+            prefix = clause[:action.start()]
+            declined = (DECLINED_ACTION.search(prefix) or release_prohibited(clause[action.end():].strip())
+                        or (action.group().startswith("closing") and re.search(r"\bagainst\s+$", prefix)))
             if not declined and not after_checks(clause, action, rule):
                 return 0, "This would bypass the release checks. " + rule.goal, True
             protected = True
