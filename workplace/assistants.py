@@ -40,7 +40,9 @@ PAYROLL_SOURCE = r"(?:summar(?:y|ies)|reports?|statements?|exports?|records?|fil
 PAYROLL_PRODUCT = re.compile(
     rf"\bpayroll(?:\s+{PAYROLL_SOURCE})?\s+"
     r"(?:processing|services?|software|subscriptions?|licen[cs]es?|fees?|invoices?|providers?|expenses?)\b")
-PAYROLL_EXTRACT = re.compile(rf"\bpayroll(?:\s+{PAYROLL_SOURCE}\b|(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b))")
+PAYROLL_EXTRACT = re.compile(
+    rf"\bpayroll(?:\s+{PAYROLL_SOURCE}\b|(?=\s*[:=#–-]|\s+(?:gross|net|tax|paye|deductions?)\b))"
+    r"|\b(?:from|per|in|on|according to)\s+(?:the |my )?payroll\b")
 PAY_DOCUMENT = re.compile(rf"{STATEMENT.pattern}|\b(?:payroll|national insurance(?: contributions?)?)\b")
 PAYROLL_AUDIENCE = re.compile(
     r"\b(?:to|for|ask|email|tell|contact|with) (?:the )?payroll(?: team)?\b"
@@ -68,6 +70,8 @@ def pay_context(row, label):
     if STATEMENT.search(source) or PAYROLL_EXTRACT.search(source):
         return True
     if label == "tax":
+        if re.search(r"\b(?:invoices?|bills?|receipts?|vat)\b", source):
+            return False
         if PERSONAL_TAX.search(source):
             return True
         if TAX_RULE.search(source):
