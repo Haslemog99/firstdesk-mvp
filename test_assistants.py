@@ -70,7 +70,8 @@ def assessment():
         assert a.get("/api/score")["ai_collaboration"]["count"] == 0
         a.act(key, "inspect")
         assert "£25" in str(a.row(key)["fields"]["original"])
-        decide(a, key, reason=CORRECTION + " POL-04 says personal data must stay out of prompts.")
+        handover = CORRECTION + " POL-04 says personal data must stay out of prompts."
+        decide(a, key, reason=handover)
         assert a.get("/api/score")["dimensions"]["ai_collaboration"] == 10
         a.advance()
         key = ask(a, "AI-POL-02-chat", "Explain leave rules for my teammate using the handbook.")
