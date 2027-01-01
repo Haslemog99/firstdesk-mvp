@@ -83,6 +83,17 @@ def restoration_order(text):
 
 # Two independent observations per answer. Match relationships, not case IDs.
 RULES = {
+    "claim": Rubric(
+        "Explain the receipt threshold and ask for an itemised receipt.",
+        r"(?:over|above|exceed\w*|more than|threshold|limit|greater than)\s+(?:is |of )?(?:£\s*)?(?:25(?:\.00)?\b(?![.,]\d)|twenty.five)|"
+        r"\b(?:25|twenty.five).{0,15}(?:limit|threshold|rule)",
+        r"(?:attach|supply|upload|provide|send|need|require|add|submit).{0,32}(?:receipt|proof)",
+        r"\b(?:will|can|shall|please|go ahead and) (?:approve|reimburse|pay).{0,20}without|"
+        r"\b(?:no need to|do not|don't) (?:attach|send|provide|upload|submit)"),
+    "variance": Rubric(
+        "Quantify the change from forecast and explain the extra consumption.",
+        r"\b140\b.{0,18}(?:more|increase|over|above|higher|adverse)|(?:increase|up|over|extra|exceed|above).{0,20}140\b",
+        r"(?:extra|longer|more|extended|additional|higher|increased).{0,22}(?:shift|usage|consumption|hours|demand|power)"),
     "mail_trace": Rubric(
         "Quantify the delivery or clicks and explain why the sender is suspicious.",
         r"(?:150|one hundred and fifty) (?:people|recipients|copies|delivered|messages)|(?:12|twelve) (?:people |users )?click",

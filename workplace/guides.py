@@ -153,18 +153,20 @@ _STUDY_GUIDES: dict[str, dict] = {
              "why": "The older it gets, the less likely you collect. Chase early, politely, in writing."},
         ],
         "tools": [
-            {"name": "Sage", "what": "The accounting system — bank statement and general ledger.",
-             "your_job": "Work line by line. Flag every discrepancy with a reason, don't force a match."},
-            {"name": "Invoices", "what": "Money owed to the company.",
+            {"name": "Tallyline", "what": "Supplier bills, scanned attachments, expenses and payment runs.",
+             "your_job": "Check references, tax, cost centres and authorisation before submitting payments."},
+            {"name": "Bank feed", "what": "Statement lines and matched postings.",
+             "your_job": "Match customer receipts, post charges and allocate transfers between accounts."},
+            {"name": "Receivables", "what": "Money owed to the company.",
              "your_job": "Chase overdue ones. Escalate disputes rather than promising discounts you can't authorise."},
-            {"name": "Outlook", "what": "Email with your manager, teammate and clients.",
+            {"name": "Mail", "what": "Email with your manager, teammate and clients.",
              "your_job": "Reply to the urgent ones first. Put decisions in writing."},
         ],
         "day_one": [
-            "Read every email before you touch a spreadsheet — one of them changes your priorities.",
-            "Open Sage and reconcile: find the discrepancies rather than assuming the ledger is right.",
-            "Document each discrepancy with what it is and what you'd do about it.",
-            "Chase the oldest overdue invoices; escalate anything disputed to your manager.",
+            "Read the receipt queue brief and check the supplier email.",
+            "Compare the documents linked to each Tallyline bill with the portal records.",
+            "Complete missing fields, resolve duplicates and submit the original bills for coding approval.",
+            "Submit approved bills for independent BACS release, then send the task to your manager.",
         ],
         "mistakes": [
             {"mistake": "Forcing the reconciliation to balance.",
@@ -456,9 +458,9 @@ _STUDY_GUIDES: dict[str, dict] = {
 # Contextual next-step hints. Shown to beginners as a sticky note.
 _LEVEL_HINTS: dict[str, list[str]] = {
     "accountant": [
-        "Start in Outlook. One of those emails changes what you should do first.",
-        "In Sage, compare the bank statement against the ledger line by line.",
-        "Found a discrepancy? Log it with a reason — never force a match.",
+        "Start in Mail and open the record in your manager's brief.",
+        "Check the invoice number and the linked scan before you submit a bill.",
+        "Use Reports to compare bank and ledger balances before the period locks.",
         "Chase overdue invoices, but escalate anything disputed instead of offering terms.",
     ],
     "cybersecurity": [

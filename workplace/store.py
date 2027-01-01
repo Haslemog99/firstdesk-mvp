@@ -58,11 +58,13 @@ class Store:
                 if previous and "POL-04" not in workspace.records and "POL-01" in workspace.records:
                     with workspace.acting("system"):
                         assistants.onboard(workspace)
+                from . import seed_role
                 if previous and not state.get("career_day") and workspace.day and workspace.career in ("grc", "cybersecurity"):
-                    from . import seed_role
                     with workspace.acting("system"):
                         seed_role(workspace, self.db)
                         workspace.changed = True
+                # A run keeps its original task set and entry points on upgrade.
+                state["role_desk"] = bool(session.get("role_desk"))
                 while workspace.day < session.get("current_day", 1):
                     workspace.day += 1
                     state["day"] = workspace.day
@@ -167,6 +169,10 @@ class Store:
             )
         elif kind == "invoice":
             self.db["invoices"].update_one({**scope, "id": data["id"]}, {"$set": data})
+        elif kind == "answered":
+            self.db["emails"].update_many(
+                {**scope, "run_id": run_id, "record_id": data["record_id"], "requires_action": True},
+                {"$set": {"replied": True}})
         elif kind == "handover":
             # Recovery may already have resolved this incident before the case closes.
             tickets = self.db["jira_tickets"]

@@ -419,7 +419,8 @@ def review(workspace, day=None):
     graded = list(decisions.values())
     for key, draft in drafts.items():
         if key not in decisions:
-            graded.append({"_score": 0, "prompt": draft["prompt"],
+            graded.append({"_score": 0, "prompt": draft["prompt"], "assistant": draft.get("assistant"),
+                           "source": draft.get("source"),
                            "coaching": "You left this draft undecided. Check the source and send a decision."})
     score = round(sum(r["_score"] for r in graded) / len(graded), 1) if graded else None
     examples = sorted(graded, key=lambda r: r["_score"])
@@ -427,4 +428,5 @@ def review(workspace, day=None):
         examples = [examples[0], examples[-1]]
     return {"score": score, "assessed": bool(graded), "count": len(graded),
             "undecided": len(graded) - len(decisions),
-            "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"]} for r in examples]}
+            "examples": [{"quote": conduct.quote(r["prompt"]), "advice": r["coaching"],
+                          "assistant": r.get("assistant"), "source": r.get("source")} for r in examples]}

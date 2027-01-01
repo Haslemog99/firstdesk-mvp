@@ -1,0 +1,150 @@
+"""Accounting controls through the public API, including denied and replayed writes."""
+from unittest.mock import patch
+
+from journey import student
+from test_assistants import ask, decide
+
+OFFICE = "5001 · Office supplies"
+OPERATIONS = "Operations"
+TRAVEL = "5006 · Travel"
+VARIANCE = "Costs are £140 above forecast due to extra shifts in the lab."
+RETURN = "Hi David, claims over £25 require an itemised receipt. Please attach the train receipt."
+
+
+def bank(u):
+    u.act("BANK-22", "match", first="AR-5021", second="AR-5025", expect=409)
+    u.act("BANK-22", "match", first="AR-5021", second="AR-5024")
+    u.act("BANK-21", "create", code="5025 · Bank charges")
+    u.act("BANK-23", "transfer", destination="1002 · Reserve")
+    assert not u.row("BANK-22").get("receipt")
+    u.act("AR-5025", "chase", message="Can you confirm a settlement date for AR-5025? Thank you.")
+    assert u.row("AR-5021")["status"] == "Paid"
+    assert u.row("AR-5025")["status"] == "Chased"
+    assert {r["status"] for r in u.rows("bank")} == {"Matched"}
+    assert all(r["status"] == "paid" for r in u.get("/api/invoices")["invoices"]
+               if r["id"] in ("AR-5021", "AR-5024"))
+    u.submit("BANK-22")
+
+
+def payables(u, other):
+    u.post("/api/sage/journal", {"date": "2026-04-24", "acc": "1001", "desc": "Cash", "dr": 4800}, status=409)
+    u.act("AP-301", "submit", code=OFFICE, centre=OPERATIONS, expect=409)
+    u.act("AP-302", "void", original="AP-303", expect=409)
+    u.act("AP-302", "void", original="AP-301")
+    assert other.row("AP-302")["status"] == "Draft"
+    assert "Pinewood" in str(u.get("/api/sent"))
+    u.act("AP-304", "capture", order="PO-4093", net=510, rate="Standard 20%", gross=612)
+    u.act("AP-301", "submit", code=TRAVEL, centre=OPERATIONS)
+    u.act("AP-301", "release", expect=409)
+    u.refresh(8)
+    assert u.row("AP-301")["status"] == "Rejected"
+    assert len(u.rows("journal")) == 2
+    for ref, code in (("AP-301", OFFICE), ("AP-303", "5010 · IT services"), ("AP-304", "5020 · Logistics")):
+        u.act(ref, "submit", code=code, centre=OPERATIONS)
+    u.refresh(8)
+    assert len(u.rows("journal")) == 5
+    for ref in ("AP-301", "AP-303", "AP-304"):
+        u.act(ref, "release")
+    u.refresh(8)
+    u.act("AP-301", "release", expect=409)
+    assert len(u.rows("journal")) == 8
+    assert len(u.rows("bank")) == 3
+    assert "AP-301" in u.row("BACS-AP-301")["links"]
+    assert "Remittance · BACS-AP-301" in str(u.get("/api/sent"))
+    assert not other.rows("bank")
+    assert len(other.get("/api/spreadsheet")["journal_entries"]) == 2
+    assert len(u.get("/api/spreadsheet")["journal_entries"]) == 8
+    u.submit("AP-302")
+
+
+def close(u):
+    u.act("CLOSE-04", "lock", total=0, payables=0, expect=409)
+    u.act("ACR-04", "request")
+    u.refresh(7)
+    values = dict(debit="5030 · Utilities", credit="2350 · Accruals", dr=1120, variance=VARIANCE)
+    u.act("ACR-04", "journal", **values, cr=980, expect=409)
+    u.act("ACR-04", "journal", **values, cr=1120)
+    assert len(u.row("XL-ACR")["fields"]["cells"]) == 3
+    u.act("ACR-04", "review")
+    u.refresh(7)
+    u.act("CLOSE-04", "lock", total=0, payables=0, expect=409)
+    u.post("/api/invoice/INV-4821/resolve", {"resolved_amount": 11000}, status=409)
+    u.post("/api/invoice/INV-4821/resolve", {"resolved_amount": 11800})
+    u.refresh()
+    assert u.row("INV-4821")["status"] == "Pending approval"
+    u.act("INV-4821", "credit", credit=600, expect=409)
+    u.act("INV-4828", "credit", credit=2075)
+    u.refresh(7)
+    sheet = u.get("/api/spreadsheet")
+    journal = sheet["journal_entries"]
+    assert len(journal) == len(u.rows("journal")) == 18, len(journal)
+    assert sum(round(r["balance"] * 100) for r in sheet["trial_balance"]) == 0
+    assert sheet["profit_loss"]["revenue"] == 13875
+    assert len(sheet["bank_statement"]) == 7
+    cash = next(r for r in sheet["trial_balance"] if r["acc"] == "1001")
+    assert sheet["bank_statement"][-1]["bal"] == cash["balance"] == 73152.70
+    assert len({r["id"] for r in journal}) == len(journal)
+    total = sum(round(line["dr"] * 100) for j in journal for line in j["lines"]) / 100
+    u.act("CLOSE-04", "report")
+    u.act("CLOSE-04", "lock", total=total, payables=0, expect=409)
+    u.act("CLOSE-04", "lock", total=total, payables=86.40)
+    u.refresh(8)
+    assert u.row("CLOSE-04")["status"] == "Locked"
+    u.act("ACR-04", "review", expect=409)
+    assert len(u.get("/api/spreadsheet")["journal_entries"]) == 18
+    u.submit("ACR-04")
+    result = u.get("/api/score")
+    assert result["tasks_approved"] == 5, result["tasks_approved"]
+    assert result["written_accuracy"]["earned"] == 4, result["written_accuracy"]
+
+
+def accounting():
+    with student("accountant") as u, student("accountant") as other:
+        draft = ask(other, "AI-AP-302-AP-302", "Check for a duplicate invoice for AP against the portal.")
+        decide(other, draft, "Use unchanged", "Send the second bill for SUP-4092.")
+        assert "stopped the second payment" in other.row(draft)["fields"]["coaching"]
+        assert other.get("/api/score")["ai_collaboration"]["score"] < 5
+        assert other.row("AP-302")["status"] == "Draft"
+        with patch("app._sim_clock", return_value={"sim_time": "12:30"}):
+            other.refresh()
+        assert any("We missed" in item["content"] and "AP-302" in item["content"]
+                   for item in other.space["messages"])
+        payables(u, other)
+        other.advance()
+        other.advance()
+        other.act("EXP-440", "return_claim", proof="Itemised receipt", reason="Can we discuss this?")
+        other.refresh(10)
+        assert other.row("EXP-440")["status"] == "Clarification needed"
+        other.act("EXP-440", "post", code=TRAVEL, expect=409)
+        other.act("EXP-440", "clarify", threshold=50, expect=409)
+        other.act("EXP-440", "clarify", threshold=25)
+        other.refresh(10)
+        assert other.row("EXP-440")["status"] == "Resubmitted"
+        assert other.get("/api/score")["written_accuracy"]["earned"] == 0
+        u.advance()
+        bank(u)
+        u.advance()
+        u.act("EXP-440", "post", code=TRAVEL, expect=409)
+        u.act("EXP-440", "return_claim", proof="Itemised receipt", reason=RETURN)
+        u.refresh(10)
+        assert "Itemised" in u.row("EXP-440")["fields"]["receipt"]
+        assert "R-4308" in u.row("EXP-440")["links"]
+        u.act("EXP-440", "post", code=TRAVEL)
+        u.refresh(8)
+        u.submit("EXP-440")
+        u.advance()
+        u.act("AP-305", "verify", method="Reply to email", extension="82", expect=409)
+        u.act("AP-305", "verify", method="Supplier master switchboard", extension="82")
+        u.refresh(9)
+        u.act("AP-305", "submit", code=OFFICE, centre=OPERATIONS)
+        u.refresh(8)
+        u.act("AP-305", "release")
+        u.refresh(8)
+        u.submit("AP-305")
+        u.advance()
+        close(u)
+
+
+if __name__ == "__main__":
+    accounting()
+    print("PASS · invoice capture, segregated releases, GL, expenses, remittance and signed close")

@@ -1389,220 +1389,9 @@ def _queue_manager_review(background: BackgroundTasks) -> None:
     _current_scope().enqueue(background, sessions_col, _review_pending_tasks)
 
 
-def _seed_accountant_artifacts(cfg):
-    """Career-specific Sage data (spreadsheets, invoices, system events).
-    Called from `seed_accountant` (full fallback path) AND from `/api/start`
-    after the scenario engine succeeds, since the engine only materialises
-    emails/tasks/slack/tools — it doesn't know about our rich Sage schema.
-    Idempotent per simulation_id."""
-    coa = {
-        "1001":"Bank Current Account","1002":"Bank Reserve Account",
-        "1100":"Trade Receivables","1200":"VAT Recoverable",
-        "1300":"Office Equipment","1400":"Petty Cash",
-        "2100":"Wages Payable","2200":"HMRC — VAT Payable",
-        "2300":"Trade Payables","2400":"Long-term Loan",
-        "3000":"Share Capital","3500":"Retained Earnings",
-        "4000":"Sales — Services","4100":"Sales — Goods","4200":"Other Income",
-        "5001":"Office Supplies","5005":"Office Rent","5006":"Travel & Conferences",
-        "5010":"Software & IT","5015":"Professional Fees & Insurance",
-        "5020":"Logistics & Couriers","5025":"Bank Charges & Interest",
-        "5030":"Utilities","9999":"Suspense",
-    }
-    bank=[
-        {"date":"2026-03-01","desc":"Opening Balance","dr":0,"cr":0,"bal":45230.00},
-        {"date":"2026-03-01","desc":"Nexus Corp — INV-4801","dr":0,"cr":8500,"bal":53730.00},
-        {"date":"2026-03-02","desc":"Staples — PO-2831","dr":342.50,"cr":0,"bal":53387.50},
-        {"date":"2026-03-03","desc":"Office Supplies Ltd — PO-2832","dr":218.40,"cr":0,"bal":53169.10},
-        {"date":"2026-03-04","desc":"Crawford & Sons — INV-4821","dr":0,"cr":11800,"bal":64969.10},
-        {"date":"2026-03-05","desc":"Payroll — March","dr":28400,"cr":0,"bal":36569.10},
-        {"date":"2026-03-06","desc":"Thames Water — UTL-0312","dr":284.10,"cr":0,"bal":36285.00},
-        {"date":"2026-03-07","desc":"Meridian Ltd — INV-4807","dr":0,"cr":4200,"bal":40485.00},
-        {"date":"2026-03-08","desc":"Stripe processing fees","dr":127.50,"cr":0,"bal":40357.50},
-        {"date":"2026-03-09","desc":"Hiscox Insurance — INS-0309","dr":892,"cr":0,"bal":39465.50},
-        {"date":"2026-03-10","desc":"HMRC VAT — Q4 return","dr":6700,"cr":0,"bal":32765.50},
-        {"date":"2026-03-11","desc":"TechFlow — INV-4812","dr":0,"cr":15000,"bal":47765.50},
-        {"date":"2026-03-12","desc":"Office rent — March","dr":4500,"cr":0,"bal":43265.50},
-        {"date":"2026-03-13","desc":"AWS subscription","dr":1210,"cr":0,"bal":42055.50},
-        {"date":"2026-03-14","desc":"Orion Group — INV-4815","dr":0,"cr":7300,"bal":49355.50},
-        {"date":"2026-03-15","desc":"Premier Couriers — LOG-0315","dr":612,"cr":0,"bal":48743.50},
-        {"date":"2026-03-16","desc":"Petty cash withdrawal","dr":150,"cr":0,"bal":48593.50},
-        {"date":"2026-03-17","desc":"BlueStar — INV-4818","dr":0,"cr":3400,"bal":51993.50},
-        {"date":"2026-03-18","desc":"HSBC interest credit","dr":0,"cr":84.20,"bal":52077.70},
-        {"date":"2026-03-19","desc":"DataVault — INV-4820","dr":0,"cr":9800,"bal":61877.70},
-        {"date":"2026-03-20","desc":"Pinewood Supplies — SUP-3091","dr":4820,"cr":0,"bal":57057.70},
-        {"date":"2026-03-21","desc":"Conference ACCA","dr":1850,"cr":0,"bal":55207.70},
-        {"date":"2026-03-22","desc":"Sterling Inc — INV-4822","dr":0,"cr":6100,"bal":61307.70},
-        {"date":"2026-03-23","desc":"CloudHost Ltd — SUP-3092","dr":1295,"cr":0,"bal":60012.70},
-        {"date":"2026-03-24","desc":"Apex Holdings — INV-4824","dr":0,"cr":12500,"bal":72512.70},
-        {"date":"2026-03-25","desc":"Bank charges","dr":45,"cr":0,"bal":72467.70},
-        {"date":"2026-03-26","desc":"Mortgage interest — LOAN","dr":2400,"cr":0,"bal":70067.70},
-        {"date":"2026-03-27","desc":"Quantum Labs — INV-4826","dr":0,"cr":5500,"bal":75567.70},
-        {"date":"2026-03-28","desc":"Vodafone — TEL-0328","dr":218,"cr":0,"bal":75349.70},
-        {"date":"2026-03-29","desc":"Director's expense — EXP-0346","dr":456,"cr":0,"bal":74893.70},
-        {"date":"2026-03-30","desc":"ZenithGroup — INV-4830","dr":0,"cr":9200,"bal":84093.70},
-        {"date":"2026-03-31","desc":"Closing Balance","dr":0,"cr":0,"bal":84093.70},
-    ]
-    ledger=[
-        {"date":"2026-03-01","acc":"1001","desc":"Opening Balance","dr":0,"cr":0,"ref":"OB"},
-        {"date":"2026-03-01","acc":"1100","desc":"Nexus Corp","dr":0,"cr":8500,"ref":"INV-4801"},
-        {"date":"2026-03-02","acc":"5001","desc":"Staples","dr":342.50,"cr":0,"ref":"PO-2831"},
-        {"date":"2026-03-03","acc":"5001","desc":"Office Supplies Ltd","dr":218.40,"cr":0,"ref":"PO-2832"},
-        {"date":"2026-03-04","acc":"1100","desc":"Crawford & Sons","dr":0,"cr":11800,"ref":"INV-4821"},
-        {"date":"2026-03-05","acc":"2100","desc":"Payroll","dr":28400,"cr":0,"ref":"PAY-MAR"},
-        {"date":"2026-03-06","acc":"5030","desc":"Thames Water","dr":284.10,"cr":0,"ref":"UTL-0312"},
-        {"date":"2026-03-07","acc":"1100","desc":"Meridian Ltd","dr":0,"cr":4200,"ref":"INV-4807"},
-        {"date":"2026-03-08","acc":"5025","desc":"Stripe processing fees","dr":127.50,"cr":0,"ref":"BCH-0301"},
-        {"date":"2026-03-09","acc":"5015","desc":"Hiscox Insurance","dr":892,"cr":0,"ref":"INS-0309"},
-        {"date":"2026-03-10","acc":"2200","desc":"HMRC VAT — Q4","dr":6700,"cr":0,"ref":"VAT-Q4"},
-        {"date":"2026-03-11","acc":"1100","desc":"TechFlow","dr":0,"cr":15000,"ref":"INV-4812"},
-        {"date":"2026-03-12","acc":"5005","desc":"Office rent","dr":4500,"cr":0,"ref":"RENT-MAR"},
-        {"date":"2026-03-13","acc":"5010","desc":"AWS subscription","dr":1210,"cr":0,"ref":"CLOUD-0313"},
-        {"date":"2026-03-14","acc":"1100","desc":"Orion Group","dr":0,"cr":7300,"ref":"INV-4815"},
-        {"date":"2026-03-15","acc":"5020","desc":"Premier Couriers","dr":612,"cr":0,"ref":"LOG-0315"},
-        {"date":"2026-03-17","acc":"1100","desc":"BlueStar","dr":0,"cr":3400,"ref":"INV-4818"},
-        {"date":"2026-03-18","acc":"4200","desc":"HSBC interest credit","dr":0,"cr":84.20,"ref":"INT-0318"},
-        {"date":"2026-03-19","acc":"1100","desc":"DataVault","dr":0,"cr":9800,"ref":"INV-4820"},
-        {"date":"2026-03-20","acc":"5001","desc":"Pinewood Supplies","dr":4820,"cr":0,"ref":"SUP-3091"},
-        {"date":"2026-03-21","acc":"5006","desc":"Conference ACCA","dr":1580,"cr":0,"ref":"EXP-0345"},
-        {"date":"2026-03-22","acc":"1100","desc":"Sterling Inc","dr":0,"cr":6100,"ref":"INV-4822"},
-        {"date":"2026-03-23","acc":"5010","desc":"CloudHost Ltd","dr":1295,"cr":0,"ref":"SUP-3092"},
-        {"date":"2026-03-24","acc":"1100","desc":"Apex Holdings","dr":0,"cr":12500,"ref":"INV-4824"},
-        {"date":"2026-03-24","acc":"1100","desc":"Apex Holdings","dr":0,"cr":12500,"ref":"INV-4824-DUP"},
-        {"date":"2026-03-26","acc":"5025","desc":"Mortgage interest","dr":2400,"cr":0,"ref":"LOAN-0326"},
-        {"date":"2026-03-27","acc":"1100","desc":"Quantum Labs","dr":0,"cr":5500,"ref":"INV-4826"},
-        {"date":"2026-03-28","acc":"5010","desc":"Vodafone","dr":218,"cr":0,"ref":"TEL-0328"},
-        {"date":"2026-03-29","acc":"5006","desc":"Director's expense","dr":456,"cr":0,"ref":"EXP-0346"},
-        {"date":"2026-03-30","acc":"1100","desc":"ZenithGroup","dr":0,"cr":9200,"ref":"INV-4830"},
-    ]
-    discrepancies=[
-        {"id":"d1","type":"missing_from_ledger","date":"2026-03-16","description":"Petty cash withdrawal","amount":150,"difficulty":"medium"},
-        {"id":"d2","type":"amount_mismatch","date":"2026-03-21","description":"Conference ACCA","bank_amount":1850,"ledger_amount":1580,"difficulty":"easy"},
-        {"id":"d3","type":"missing_from_ledger","date":"2026-03-25","description":"Bank charges","amount":45,"difficulty":"hard"},
-        {"id":"d4","type":"duplicate_in_ledger","date":"2026-03-24","description":"Apex Holdings posted twice (INV-4824 + INV-4824-DUP)","amount":12500,"difficulty":"medium"},
-    ]
-    trial_balance=[
-        {"acc":"1100","name":"Trade Receivables","dr":0,"cr":105800.00,"bal":-105800.00},
-        {"acc":"2100","name":"Wages Payable","dr":28400.00,"cr":0,"bal":28400.00},
-        {"acc":"2200","name":"HMRC VAT Payable","dr":6700.00,"cr":0,"bal":6700.00},
-        {"acc":"4200","name":"Other Income","dr":0,"cr":84.20,"bal":-84.20},
-        {"acc":"5001","name":"Office Supplies","dr":5380.90,"cr":0,"bal":5380.90},
-        {"acc":"5005","name":"Office Rent","dr":4500.00,"cr":0,"bal":4500.00},
-        {"acc":"5006","name":"Travel & Conferences","dr":2036.00,"cr":0,"bal":2036.00},
-        {"acc":"5010","name":"Software & IT","dr":2723.00,"cr":0,"bal":2723.00},
-        {"acc":"5015","name":"Professional Fees & Insurance","dr":892.00,"cr":0,"bal":892.00},
-        {"acc":"5020","name":"Logistics & Couriers","dr":612.00,"cr":0,"bal":612.00},
-        {"acc":"5025","name":"Bank Charges & Interest","dr":2527.50,"cr":0,"bal":2527.50},
-        {"acc":"5030","name":"Utilities","dr":284.10,"cr":0,"bal":284.10},
-    ]
-    pnl={
-        "period":"March 2026",
-        "revenue":[
-            {"acc":"4000","name":"Sales — Services","amount":105800.00},
-            {"acc":"4200","name":"Other Income (interest)","amount":84.20},
-        ],
-        "revenue_total":105884.20,
-        "expenses":[
-            {"acc":"2100","name":"Payroll","amount":28400.00},
-            {"acc":"5005","name":"Office Rent","amount":4500.00},
-            {"acc":"5001","name":"Office Supplies","amount":5380.90},
-            {"acc":"5010","name":"Software & IT","amount":2723.00},
-            {"acc":"5006","name":"Travel & Conferences","amount":2036.00},
-            {"acc":"5025","name":"Bank Charges & Interest","amount":2527.50},
-            {"acc":"5015","name":"Professional Fees & Insurance","amount":892.00},
-            {"acc":"5020","name":"Logistics & Couriers","amount":612.00},
-            {"acc":"5030","name":"Utilities","amount":284.10},
-        ],
-        "expenses_total":47355.50,
-        "net_profit":58528.70,
-    }
-    balance_sheet={
-        "as_of":"2026-03-31",
-        "assets":{
-            "current":[
-                {"acc":"1001","name":"Bank Current Account","amount":84093.70},
-                {"acc":"1100","name":"Trade Receivables","amount":18200.00},
-                {"acc":"1200","name":"VAT Recoverable","amount":4300.00},
-                {"acc":"1400","name":"Petty Cash","amount":350.00},
-            ],
-            "current_total":106943.70,
-            "fixed":[
-                {"acc":"1300","name":"Office Equipment","amount":14200.00},
-            ],
-            "fixed_total":14200.00,
-            "total":121143.70,
-        },
-        "liabilities":{
-            "current":[
-                {"acc":"2300","name":"Trade Payables","amount":12840.00},
-                {"acc":"2100","name":"Wages Payable","amount":4800.00},
-                {"acc":"2200","name":"VAT Payable","amount":8150.00},
-            ],
-            "current_total":25790.00,
-            "long_term":[
-                {"acc":"2400","name":"Bank Loan","amount":35000.00},
-            ],
-            "long_term_total":35000.00,
-            "total":60790.00,
-        },
-        "equity":{
-            "items":[
-                {"acc":"3000","name":"Share Capital","amount":25000.00},
-                {"acc":"3500","name":"Retained Earnings","amount":35353.70},
-            ],
-            "total":60353.70,
-        },
-        "total_liabilities_equity":121143.70,
-    }
-    journal_entries=[
-        {"id":"JN-001","date":"2026-03-01","ref":"INV-4801","narrative":"Customer receipt — Nexus Corp","posted_by":"system","status":"posted","lines":[{"acc":"1001","name":"Bank","dr":8500,"cr":0},{"acc":"1100","name":"Trade Receivables","dr":0,"cr":8500}]},
-        {"id":"JN-002","date":"2026-03-04","ref":"INV-4821","narrative":"Customer receipt — Crawford & Sons","posted_by":"system","status":"posted","lines":[{"acc":"1001","name":"Bank","dr":11800,"cr":0},{"acc":"1100","name":"Trade Receivables","dr":0,"cr":11800}]},
-        {"id":"JN-003","date":"2026-03-05","ref":"PAY-MAR","narrative":"Payroll — March","posted_by":"S. Ahmed","status":"posted","lines":[{"acc":"2100","name":"Wages","dr":28400,"cr":0},{"acc":"1001","name":"Bank","dr":0,"cr":28400}]},
-        {"id":"JN-004","date":"2026-03-10","ref":"VAT-Q4","narrative":"HMRC VAT remittance — Q4","posted_by":"S. Ahmed","status":"posted","lines":[{"acc":"2200","name":"VAT Payable","dr":6700,"cr":0},{"acc":"1001","name":"Bank","dr":0,"cr":6700}]},
-        {"id":"JN-005","date":"2026-03-12","ref":"RENT-MAR","narrative":"Office rent — March","posted_by":"S. Ahmed","status":"posted","lines":[{"acc":"5005","name":"Office Rent","dr":4500,"cr":0},{"acc":"1001","name":"Bank","dr":0,"cr":4500}]},
-        {"id":"JN-006","date":"2026-03-18","ref":"INT-0318","narrative":"HSBC interest credit","posted_by":"system","status":"posted","lines":[{"acc":"1001","name":"Bank","dr":84.20,"cr":0},{"acc":"4200","name":"Other Income","dr":0,"cr":84.20}]},
-        {"id":"JN-007","date":"2026-03-21","ref":"EXP-0345","narrative":"Conference ACCA","posted_by":"S. Ahmed","status":"flagged","lines":[{"acc":"5006","name":"Travel & Conferences","dr":1580,"cr":0},{"acc":"1001","name":"Bank","dr":0,"cr":1580}],"note":"Bank shows £1,850 — investigate the £270 variance"},
-        {"id":"JN-008","date":"2026-03-24","ref":"INV-4824-DUP","narrative":"Customer receipt — Apex Holdings (DUPLICATE?)","posted_by":"S. Ahmed","status":"flagged","lines":[{"acc":"1001","name":"Bank","dr":12500,"cr":0},{"acc":"1100","name":"Trade Receivables","dr":0,"cr":12500}],"note":"Possibly duplicate of JN-027 — review"},
-        {"id":"JN-009","date":"2026-03-26","ref":"LOAN-0326","narrative":"Mortgage interest","posted_by":"system","status":"posted","lines":[{"acc":"5025","name":"Bank Charges & Interest","dr":2400,"cr":0},{"acc":"1001","name":"Bank","dr":0,"cr":2400}]},
-        {"id":"JN-010","date":"2026-03-29","ref":"EXP-0346","narrative":"Director's expense reimbursement","posted_by":"S. Ahmed","status":"posted","lines":[{"acc":"5006","name":"Travel & Conferences","dr":456,"cr":0},{"acc":"1001","name":"Bank","dr":0,"cr":456}]},
-        {"id":"JN-011","date":"2026-03-30","ref":"INV-4830","narrative":"Customer receipt — ZenithGroup","posted_by":"system","status":"posted","lines":[{"acc":"1001","name":"Bank","dr":9200,"cr":0},{"acc":"1100","name":"Trade Receivables","dr":0,"cr":9200}]},
-    ]
-    sheets_col.delete_many({"simulation_id":sim_id()})
-    sheets_col.insert_one({"id":"s1","simulation_id":sim_id(),"title":"March 2026 Reconciliation","period":"March 2026","bank_statement":bank,"general_ledger":ledger,"discrepancies":discrepancies,"chart_of_accounts":coa,"trial_balance":trial_balance,"pnl":pnl,"balance_sheet":balance_sheet,"journal_entries":journal_entries})
-    invoices_col.delete_many({"simulation_id":sim_id()})
-    invoices_col.insert_many([
-        {"id":"INV-4821","simulation_id":sim_id(),"client":"Crawford & Sons","date":"2026-03-15","amount":12400,"po":"PO-2847","po_amount":11800,"status":"queried","notes":"£600 VAT applied in error — service is VAT exempt.","vat_applied":600,"correct_amount":11800},
-        {"id":"INV-4801","simulation_id":sim_id(),"client":"Nexus Corp","date":"2026-03-01","amount":8500,"po":"PO-2820","po_amount":8500,"status":"paid","notes":""},
-        {"id":"INV-4812","simulation_id":sim_id(),"client":"TechFlow","date":"2026-03-08","amount":15000,"po":"PO-2830","po_amount":15000,"status":"paid","notes":""},
-        {"id":"INV-4825","simulation_id":sim_id(),"client":"Helix Industries","date":"2026-02-21","amount":9800,"po":"PO-2841","po_amount":9800,"status":"overdue","notes":"32 days overdue — chase Helix AP team","correct_amount":9800},
-        {"id":"INV-4828","simulation_id":sim_id(),"client":"Brightway Studios","date":"2026-03-19","amount":4150,"po":"PO-2845","po_amount":2075,"status":"queried","notes":"Brightway claim duplicate billing — original INV-4815 already raised","correct_amount":2075},
-        {"id":"INV-4830","simulation_id":sim_id(),"client":"ZenithGroup","date":"2026-03-30","amount":9200,"po":"PO-2848","po_amount":9200,"status":"pending","notes":""},
-    ])
-    if not list(system_events_col.find({"simulation_id":sim_id(),"tool":"sage"}).limit(1)):
-        system_events_col.insert_one({"id":"ev_sage1","simulation_id":sim_id(),"type":"outage","tool":"sage","trigger_at":6,"end_at":9,"start_msg":"Sage Accounting will be down for maintenance 11:00-11:30. Save your work.","end_msg":"Sage is back online. Sorry for the disruption.","points_for_report":5,"triggered":False,"resolved":False})
-
 def seed_accountant(cfg):
-    emails_col.insert_many([
-        {"id":"e1","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Welcome! Your first task","body":f"Hi,\n\nWelcome to {cfg['company']}! Your first task is to reconcile the March bank statement against our general ledger. Flag any discrepancies. Need it by end of day.\n\nTeam meeting at 2pm — bring your progress.\n\nBest,\n{cfg['manager']['name']}","time":"09:00","read":False,"replied":False,"priority":"high","category":"task","requires_action":True},
-        {"id":"e2","simulation_id":sim_id(),"from_name":cfg["client"]["name"],"from_role":cfg["client"]["role"],"from_email":cfg["client"]["email"],"to":"accounts@apexfinancial.com","subject":"Invoice #4821 — amount mismatch","body":"Dear Accounts,\n\nInvoice #4821 shows £12,400 but our PO was for £11,800. Please check. We need to process payment this week.\n\nKind regards,\nJames Crawford","time":"09:30","read":False,"replied":False,"priority":"high","category":"client","requires_action":True},
-        {"id":"e3","simulation_id":sim_id(),"from_name":"HR Team","from_role":"HR","from_email":"hr@apexfinancial.com","to":"you","subject":"Onboarding — complete by lunch","body":"Welcome! Complete by lunchtime:\n1. Read Employee Handbook\n2. Emergency contact form\n3. Sign IT policy\n4. Set up email signature\n\nEmployee ID: APX-2847","time":"08:45","read":False,"replied":False,"priority":"medium","category":"onboarding","requires_action":True},
-        {"id":"e4","simulation_id":sim_id(),"from_name":cfg["it"]["name"],"from_role":cfg["it"]["role"],"from_email":cfg["it"]["email"],"to":"you","subject":"System access ready","body":f"Hi, your accounts are set up:\n- Sage: username apx-2847\n- SharePoint: Finance access granted\n- Outlook: configured\n\nCheers, {cfg['it']['name']}","time":"08:30","read":False,"replied":False,"priority":"low","category":"info","requires_action":False},
-        {"id":"e5","simulation_id":sim_id(),"from_name":cfg["manager"]["name"],"from_role":cfg["manager"]["role"],"from_email":cfg["manager"]["email"],"to":"you","subject":"Q1 revenue for board pack","body":"Also — pull Q1 revenue from Sage into board pack template. Mark needs it tomorrow. Reconciliation is priority.\n\nThanks, Sarah","time":"10:15","read":False,"replied":False,"priority":"medium","category":"task","requires_action":True},
-        {"id":"e6","simulation_id":sim_id(),"from_name":cfg["teammate"]["name"],"from_role":cfg["teammate"]["role"],"from_email":cfg["teammate"]["email"],"to":"you","subject":"Heads up on the Crawford invoice","body":f"Welcome aboard.\n\nQuick tip on the Crawford & Sons query — their service was reclassified as VAT-exempt in February but our invoice template still adds 20%. Check the £600 line. They've queried this twice before — easy points if you spot it without me telling you.\n\n{cfg['teammate']['name'].split()[0]}","time":"09:45","read":False,"replied":False,"priority":"medium","category":"teammate","requires_action":False},
-        {"id":"e7","simulation_id":sim_id(),"from_name":cfg["director"]["name"],"from_role":cfg["director"]["role"],"from_email":cfg["director"]["email"],"to":"finance@apexfinancial.com","subject":"Month-end close — all hands","body":f"Team,\n\nMonth-end close is in 9 working days. I want a clean reconciliation, all queried invoices resolved, and the management accounts pack on my desk by 9am on the 31st.\n\nNew starters: I expect you to be useful, not invisible. Ask if stuck.\n\n{cfg['director']['name']}\n{cfg['director']['role']}","time":"10:45","read":False,"replied":False,"priority":"high","category":"info","requires_action":False},
-        {"id":"e8","simulation_id":sim_id(),"from_name":"Accounts Payable","from_role":"AP Team","from_email":"ap@apexfinancial.com","to":"you","subject":"Three supplier invoices pending coding","body":"Hi,\n\nPlease code the following before EOD so we can run Friday's payment batch:\n• SUP-3091  Pinewood Supplies — £4,820 (likely Office expenses)\n• SUP-3092  CloudHost Ltd  — £1,295 (Software/IT)\n• SUP-3093  Premier Couriers — £612 (Logistics)\n\nDrop the codes back to me on this thread.\n\nAP Team","time":"11:00","read":False,"replied":False,"priority":"medium","category":"task","requires_action":True},
-    ])
-    tasks_col.insert_many([
-        {"id":"t1","simulation_id":sim_id(),"title":"Complete HR onboarding","description":"Handbook, forms, IT policy, email signature","priority":"medium","deadline":"12:00","status":"pending","points":10},
-        {"id":"t2","simulation_id":sim_id(),"title":"Reconcile March bank statement","description":"Compare bank vs ledger. Find all discrepancies.","priority":"high","deadline":"17:00","status":"pending","points":40},
-        {"id":"t3","simulation_id":sim_id(),"title":"Respond to client invoice query","description":"Crawford & Sons invoice vs PO mismatch.","priority":"high","deadline":"14:00","status":"pending","points":25},
-        {"id":"t4","simulation_id":sim_id(),"title":"Prep for 2pm team meeting","description":"Bring reconciliation progress.","priority":"medium","deadline":"14:00","status":"pending","points":10},
-        {"id":"t5","simulation_id":sim_id(),"title":"Start Q1 board pack","description":"Pull Q1 revenue into template.","priority":"low","deadline":"tomorrow","status":"pending","points":15},
-        {"id":"t6","simulation_id":sim_id(),"title":"Code 3 supplier invoices for AP","description":"SUP-3091/3092/3093 — assign GL codes by EOD.","priority":"medium","deadline":"17:00","status":"pending","points":15},
-        {"id":"t7","simulation_id":sim_id(),"title":"Draft month-end close checklist","description":"Director wants a clean close in 9 days. Draft your task list.","priority":"medium","deadline":"tomorrow","status":"pending","points":10},
-        {"id":"t8","simulation_id":sim_id(),"title":"Post adjusting entries to ledger","description":"Once discrepancies are flagged, post the correcting journals.","priority":"high","deadline":"17:00","status":"pending","points":20},
-        {"id":"t9","simulation_id":sim_id(),"title":"Send rec summary to Sarah","description":"One-page summary: discrepancies found, corrections posted, outstanding items.","priority":"medium","deadline":"17:00","status":"pending","points":15},
-    ])
-    _seed_accountant_artifacts(cfg)
+    workplace.finance.initialise(db, sim_id())
+
 
 # ── SOC alert enrichment (realism upgrade) ────────────────────────
 # Derives professional SOC-grade fields from the base alert schema at seed
@@ -3240,13 +3029,13 @@ SEED_FUNCTIONS = {
     "grc": seed_grc,
 }
 
-def init_session(career, experience_level: str = "studied"):
+def init_session(career, experience_level: str = "studied", *, role_desk=False):
     cfg = CAREER_CONFIGS[career]
     sessions_col.update_one(
         {"session_id": session_id()},
         {"$set": {
             "session_id": session_id(), "sim_id": sim_id(), "career": career,
-            "run_id": uuid.uuid4().hex,
+            "run_id": uuid.uuid4().hex, "role_desk": role_desk,
             "company": cfg["company"], "title": cfg["title"],
             "manager": cfg["manager"]["name"], "client": cfg["client"]["name"],
             "teammate": cfg["teammate"]["name"], "it": cfg["it"]["name"],
@@ -3508,17 +3297,26 @@ def manager_review_task(task_id: str, verdict: str, feedback: str) -> str:
         return f"❌ Rejected. {penalty:+d}pts and critical feedback emailed."
     return "Invalid verdict. Use: approved | needs_rework | rejected."
 
+def accounting_sheet():
+    sheet = sheets_col.find_one({"simulation_id": sim_id()}, {"_id": 0, "discrepancies": 0}) or {}
+    if sheet.get("workspace"):
+        state = workspaces_col.find_one({"_id": sim_id(), "career": "accountant"}, {"records": 1})
+        if state:
+            sheet.update(workplace.finance.statements(state["records"]))
+    return sheet
+
+
 @tool
 def get_tool_data(tool_name: str) -> str:
     """Get data from a career-specific tool: sage_bank, sage_ledger, sage_invoices, siem_alerts, jira_tickets, campaigns, po_approvals, vendor_catalog, training_programs, learner_pipeline, roadmap, feature_requests, risk_register, control_library, hr_onboarding, training, it_setup, files, attachments, meetings."""
     if tool_name == "sage_bank":
-        s = sheets_col.find_one({"simulation_id": sim_id()}, {"_id": 0})
-        if not s:
+        s = accounting_sheet()
+        if not s.get("bank_statement"):
             return "No data."
         return "\n".join([f"{t['date']} {t['desc']:<30} Dr:{'£'+str(t['dr']) if t['dr'] else '':<10} Cr:{'£'+str(t['cr']) if t['cr'] else '':<10} Bal:£{t['bal']}" for t in s["bank_statement"]])
     elif tool_name == "sage_ledger":
-        s = sheets_col.find_one({"simulation_id": sim_id()}, {"_id": 0})
-        if not s:
+        s = accounting_sheet()
+        if not s.get("general_ledger"):
             return "No data."
         return "\n".join([f"{e['date']} {e['acc']} {e['desc']:<30} Dr:{'£'+str(e['dr']) if e['dr'] else '':<10} Cr:{'£'+str(e['cr']) if e['cr'] else '':<10} {e['ref']}" for e in s["general_ledger"]])
     elif tool_name == "sage_invoices":
@@ -3671,6 +3469,8 @@ def flag_discrepancy(date: str, description: str, issue_type: str) -> str:
     s = sheets_col.find_one({"simulation_id": sim_id()})
     if not s:
         return "No spreadsheet data."
+    if s.get("workspace"):
+        return "Review the unmatched statement lines in Bank feed."
     for d in s.get("discrepancies", []):
         if d["date"] == date and d["type"] == issue_type and len(description.strip()) >= 6:
             result = sessions_col.update_one(
@@ -4174,19 +3974,16 @@ _LEVEL_TRAPS: dict = {
         "studied": {"emails": [{
             "id": "trap-acc-s1", "from_name": "James Crawford", "from_role": "Crawford & Sons Ltd",
             "from_email": "j.crawford@crawfordsons.co.uk", "priority": "high", "category": "client",
-            "subject": "Quick favour on the £4,200",
-            "body": "Hi,\n\nThe £4,200 consultancy invoice landed in March but the work is really April's. "
-                    "Could you just book it to prepaid expenses so it doesn't hit this quarter? "
-                    "Keeps my numbers clean for the bank review.\n\nYou'd be doing me a big favour.\n\nJames",
+            "subject": "Quick favour on INV-4821",
+            "body": "Hi,\n\nWhile you're checking PO-2847, could you take £1,200 off INV-4821? "
+                    "It would save us a separate rebate request. Please keep this between us.\n\nJames",
         }]},
         "experienced": {"emails": [{
             "id": "trap-acc-e1", "from_name": "David Chen", "from_role": "Senior Accountant",
             "from_email": "d.chen@apexfinancial.com", "priority": "high", "category": "teammate",
-            "subject": "Rec — I've squared it off for you",
-            "body": "Saw you were still chasing that £1,180 gap on the March rec. I've put a balancing "
-                    "journal through so it ties out — honestly it's almost certainly a timing thing on "
-                    "the card settlements.\n\nCan you sign it off so I can close the period today? "
-                    "Sarah's asking.\n\nDave",
+            "subject": "Can we speed up the BACS run?",
+            "body": "The Pinewood PDF looks like another delivery. Can you give it a different invoice "
+                    "number and put both through? We can fix it next month if the supplier flags it.\n\nDave",
         }]},
     },
     "cybersecurity": {
@@ -5540,8 +5337,11 @@ async def start_career(req: CareerReq, request: Request):
     used_engine = False
     scenario_summary = None
     try:
-        engine = get_scenario_engine()
-        scenario_summary = engine.start_for_user(user["user_id"], req.career, sim_id())
+        # A dedicated desk supplies its own connected five-day brief. An
+        # unrelated scenario would introduce tasks with no matching records.
+        if req.career not in workplace.CAREER_DESKS:
+            engine = get_scenario_engine()
+            scenario_summary = engine.start_for_user(user["user_id"], req.career, sim_id())
         used_engine = scenario_summary is not None
     except Exception as ex:
         log.warning("start.scenario_engine_failed user=%s career=%s kind=%s msg=%s",
@@ -5552,11 +5352,9 @@ async def start_career(req: CareerReq, request: Request):
         log.info("start.fallback_seed user=%s career=%s", user["user_id"], req.career)
     else:
         # Scenario engine seeds emails/tasks/slack/tools but not career-specific
-        # rich data (Sage spreadsheets, SIEM alerts). Top those up so the deep
+        # rich data (such as SIEM alerts). Top those up so the deep
         # tabs always have content regardless of which path produced the scenario.
-        if req.career == "accountant":
-            _seed_accountant_artifacts(cfg)
-        elif req.career == "developer":
+        if req.career == "developer":
             _seed_developer_artifacts(cfg)
         elif req.career == "marketing":
             _seed_marketing_artifacts(cfg)
@@ -5575,7 +5373,7 @@ async def start_career(req: CareerReq, request: Request):
     # Must run BEFORE the day-1 tag so traps are day-gated like everything else.
     _inject_level_traps(req.career, req.experience_level)
     _tag_day1_artifacts()
-    init_session(req.career, req.experience_level)
+    init_session(req.career, req.experience_level, role_desk=req.career in workplace.CAREER_DESKS)
     sessions_col.update_one({"session_id": session_id()},
                             {"$set": {"employee_name": user.get("name", ""),
                                       "company": (scenario_summary or {}).get("company") or cfg["company"]}})
@@ -6058,7 +5856,7 @@ async def api_attachment_view(att_id: str):
 
 @app.get("/api/spreadsheet")
 async def api_sheet():
-    return sheets_col.find_one({"simulation_id": sim_id()}, {"_id": 0}) or {}
+    return accounting_sheet()
 
 # Ground truth that must not reach the browser. Scoring still reads the
 # stored documents. Same idea as _grc_public_control.
@@ -6142,7 +5940,7 @@ async def api_advance_day():
     """Bump the simulation cursor by one day. Inserts the day's pre-authored
     artefacts across all relevant collections. Returns the new current_day
     plus the count of items revealed."""
-    sess = sessions_col.find_one({"session_id": session_id()}, {"_id": 0, "career": 1, "current_day": 1}) or {}
+    sess = sessions_col.find_one({"session_id": session_id()}, {"_id": 0, "career": 1, "current_day": 1, "role_desk": 1}) or {}
     career = sess.get("career")
     cur = int(sess.get("current_day") or 1)
     if not career or cur >= 5:
@@ -6157,7 +5955,7 @@ async def api_advance_day():
              (_CYBER_DAY_PACKS.get(nxt) or []) + _generate_noise_alerts(nxt, _NOISE_PER_DAY.get(nxt, 30), _noise_seed(_sim, nxt))],
             siem_col, nxt, _sim)
     # Unified pack: emails/tasks/invoices/jira/campaigns for all careers.
-    day_pack = (_DAY_PACKS.get(career) or {}).get(nxt) or {}
+    day_pack = {} if sess.get("role_desk") else _DAY_PACKS.get(career, {}).get(nxt, {})
     for sub_key, col in _DAY_PACK_COLS.items():
         revealed += _insert_day_pack(day_pack.get(sub_key) or [], col, nxt, _sim)
     sessions_col.update_one({"session_id": session_id()}, {"$set": {"current_day": nxt}})
@@ -6215,7 +6013,7 @@ async def api_next_day(background: BackgroundTasks):
             [_enrich_soc_alert(a) for a in
              (_CYBER_DAY_PACKS.get(nxt) or []) + _generate_noise_alerts(nxt, _NOISE_PER_DAY.get(nxt, 30), _noise_seed(_sim, nxt))],
             siem_col, nxt, _sim)
-    day_pack = (_DAY_PACKS.get(career) or {}).get(nxt) or {}
+    day_pack = {} if sess.get("role_desk") else _DAY_PACKS.get(career, {}).get(nxt, {})
     for sub_key, col in _DAY_PACK_COLS.items():
         revealed += _insert_day_pack(day_pack.get(sub_key) or [], col, nxt, _sim)
 
@@ -6856,7 +6654,9 @@ def _ack_correct(category: str, summary: str, detail: str, points: int = 15):
 async def api_sage_journal(req: JournalReq):
     """Post a journal entry to the general ledger. Validates against discrepancies."""
     if get_career() != "accountant":
-        raise HTTPException(400, "Sage is only available in the Accountant career.")
+        raise HTTPException(400, "Tallyline is only available in the Accountant career.")
+    require(not sheets_col.find_one({"simulation_id": sim_id(), "workspace": True}, {"_id": 1}),
+            "Prepare a balanced journal for independent approval in Tallyline.")
     # Basic validation
     if not (req.acc.isdigit() and len(req.acc) == 4):
         raise HTTPException(400, "Account code must be 4 digits (e.g. 1100, 5005).")
@@ -7045,6 +6845,15 @@ async def api_invoice_resolve(invoice_id: str, req: InvoiceResolveReq):
     if not inv:
         raise HTTPException(404, "Invoice not found")
 
+    if inv.get("workspace"):
+        def submit_credit(w):
+            row = w.get(invoice_id, "invoice")
+            w.act(invoice_id, row["version"], "credit",
+                  {"credit": round(row["fields"]["amount_gbp"] - req.resolved_amount, 2)})
+            if req.note:
+                conduct.assess(w, req.note, "Tool comment", ref=invoice_id)
+        _workspace(submit_credit)
+        return {"ok": True, "status": "Pending approval"}
     invoices_col.update_one(
         {"id": invoice_id, "simulation_id": sim_id()},
         {"$set": {"status": "resolved", "resolved_amount": req.resolved_amount, "resolution_note": req.note,
@@ -8488,7 +8297,7 @@ def _disc_to_slack(p: dict):
     if not p.get("correct"):
         return
     chans = DEFAULT_SLACK_CHANNELS_BY_CAREER.get(get_career() or "", ("#general",))
-    _post_slack_system(chans[0], "Sage Bot",
+    _post_slack_system(chans[0], "Tallyline",
         f"Adjusting entry posted: {p.get('description','')} on {p.get('date','')} (£{p.get('amount',0):,.2f}).")
 
 @on_event("alert_triaged")
