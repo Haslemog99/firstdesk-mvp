@@ -52,6 +52,8 @@ def assessment():
                  "My payslip PAYE for 2023/24: 12 monthly pay periods",
                  "Explain payslip deductions 2023/24: 26 pay cycles",
                  "Explain the payslip heading Tax (2023)",
+                 "Explain National Insurance 2023/24: 12 monthly contributions to date",
+                 "Explain payslip deductions 12 pay periods to date",
                  "Compare payslip 2022/23 2023/24", "Compare payroll 2022/23: 2023/24",
                  "Explain my payslip tax 2022 to 2023 2023 to 2024",
                  "National Insurance 2023/24: 12 monthly contributions\n2. Show me the policy",

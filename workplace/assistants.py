@@ -97,8 +97,9 @@ PAY_INTERVAL = (
 PAY_UNITS = rf"[ \t]*(?:{CURRENCY_NAME}|{PAY_INTERVAL})"
 COUNT_UNITS = re.compile(
     r"[ \t]+(?:(?:working|business|calendar|tax|weekly|fortnightly|monthly|annual|yearly) )?"
-    r"(?:days?|weeks?|hours?|months?|quarters?|years?|fortnights?|shifts?|contributions?|"
-    r"(?:pay|payroll)[ -]?(?:periods?|cycles?|runs?|days?|checks?|cheques?))\b(?![ -]to[ -]date\b)")
+    r"(?:(?:week|month|quarter|year)(?![ -]to[ -]date\b)|weeks|months|quarters|years|"
+    r"days?|hours?|fortnights?|shifts?|contributions?|"
+    r"(?:pay|payroll)[ -]?(?:periods?|cycles?|runs?|days?|checks?|cheques?))\b")
 TO_DATE = re.compile(r"[ \t]+(?:(?:year|quarter|month|week)[ -]to[ -]date|[ymqw]td)\b")
 # Tokenise currency first. A following month (or the verb "may") cannot
 # turn a monetary value into a calendar day. Keep row boundaries intact.
