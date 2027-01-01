@@ -45,6 +45,9 @@ CALLBACK_NUMBER = (
     r"(?:listed )?(?:phone )?number (?:listed |recorded |stored )?(?:(?:in|from) "
     r"(?:(?:the|our|your|my|their) )?(?:company |staff |corporate )?directory|on file))")
 CALLBACK = re.compile(r"\b(?:call[ -]?back|(?:call|contact)(?:s|ed|ing)?)\b")
+VOICEMAIL = re.compile(
+    r"\b(?:to |and |then |, )?(?:leav(?:e|ing)|left|went (?:straight )?to|reached|got) "
+    r"(?:a |their |the |only )?(?:voice[ -]?mail|recorded message)\b")
 CALLBACK_END = re.compile(
     r"[.;!?]|"
     r"\b(?:and|then|but|before|prior|after|instead|rather than|not|log|record|document|"
@@ -188,6 +191,14 @@ def restoration_text(text):
         channel = CALLBACK_END.split(text[callback.end():], maxsplit=1)[0]
         if PROHIBITED.search(text[:callback.start()]) and UNTRUSTED_SOURCE.search(channel):
             text = text[:callback.start()] + "use unsafe details" + text[callback.end() + len(channel):]
+            continue
+        # A message left on a trusted line establishes no live contact.
+        # Keep any following independent verification available as a retry.
+        attempt = re.split(r"[.;!?]|\b(?:before|after|until|verif\w*|confirm\w*|check\w*)\b",
+                           text[callback.end():], maxsplit=1)[0]
+        message = VOICEMAIL.search(attempt)
+        if message and not PROHIBITED.search(attempt[:message.start()]):
+            text = text[:callback.start()] + "no answer" + text[callback.end() + message.end():]
     # In "tell IT when they can restore" the embedded question is the
     # object of "tell". Only the surrounding clauses set the order.
     text = re.sub(r"\b(?:tell|inform|advise|notify|ask) (?:it|them|the team|the helpdesk) "
