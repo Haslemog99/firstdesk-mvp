@@ -68,7 +68,7 @@ from workplace_physics import WorkplacePhysicsEngine
 import workplace
 from workplace import assistants, comms, conduct, conversation, people, routes, rubrics
 from workplace.validation import SafeStr, SafeOptStr
-from workplace.packs import _DAY_PACKS, _MEETINGS
+from workplace.packs import _DAY_PACKS, _DESK_MEETINGS, _MEETINGS
 from workplace.guides import _LEVEL_HINTS, _STUDY_GUIDES, _TOOL_TOOLTIPS
 from tool_dispatch import ActionError, require
 
@@ -5216,7 +5216,7 @@ def _workspace(command=None, **options):
     directory = people.directory(cfg, get_career(), session.get("employee_name"))
     store = workplace.Store(db, sim_id(), session_id())
     return store.apply(session, directory,
-                       lambda w: workplace.start_day(w, db, _meetings_for(w.career, w.day)),
+                       lambda w: workplace.start_day(w, db, _meetings_for(session, w.day)),
                        clock=_sim_clock(session)["sim_time"], command=command, **options)
 
 
@@ -7043,8 +7043,10 @@ def _sim_offset_sec(hhmm: str) -> int:
     except Exception:
         return 0
 
-def _meetings_for(career: str, day: int) -> list[dict]:
-    return list((_MEETINGS.get(career or "", {}) or {}).get(int(day or 1), []))
+def _meetings_for(session: dict, day: int) -> list[dict]:
+    career = session.get("career") or get_career()
+    meetings = _DESK_MEETINGS if session.get("role_desk") and career in _DESK_MEETINGS else _MEETINGS
+    return list(meetings.get(career, {}).get(int(day or 1), []))
 
 def _meeting_runtime(sess: dict, clock: dict, m: dict) -> dict:
     """Derive live state for one meeting from the sim clock + stored record."""
@@ -7097,10 +7099,9 @@ def _meeting_runtime(sess: dict, clock: dict, m: dict) -> dict:
 
 def _sync_meetings(sess: dict, clock: dict) -> list[dict]:
     """Advance meeting state machines. Writes side effects for missed meetings."""
-    career = sess.get("career") or get_career() or ""
     day = int(sess.get("current_day") or 1)
     out: list[dict] = []
-    for m in _meetings_for(career, day):
+    for m in _meetings_for(sess, day):
         rt = _meeting_runtime(sess, clock, m)
         stored = ((sess.get("meetings") or {}).get(m["id"])) or {}
         if rt["state"] != stored.get("state"):
@@ -7246,7 +7247,7 @@ async def api_meeting_scene(meeting_id: str):
     clock = _sim_clock(s)
     career = s.get("career") or get_career() or ""
     day = int(s.get("current_day") or 1)
-    m = next((x for x in _meetings_for(career, day) if x["id"] == meeting_id), None)
+    m = next((x for x in _meetings_for(s, day) if x["id"] == meeting_id), None)
     if not m:
         raise HTTPException(status_code=404, detail="Meeting not found")
     rt = _meeting_runtime(s, clock, m)
@@ -7275,7 +7276,7 @@ async def api_meeting_submit(meeting_id: str, body: MeetingSubmitReq):
     clock = _sim_clock(s)
     career = s.get("career") or get_career() or ""
     day = int(s.get("current_day") or 1)
-    m = next((x for x in _meetings_for(career, day) if x["id"] == meeting_id), None)
+    m = next((x for x in _meetings_for(s, day) if x["id"] == meeting_id), None)
     if not m:
         raise HTTPException(status_code=404, detail="Meeting not found")
     rec = ((s.get("meetings") or {}).get(meeting_id)) or {}

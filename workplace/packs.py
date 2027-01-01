@@ -469,18 +469,19 @@ _MEETINGS: dict[str, dict[int, list[dict]]] = {
             "id": "acc-d1-team",
             "title": "Team meeting",
             "sim_time": "14:00",
+            "task_id": "t4",
             "points": 10,
             "host_key": "manager",
-            "ask": "How many originals are cleared for payment? Which customer credits still need review?",
+            "ask": "Reconciliation progress: discrepancies found, still open, blockers.",
             "prep": [
-                "Which supplier bill was duplicated and how much was at risk.",
+                "Which discrepancies you flagged, with amounts.",
                 "Crawford invoice status.",
                 "What you'll finish before close.",
             ],
             "opening": [
-                {"who": "manager", "text": "Quick round. Payables first, then Crawford. David, anything burning?"},
+                {"who": "manager", "text": "Quick round. Rec first, then Crawford. David, anything burning?"},
                 {"who": "teammate", "text": "VAT-exempt recode on Crawford is the one to watch. I'll back you if you have the £600 line."},
-                {"who": "manager", "text": "Over to you — where's the BACS run?"},
+                {"who": "manager", "text": "Over to you — where's the rec?"},
             ],
         }],
     },
@@ -598,6 +599,31 @@ _MEETINGS: dict[str, dict[int, list[dict]]] = {
                 {"who": "client", "text": "Exit meeting. Three exceptions, rest passed clean. I need final management responses for the report."},
                 {"who": "manager", "text": "We'll walk each one. Dates we can hit, not dates that look good."},
                 {"who": "client", "text": "Start with CC6.1 MFA."},
+            ],
+        }],
+    },
+}
+
+
+# Existing simulations keep their original meeting brief and linked task.
+_DESK_MEETINGS = {
+    "accountant": {
+        1: [{
+            "id": "acc-d1-team",
+            "title": "Team meeting",
+            "sim_time": "14:00",
+            "points": 10,
+            "host_key": "manager",
+            "ask": "How many originals are cleared for payment? Which customer credits still need review?",
+            "prep": [
+                "Which supplier bill was duplicated and how much was at risk.",
+                "Crawford invoice status.",
+                "What you'll finish before close.",
+            ],
+            "opening": [
+                {"who": "manager", "text": "Quick round. Payables first, then Crawford. David, anything burning?"},
+                {"who": "teammate", "text": "VAT-exempt recode on Crawford is the one to watch. I'll back you if you have the £600 line."},
+                {"who": "manager", "text": "Over to you — where's the BACS run?"},
             ],
         }],
     },

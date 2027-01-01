@@ -1,6 +1,7 @@
 """Accounting controls through the public API, including denied and replayed writes."""
 from unittest.mock import patch
 
+from app import db
 from journey import student
 from test_assistants import ask, decide
 from workplace import rubrics
@@ -104,7 +105,28 @@ def close(u):
     assert result["written_accuracy"]["earned"] == 4, result["written_accuracy"]
 
 
+def resumed_meeting():
+    with student("accountant") as u:
+        sim = "sim_" + u.uid
+        # A pre-desk session has the March sheet, task t4 and no April workspace.
+        db.sessions.update_one({"sim_id": sim}, {"$unset": {"role_desk": ""}})
+        db.workspaces.delete_one({"_id": sim})
+        db.spreadsheets.replace_one({"simulation_id": sim}, {"simulation_id": sim, "period": "March"})
+        task = {"simulation_id": sim, "id": "t4"}
+        db.tasks.insert_one({**task, "title": "Team meeting", "status": "pending"})
+        u.refresh()
+        assert not u.space["role_desk"] and not u.rows("bill")
+        assert u.get("/api/spreadsheet")["period"] == "March"
+        with patch("app._sim_clock", return_value={"sim_time": "14:00", "sim_elapsed_sec": 18000}):
+            assert "Reconciliation" in u.get("/api/meetings")["meetings"][0]["ask"]
+            u.post("/api/meetings/acc-d1-team/submit", {"summary": "I will check the discrepancies by 16:00."})
+        assert db.tasks.find_one(task)["status"] == "completed"
+        u.advance()
+        assert not u.rows("bank")
+
+
 def accounting():
+    resumed_meeting()
     assert rubrics.evaluate("claim", "Claims over £25 require an itemised receipt. Don't send a bank statement.")[0] == 2
     assert rubrics.evaluate("claim", "For over £25, don't send an itemised receipt.")[0] == 0
     assert rubrics.evaluate("claim", "Over £25 please submit a bank statement as proof.")[0] == 1
